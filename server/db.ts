@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { serverConfig } from './config.ts'
-import { estimateReadingTimeMinutes, hashPassword, sanitizeRichText } from './security.ts'
+import { INITIAL_ARTICLES, INITIAL_AUTHORS } from './seedArticles.ts'
+import { countWords, estimateReadingTimeMinutes, hashPassword, sanitizeRichText } from './security.ts'
 
 fs.mkdirSync(path.dirname(serverConfig.dbPath), { recursive: true })
 fs.mkdirSync(serverConfig.uploadDir, { recursive: true })
@@ -42,6 +43,21 @@ CREATE TABLE IF NOT EXISTS tags (
   slug TEXT NOT NULL UNIQUE
 );
 
+CREATE TABLE IF NOT EXISTS authors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  slug TEXT NOT NULL UNIQUE,
+  designation TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT NOT NULL DEFAULT '',
+  biography TEXT NOT NULL DEFAULT '',
+  expertise TEXT NOT NULL DEFAULT '',
+  background TEXT NOT NULL DEFAULT '',
+  linkedin_url TEXT NOT NULL DEFAULT '',
+  website_url TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS articles (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
@@ -53,11 +69,14 @@ CREATE TABLE IF NOT EXISTS articles (
   featured_image_url TEXT NOT NULL DEFAULT '',
   featured_image_alt TEXT NOT NULL DEFAULT '',
   featured_image_caption TEXT NOT NULL DEFAULT '',
+  featured_image_position TEXT NOT NULL DEFAULT 'center center',
   gallery_json TEXT NOT NULL DEFAULT '[]',
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  author_id INTEGER REFERENCES authors(id) ON DELETE SET NULL,
   author_name TEXT NOT NULL,
   author_role TEXT NOT NULL DEFAULT '',
   author_avatar TEXT NOT NULL DEFAULT '',
+  word_count INTEGER NOT NULL DEFAULT 0,
   reading_time_minutes INTEGER NOT NULL DEFAULT 3,
   seo_title TEXT NOT NULL DEFAULT '',
   seo_description TEXT NOT NULL DEFAULT '',
@@ -102,13 +121,42 @@ CREATE TABLE IF NOT EXISTS enquiries (
   name TEXT NOT NULL,
   email TEXT NOT NULL,
   company TEXT NOT NULL,
+  company_website TEXT NOT NULL DEFAULT '',
+  industry TEXT NOT NULL DEFAULT '',
   service TEXT NOT NULL,
   budget TEXT NOT NULL DEFAULT '',
   timeline TEXT NOT NULL DEFAULT '',
+  preferred_contact TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL,
+  submission_hash TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event TEXT NOT NULL,
+  path TEXT NOT NULL DEFAULT '/',
+  label TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `)
+
+for (const alterSql of [
+  `ALTER TABLE enquiries ADD COLUMN submission_hash TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN company_website TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN industry TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN preferred_contact TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE articles ADD COLUMN featured_image_position TEXT NOT NULL DEFAULT 'center center'`,
+  `ALTER TABLE articles ADD COLUMN author_id INTEGER REFERENCES authors(id) ON DELETE SET NULL`,
+  `ALTER TABLE articles ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0`,
+]) {
+  try {
+    db.exec(alterSql)
+  } catch {
+    // Column already exists
+  }
+}
 
 export function seedDatabase() {
   const existingAdmin = db.prepare('SELECT id FROM users WHERE email = ?').get(serverConfig.adminEmail) as
@@ -124,30 +172,47 @@ export function seedDatabase() {
     )
   }
 
-  const categoryCount = (db.prepare('SELECT COUNT(*) as c FROM categories').get() as { c: number }).c
-  if (categoryCount === 0) {
-    const insertCat = db.prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)')
-    insertCat.run(
-      'AI & Intelligent Systems',
-      'ai-intelligent-systems',
-      'Human-governed AI workflows, retrieval systems, and practical automation.',
-    )
-    insertCat.run(
-      'Software Engineering',
-      'software-engineering',
-      'Modular application architecture, APIs, testing, and maintainable software.',
-    )
-    insertCat.run(
-      'Security & Cloud',
-      'security-cloud',
-      'Security-minded engineering, access foundations, and cloud delivery.',
-    )
-    insertCat.run(
-      'Data & Digital Growth',
-      'data-digital-growth',
-      'Operational reporting, data modelling, and intentional digital product journeys.',
+  // Ensure capability-aligned editorial categories exist
+  const insertCat = db.prepare('INSERT OR IGNORE INTO categories (name, slug, description) VALUES (?, ?, ?)')
+  for (const [name, slug, description] of [
+    ['AI & Intelligent Systems', 'ai-intelligent-systems', 'Human-governed AI workflows, retrieval systems, and practical automation.'],
+    ['Software Engineering', 'software-engineering', 'Modular application architecture, APIs, testing, and maintainable software.'],
+    ['Data & Analytics', 'data-analytics', 'Structured data modelling, analytics pipelines, and operational visibility.'],
+    ['Cybersecurity', 'cybersecurity', 'Security-minded engineering, access governance, and defensive software design.'],
+    ['Cloud & DevOps', 'cloud-devops', 'Cloud infrastructure, CI/CD delivery pipelines, and resilient operations.'],
+    ['Digital Growth', 'digital-growth', 'Technical SEO foundations, performance, and user-centred digital presence.'],
+    ['Design & Consulting', 'design-consulting', 'Product discovery, UX/UI architecture, and practical digital transformation.'],
+  ]) {
+    insertCat.run(name, slug, description)
+  }
+
+  // Seed verified authors cleanly
+  const insertAuthor = db.prepare(`
+    INSERT OR IGNORE INTO authors (
+      name, slug, designation, avatar_url, biography, expertise, background, linkedin_url, website_url
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+  for (const a of INITIAL_AUTHORS) {
+    insertAuthor.run(
+      a.name,
+      a.slug,
+      a.designation,
+      a.avatar_url,
+      a.biography,
+      a.expertise,
+      a.background,
+      a.linkedin_url,
+      a.website_url,
     )
   }
+
+  const authorRows = db.prepare('SELECT id, slug, name FROM authors').all() as Array<{
+    id: number
+    slug: string
+    name: string
+  }>
+  const authorBySlug = Object.fromEntries(authorRows.map((a) => [a.slug, a.id]))
+  const authorByName = Object.fromEntries(authorRows.map((a) => [a.name.toLowerCase(), a.id]))
 
   const tagCount = (db.prepare('SELECT COUNT(*) as c FROM tags').get() as { c: number }).c
   if (tagCount === 0) {
@@ -164,144 +229,42 @@ export function seedDatabase() {
     }
   }
 
-  const articleCount = (db.prepare('SELECT COUNT(*) as c FROM articles').get() as { c: number }).c
-  if (articleCount === 0) {
-    const categories = db.prepare('SELECT id, slug FROM categories').all() as Array<{ id: number; slug: string }>
-    const catBySlug = Object.fromEntries(categories.map((c) => [c.slug, c.id]))
-    const tags = db.prepare('SELECT id, slug FROM tags').all() as Array<{ id: number; slug: string }>
-    const tagBySlug = Object.fromEntries(tags.map((t) => [t.slug, t.id]))
+  const categories = db.prepare('SELECT id, slug FROM categories').all() as Array<{ id: number; slug: string }>
+  const catBySlug = Object.fromEntries(categories.map((c) => [c.slug, c.id]))
+  const tags = db.prepare('SELECT id, slug FROM tags').all() as Array<{ id: number; slug: string }>
+  const tagBySlug = Object.fromEntries(tags.map((t) => [t.slug, t.id]))
 
-    const initialArticles = [
-      {
-        title: 'Where AI Removes Operational Friction—And Where People Must Stay in Control',
-        slug: 'where-ai-removes-friction-and-where-people-stay-in-control',
-        excerpt:
-          'A practical engineering perspective on designing retrieval-assisted workflows and human review gates so intelligent systems support judgement rather than replacing accountability.',
-        categorySlug: 'ai-intelligent-systems',
-        featured: 1,
-        featuredImageUrl: '/images/art/insight-ai.webp',
-        featuredImageAlt: 'Balanced obsidian and porcelain monoliths connected by a cobalt optical prism',
-        featuredImageCaption: 'Editorial study: grounding generative outputs between verification and judgement.',
-        authorName: 'Ravichandran Harini',
-        authorRole: 'Co-Founder & Chief Technology Officer · CTO',
-        authorAvatar: '/images/ravichandran-harini.png',
-        publishedAt: '2026-11-10T09:00:00.000Z',
-        tags: ['applied-ai', 'human-in-the-loop', 'architecture'],
-        html: `
-          <p>Enterprise teams rarely struggle because they lack software. More often, they lose hours reconciling context across policy documents, service logs, spreadsheets, and approval threads. Applied AI creates real leverage when it narrows that retrieval gap—not when it silently makes consequential decisions on its own.</p>
-          <h2>Start With Verification, Not Autonomy</h2>
-          <p>When designing knowledge assistants or workflow agents, the central architectural question is how easily an operator can verify why a recommendation appeared. Systems that surface source citations, confidence boundaries, and explicit state transitions build durable trust across operations.</p>
-          <blockquote>Automation should shorten the path to informed judgement—never obscure who is accountable for the outcome.</blockquote>
-          <h3>Three Design Guards We Build Into Intelligent Workflows</h3>
-          <ul>
-            <li><strong>Grounded retrieval:</strong> Constrain generative summaries to indexed, permission-aware internal records with verifiable source links.</li>
-            <li><strong>Explicit approval gates:</strong> Keep external communications, financial actions, and record mutations behind clear human sign-off stages.</li>
-            <li><strong>Auditable fallback paths:</strong> Route ambiguous or low-confidence cases cleanly into standard review queues rather than forcing synthetic answers.</li>
-          </ul>
-          <pre><code>// Example workflow stage boundary
-type ReviewDecision = 'approved' | 'escalated' | 'revised';
-interface GovernedAction {
-  sourceCitations: string[];
-  reviewedBy?: string;
-  decision: ReviewDecision;
-}</code></pre>
-          <p>By framing AI features as transparent operational aids, teams reduce repetitive lookup overhead while preserving clarity and compliance across every release.</p>
-        `,
-      },
-      {
-        title: 'Designing Software Systems That Remain Understandable as Organisations Grow',
-        slug: 'designing-software-systems-that-remain-understandable',
-        excerpt:
-          'Why clear domain boundaries, disciplined API contracts, and pragmatic modularity matter more than chasing architectural complexity early on.',
-        categorySlug: 'software-engineering',
-        featured: 0,
-        featuredImageUrl: '/images/art/insight-software.webp',
-        featuredImageAlt: 'Interlocking porcelain, mist, and obsidian architectural blocks aligned on a modular grid',
-        featuredImageCaption: 'Modular boundaries keep evolving software coherent across successive releases.',
-        authorName: 'Arudkumaran Vengadeswaran',
-        authorRole: 'Co-Founder & Chief Executive Officer · CEO',
-        authorAvatar: '/images/arudkumaran-vengadeswaran.jpg',
-        publishedAt: '2026-10-28T09:00:00.000Z',
-        tags: ['architecture'],
-        html: `
-          <p>Most software systems do not slow down because of a single framework choice. They slow down when business rules, third-party integrations, and interface logic become tightly entangled over successive releases.</p>
-          <h2>Clarity Before Scale</h2>
-          <p>Before writing code or splitting services, we map how operational teams actually pass work from one stage to another. Clean module boundaries aligned to real business capabilities allow a compact codebase to evolve safely without premature distributed complexity.</p>
-          <ul>
-            <li><strong>Stable API contracts:</strong> Validate inputs at system boundaries and keep internal domain models isolated from external vendor schemas.</li>
-            <li><strong>Readable state transitions:</strong> Model workflows explicitly so edge cases and exception states are visible in code and tests.</li>
-            <li><strong>Maintainable handoffs:</strong> Document operational assumptions alongside the repository so future engineers can orient quickly.</li>
-          </ul>
-          <p>Software built around clear human workflows stays adaptable long after initial launch requirements change.</p>
-        `,
-      },
-      {
-        title: 'Security-Minded Delivery: Embedding Trust Before Production',
-        slug: 'security-minded-delivery-embedding-trust-before-production',
-        excerpt:
-          'Integrating identity boundaries, input sanitisation, secrets hygiene, and release verification into everyday product engineering.',
-        categorySlug: 'security-cloud',
-        featured: 0,
-        featuredImageUrl: '/images/art/insight-security.webp',
-        featuredImageAlt: 'Concentric machined obsidian and champagne metallic rings enclosing a cobalt glass core',
-        featuredImageCaption: 'Defense-in-depth engineering integrates protection across every boundary.',
-        authorName: 'Shehani Lakshika Chandrakumar',
-        authorRole: 'Co-Founder & Chief Information Security Officer · CISO',
-        authorAvatar: '/images/shehani-lakshika.png',
-        publishedAt: '2026-10-14T09:00:00.000Z',
-        tags: ['cybersecurity', 'cloud-delivery'],
-        html: `
-          <p>Treating cybersecurity as a pre-launch checklist creates predictable friction: awkward retrofits, exposed administrative routes, and brittle permission logic. Security belongs inside architecture and delivery habits from the first sprint.</p>
-          <h2>Practical Foundations for Dependable Platforms</h2>
-          <p>Every internet-facing application benefits from layered controls that assume untrusted inputs and protect sensitive operations consistently across APIs, storage, and deployment pipelines.</p>
-          <ul>
-            <li><strong>Least-privilege access:</strong> Enforce server-side session checks on every administrative mutation and separate public read endpoints from editorial control paths.</li>
-            <li><strong>Strict input &amp; media validation:</strong> Verify schemas, sanitise rich HTML on the server, and inspect uploaded media headers rather than trusting filenames.</li>
-            <li><strong>Repeatable deployment gates:</strong> Pair automated type checks, builds, and environment isolation so configuration secrets never leak into client bundles.</li>
-          </ul>
-          <blockquote>The way technology is engineered matters just as much as the features it ships.</blockquote>
-        `,
-      },
-      {
-        title: 'Turning Disconnected Operational Data Into Clear Decisions',
-        slug: 'turning-disconnected-operational-data-into-clear-decisions',
-        excerpt:
-          'How structured data modelling, clean lineage, and focused reporting views help teams investigate exceptions instead of reconciling spreadsheets.',
-        categorySlug: 'data-digital-growth',
-        featured: 0,
-        featuredImageUrl: '/images/art/insight-data.webp',
-        featuredImageAlt: 'Layered optical glass plates showing cobalt elevation contours over warm porcelain',
-        featuredImageCaption: 'Lineage-backed metrics connect summary signals to underlying records.',
-        authorName: 'Zentaro Engineering Team',
-        authorRole: 'Data & Analytics Practice',
-        authorAvatar: '/images/zentaro-mark.webp',
-        publishedAt: '2026-09-30T09:00:00.000Z',
-        tags: ['data-strategy', 'architecture'],
-        html: `
-          <p>Dashboards fail when teams spend more time debating whose export is accurate than acting on what the numbers show. Reliable operational visibility starts with shared definitions and traceable data pipelines.</p>
-          <h2>From Raw Events to Decision Context</h2>
-          <p>Organising data through clear preparation stages—raw ingestion, validated entities, and curated operational metrics—lets business stakeholders trace any summary figure back to its underlying records.</p>
-          <ul>
-            <li><strong>Consistent identifiers:</strong> Align customer, order, and workflow IDs across portals and internal tools.</li>
-            <li><strong>Context beside metrics:</strong> Pair trend indicators with exception queues so teams know which records require attention next.</li>
-          </ul>
-        `,
-      },
-    ]
+  const insertArticle = db.prepare(`
+    INSERT INTO articles (
+      title, slug, excerpt, content_html, status, featured,
+      featured_image_url, featured_image_alt, featured_image_caption, featured_image_position,
+      category_id, author_id, author_name, author_role, author_avatar,
+      word_count, reading_time_minutes, seo_title, seo_description, published_at
+    ) VALUES (?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+  const insertArticleTag = db.prepare('INSERT OR IGNORE INTO article_tags (article_id, tag_id) VALUES (?, ?)')
+  const findBySlug = db.prepare('SELECT id, content_html, word_count FROM articles WHERE slug = ?')
+  const upgradeSeeded = db.prepare(`
+    UPDATE articles SET
+      title = ?, excerpt = ?, content_html = ?, category_id = ?, author_id = ?,
+      author_name = ?, author_role = ?, author_avatar = ?,
+      featured_image_url = ?, featured_image_alt = ?, featured_image_caption = ?, featured_image_position = ?,
+      word_count = ?, reading_time_minutes = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `)
 
-    const insertArticle = db.prepare(`
-      INSERT INTO articles (
-        title, slug, excerpt, content_html, status, featured,
-        featured_image_url, featured_image_alt, featured_image_caption,
-        category_id, author_name, author_role, author_avatar,
-        reading_time_minutes, seo_title, seo_description, published_at
-      ) VALUES (?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    const insertArticleTag = db.prepare('INSERT INTO article_tags (article_id, tag_id) VALUES (?, ?)')
+  for (const item of INITIAL_ARTICLES) {
+    const cleanHtml = sanitizeRichText(item.html.trim())
+    const wordCount = countWords(cleanHtml)
+    const readTime = estimateReadingTimeMinutes(cleanHtml)
+    const authorId = authorBySlug[item.authorSlug] ?? null
+    const categoryId = catBySlug[item.categorySlug] ?? null
 
-    for (const item of initialArticles) {
-      const cleanHtml = sanitizeRichText(item.html.trim())
-      const readTime = estimateReadingTimeMinutes(cleanHtml)
+    const existing = findBySlug.get(item.slug) as
+      | { id: number; content_html: string; word_count: number }
+      | undefined
+
+    if (!existing) {
       const res = insertArticle.run(
         item.title,
         item.slug,
@@ -311,10 +274,13 @@ interface GovernedAction {
         item.featuredImageUrl,
         item.featuredImageAlt,
         item.featuredImageCaption,
-        catBySlug[item.categorySlug] ?? null,
+        item.featuredImagePosition,
+        categoryId,
+        authorId,
         item.authorName,
         item.authorRole,
         item.authorAvatar,
+        wordCount,
         readTime,
         item.title,
         item.excerpt,
@@ -325,43 +291,54 @@ interface GovernedAction {
         const tId = tagBySlug[tSlug]
         if (tId) insertArticleTag.run(articleId, tId)
       }
+    } else if (countWords(existing.content_html) < 980) {
+      // Upgrade short legacy seeded stub to full long-form publication without touching edited custom articles
+      upgradeSeeded.run(
+        item.title,
+        item.excerpt,
+        cleanHtml,
+        categoryId,
+        authorId,
+        item.authorName,
+        item.authorRole,
+        item.authorAvatar,
+        item.featuredImageUrl,
+        item.featuredImageAlt,
+        item.featuredImageCaption,
+        item.featuredImagePosition,
+        wordCount,
+        readTime,
+        existing.id,
+      )
     }
   }
 
-  // Backfill editorial cover artwork on seeded articles if still empty
-  const defaultCovers: Array<[string, string, string, string]> = [
-    [
-      'where-ai-removes-friction-and-where-people-stay-in-control',
-      '/images/art/insight-ai.webp',
-      'Balanced obsidian and porcelain monoliths connected by a cobalt optical prism',
-      'Editorial study: grounding generative outputs between verification and judgement.',
-    ],
-    [
-      'designing-software-systems-that-remain-understandable',
-      '/images/art/insight-software.webp',
-      'Interlocking porcelain, mist, and obsidian architectural blocks aligned on a modular grid',
-      'Modular boundaries keep evolving software coherent across successive releases.',
-    ],
-    [
-      'security-minded-delivery-embedding-trust-before-production',
-      '/images/art/insight-security.webp',
-      'Concentric machined obsidian and champagne metallic rings enclosing a cobalt glass core',
-      'Defense-in-depth engineering integrates protection across every boundary.',
-    ],
-    [
-      'turning-disconnected-operational-data-into-clear-decisions',
-      '/images/art/insight-data.webp',
-      'Layered optical glass plates showing cobalt elevation contours over warm porcelain',
-      'Lineage-backed metrics connect summary signals to underlying records.',
-    ],
-  ]
-  const patchCover = db.prepare(
-    `UPDATE articles SET featured_image_url = ?, featured_image_alt = ?, featured_image_caption = ?
-     WHERE slug = ? AND (featured_image_url IS NULL OR featured_image_url = '')`,
+  // Ensure word_count and author_id are synced on existing articles
+  const allRows = db
+    .prepare('SELECT id, content_html, author_id, author_name, word_count FROM articles')
+    .all() as Array<{
+    id: number
+    content_html: string
+    author_id: number | null
+    author_name: string
+    word_count: number
+  }>
+
+  const updateMeta = db.prepare(
+    'UPDATE articles SET word_count = ?, reading_time_minutes = ?, author_id = COALESCE(author_id, ?) WHERE id = ?',
   )
-  for (const [slug, url, alt, caption] of defaultCovers) {
-    patchCover.run(url, alt, caption, slug)
+  for (const row of allRows) {
+    const wc = countWords(row.content_html)
+    const rt = estimateReadingTimeMinutes(row.content_html)
+    const resolvedAuthorId = row.author_id ?? authorByName[row.author_name.trim().toLowerCase()] ?? null
+    if (row.word_count !== wc || (row.author_id === null && resolvedAuthorId !== null)) {
+      updateMeta.run(wc, rt, resolvedAuthorId, row.id)
+    }
   }
+
+  db.prepare(`UPDATE articles SET author_avatar = '/images/ravichandran-harini.webp' WHERE author_avatar = '/images/ravichandran-harini.png'`).run()
+  db.prepare(`UPDATE articles SET author_avatar = '/images/arudkumaran-vengadeswaran.webp' WHERE author_avatar = '/images/arudkumaran-vengadeswaran.jpg'`).run()
+  db.prepare(`UPDATE articles SET author_avatar = '/images/shehani-lakshika.webp' WHERE author_avatar = '/images/shehani-lakshika.png'`).run()
 }
 
 seedDatabase()

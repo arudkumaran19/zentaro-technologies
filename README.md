@@ -45,8 +45,13 @@ npm start              # Serve built dist/ + /api + /uploads from Express
 Configure server secrets only in `.env` (never prefix private keys with `VITE_`):
 
 - `PORT` — API server port (default `3001`)
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — Initial administrator credentials seeded into SQLite
-- `SESSION_SECRET` — HMAC secret for signing session cookies
+- `PUBLIC_SITE_URL` / `VITE_SITE_URL` — Canonical HTTPS origin used in `sitemap.xml`, `robots.txt`, and `<link rel="canonical">` (e.g. `https://zentaro.example`)
+- `TRUST_PROXY` — Set `true` behind TLS reverse proxies (Nginx, Cloudflare, Render, Railway, AWS ALB)
+- `FORCE_HTTPS` — Automatically redirects HTTP traffic to HTTPS with HSTS in production (`true` by default when `NODE_ENV=production`)
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — Initial administrator credentials seeded into SQLite (must be set explicitly in production)
+- `SESSION_SECRET` — HMAC secret for signing session cookies (must be set explicitly in production)
+- `CORS_ORIGIN` — Allowed development origin
 - `DB_PATH` — Path to SQLite database file (`server/data/zentaro.db`)
 - `UPLOAD_DIR` — Local directory for uploaded media (`server/uploads`)
 - `VITE_CONTACT_ENDPOINT` — Public enquiry endpoint (`/api/enquiries` by default)
+- `VITE_PLAUSIBLE_DOMAIN` / `VITE_GA_MEASUREMENT_ID` — Optional consent-gated external analytics IDs (first-party non-PII analytics works automatically after user consent)

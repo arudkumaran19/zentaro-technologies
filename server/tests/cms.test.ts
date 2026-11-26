@@ -46,9 +46,18 @@ test('unauthenticated access to admin routes is rejected', async () => {
 test('public articles endpoint returns seeded published articles only', async () => {
   const res = await fetch(`${baseUrl}/api/articles`)
   assert.equal(res.status, 200)
-  const body = (await res.json()) as { articles: Array<{ status: string }> }
+  const body = (await res.json()) as {
+    articles: Array<{
+      status: string
+      word_count: number
+      featured_image_position: string
+      author?: { name: string; biography: string } | null
+    }>
+  }
   assert.ok(body.articles.length >= 4)
   assert.ok(body.articles.every((a) => a.status === 'published'))
+  assert.ok(body.articles.every((a) => a.word_count >= 950))
+  assert.ok(body.articles.every((a) => Boolean(a.author?.biography)))
 })
 
 test('admin login sets signed HttpOnly session cookie', async () => {
@@ -111,17 +120,32 @@ test('draft -> preview -> publish -> unpublish -> delete workflow persists and s
     body: JSON.stringify({
       title: 'Zero Trust Verification Patterns',
       excerpt: 'Testing end-to-end CMS persistence, XSS sanitisation, and draft visibility.',
-      content_html: '<h2>Section</h2><p>Valid body</p><script>alert(1)</script>',
+      content_html:
+        '<h2>Section</h2><p>Valid body with enough words to count cleanly.</p><table><thead><tr><th>Layer</th></tr></thead><tbody><tr><td>API</td></tr></tbody></table><script>alert(1)</script>',
       status: 'draft',
+      featured_image_position: 'center 25%',
       author_name: 'Shehani Lakshika Chandrakumar',
       tags: ['Cybersecurity', 'Architecture'],
     }),
   })
   assert.equal(createRes.status, 201)
-  const created = (await createRes.json()) as { article: { id: number; slug: string; content_html: string } }
+  const created = (await createRes.json()) as {
+    article: {
+      id: number
+      slug: string
+      content_html: string
+      featured_image_position: string
+      word_count: number
+      author?: { slug: string } | null
+    }
+  }
   createdArticleId = created.article.id
   createdSlug = created.article.slug
   assert.ok(!created.article.content_html.includes('<script>'))
+  assert.ok(created.article.content_html.includes('<table>'))
+  assert.equal(created.article.featured_image_position, 'center 25%')
+  assert.ok(created.article.word_count > 5)
+  assert.equal(created.article.author?.slug, 'shehani-lakshika-chandrakumar')
 
   // Draft must NOT be visible publicly
   const publicDraftRes = await fetch(`${baseUrl}/api/articles/${createdSlug}`)
@@ -165,17 +189,140 @@ test('draft -> preview -> publish -> unpublish -> delete workflow persists and s
   assert.equal(delMediaRes.status, 200)
 })
 
-test('public project enquiry validation and persistence', async () => {
-  const res = await fetch(`${baseUrl}/api/enquiries`, {
+test('public project enquiry validation, spam protection, and duplicate detection', async () => {
+  // Reject honeypot bot submission
+  const honeypotRes = await fetch(`${baseUrl}/api/enquiries`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      name: 'Test Contact',
-      email: 'contact@example.com',
-      company: 'Example Org',
+      name: 'Spam Bot',
+      email: 'bot@example.com',
+      company: 'Bot Co',
       service: 'AI & Intelligent Systems',
-      description: 'Looking to review our document search workflow and human review controls.',
+      description: 'Automated spam test message that looks long enough.',
+      website: 'https://spam.example.com',
+      submittedAfterMs: 4000,
     }),
   })
+  assert.equal(honeypotRes.status, 400)
+
+  // Reject instant automated submission (< 1200ms)
+  const fastBotRes = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Fast Bot',
+      email: 'fast@example.com',
+      company: 'Fast Co',
+      service: 'AI & Intelligent Systems',
+      description: 'Submitted instantly without human typing.',
+      submittedAfterMs: 250,
+    }),
+  })
+  assert.equal(fastBotRes.status, 400)
+
+  const payload = {
+    name: 'Test Contact',
+    email: 'contact@example.com',
+    company: 'Example Org',
+    companyWebsite: 'https://example.org',
+    industry: 'Professional Services',
+    service: 'AI & Intelligent Systems',
+    preferredContact: 'Email',
+    description: 'Looking to review our document search workflow and human review controls.',
+    submittedAfterMs: 3200,
+  }
+
+  const res = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
   assert.equal(res.status, 201)
+
+  // Reject duplicate submission within cooldown window
+  const dupRes = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  assert.equal(dupRes.status, 409)
+})
+
+test('robots.txt, dynamic sitemap.xml, security headers, and analytics telemetry', async () => {
+  const robotsRes = await fetch(`${baseUrl}/robots.txt`)
+  assert.equal(robotsRes.status, 200)
+  const robotsText = await robotsRes.text()
+  assert.ok(robotsText.includes('Disallow: /admin'))
+  assert.ok(robotsText.includes('/sitemap.xml'))
+
+  // Check security headers
+  assert.equal(robotsRes.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(robotsRes.headers.get('x-frame-options'), 'SAMEORIGIN')
+  assert.ok(robotsRes.headers.get('content-security-policy')?.includes("default-src 'self'"))
+
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`)
+  assert.equal(sitemapRes.status, 200)
+  const sitemapXml = await sitemapRes.text()
+  assert.ok(sitemapXml.includes('<urlset'))
+  assert.ok(sitemapXml.includes('/services/ai-systems'))
+  assert.ok(!sitemapXml.includes('/admin'))
+
+  // Record analytics event & verify admin summary
+  const evRes = await fetch(`${baseUrl}/api/analytics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event: 'page_view', path: '/insights', label: 'test' }),
+  })
+  assert.equal(evRes.status, 202)
+
+  const summaryRes = await fetch(`${baseUrl}/api/admin/analytics`, {
+    headers: { Cookie: adminCookie },
+  })
+  assert.equal(summaryRes.status, 200)
+  const summary = (await summaryRes.json()) as { totalEvents: number; byEvent: Array<{ event: string }> }
+  assert.ok(summary.totalEvents >= 1)
+  assert.ok(summary.byEvent.some((e) => e.event === 'page_view'))
+})
+
+test('author CRUD persists and links cleanly to published articles', async () => {
+  const listRes = await fetch(`${baseUrl}/api/admin/authors`, { headers: { Cookie: adminCookie } })
+  assert.equal(listRes.status, 200)
+  const listBody = (await listRes.json()) as { authors: Array<{ name: string; articles: unknown[] }> }
+  assert.ok(listBody.authors.length >= 4)
+
+  const createRes = await fetch(`${baseUrl}/api/admin/authors`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({
+      name: 'CMS Test Author',
+      designation: 'Systems Engineer',
+      biography: 'Writes technical articles on API testing.',
+      expertise: 'APIs, TypeScript',
+      linkedin_url: 'https://www.linkedin.com/in/test-author/',
+    }),
+  })
+  assert.equal(createRes.status, 201)
+  const created = (await createRes.json()) as { author: { id: number; slug: string } }
+
+  const updateRes = await fetch(`${baseUrl}/api/admin/authors/${created.author.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({
+      name: 'CMS Test Author Updated',
+      designation: 'Principal Systems Engineer',
+      biography: 'Updated biography.',
+    }),
+  })
+  assert.equal(updateRes.status, 200)
+  const updated = (await updateRes.json()) as { author: { slug: string } }
+
+  const pubAuthorRes = await fetch(`${baseUrl}/api/authors/${updated.author.slug}`)
+  assert.equal(pubAuthorRes.status, 200)
+
+  const delRes = await fetch(`${baseUrl}/api/admin/authors/${created.author.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminCookie },
+  })
+  assert.equal(delRes.status, 200)
 })
