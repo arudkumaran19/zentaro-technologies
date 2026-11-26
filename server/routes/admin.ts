@@ -1,0 +1,449 @@
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { Router } from 'express'
+import multer from 'multer'
+import { z } from 'zod'
+import { serverConfig } from '../config.ts'
+import { db } from '../db.ts'
+import { requireAdmin, type AuthedRequest } from '../middleware.ts'
+import {
+  estimateReadingTimeMinutes,
+  sanitizeRichText,
+  slugify,
+  verifyImageMagicBytes,
+} from '../security.ts'
+import { attachTags, type ArticleRow } from './public.ts'
+
+const router = Router()
+router.use(requireAdmin)
+
+const ALLOWED_MIME = new Map<string, string>([
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['image/avif', '.avif'],
+])
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: serverConfig.maxUploadBytes },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_MIME.has(file.mimetype)) {
+      cb(new Error('Only JPEG, PNG, WebP, and AVIF images are allowed.'))
+      return
+    }
+    cb(null, true)
+  },
+})
+
+const galleryItemSchema = z.object({
+  url: z.string().trim().min(1).max(500),
+  alt: z.string().trim().max(240).optional().default(''),
+  caption: z.string().trim().max(300).optional().default(''),
+})
+
+const articleInputSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  slug: z.string().trim().max(120).optional().default(''),
+  excerpt: z.string().trim().min(10).max(500),
+  content_html: z.string().trim().min(10).max(250000),
+  status: z.enum(['draft', 'published', 'scheduled', 'unpublished']).default('draft'),
+  featured: z.boolean().optional().default(false),
+  featured_image_url: z.string().trim().max(500).optional().default(''),
+  featured_image_alt: z.string().trim().max(240).optional().default(''),
+  featured_image_caption: z.string().trim().max(300).optional().default(''),
+  gallery: z.array(galleryItemSchema).max(12).optional().default([]),
+  category_id: z.number().int().positive().nullable().optional().default(null),
+  tags: z.array(z.string().trim().min(1).max(60)).max(15).optional().default([]),
+  author_name: z.string().trim().min(2).max(120),
+  author_role: z.string().trim().max(140).optional().default(''),
+  author_avatar: z.string().trim().max(500).optional().default(''),
+  seo_title: z.string().trim().max(200).optional().default(''),
+  seo_description: z.string().trim().max(320).optional().default(''),
+  canonical_url: z.string().trim().max(500).optional().default(''),
+  published_at: z.string().trim().max(60).nullable().optional().default(null),
+  scheduled_for: z.string().trim().max(60).nullable().optional().default(null),
+})
+
+function ensureUniqueSlug(desired: string, excludeId?: number): string {
+  const base = slugify(desired) || `article-${Date.now()}`
+  let candidate = base
+  let counter = 2
+  while (true) {
+    const existing = db
+      .prepare('SELECT id FROM articles WHERE slug = ? AND id != ?')
+      .get(candidate, excludeId ?? -1) as { id: number } | undefined
+    if (!existing) return candidate
+    candidate = `${base}-${counter}`
+    counter += 1
+  }
+}
+
+function syncArticleTags(articleId: number, tagNames: string[]) {
+  db.prepare('DELETE FROM article_tags WHERE article_id = ?').run(articleId)
+  const insertTag = db.prepare('INSERT OR IGNORE INTO tags (name, slug) VALUES (?, ?)')
+  const findTag = db.prepare('SELECT id FROM tags WHERE slug = ?')
+  const linkTag = db.prepare('INSERT OR IGNORE INTO article_tags (article_id, tag_id) VALUES (?, ?)')
+
+  for (const raw of tagNames) {
+    const cleanName = raw.trim()
+    const tagSlug = slugify(cleanName)
+    if (!cleanName || !tagSlug) continue
+    insertTag.run(cleanName, tagSlug)
+    const row = findTag.get(tagSlug) as { id: number } | undefined
+    if (row) linkTag.run(articleId, row.id)
+  }
+}
+
+router.get('/articles', (req, res) => {
+  const status = String(req.query.status ?? 'all').trim()
+  const search = String(req.query.search ?? '').trim()
+  const category = String(req.query.category ?? '').trim()
+
+  const conditions: string[] = ['1=1']
+  const params: Array<string | number> = []
+
+  if (status && status !== 'all') {
+    conditions.push('a.status = ?')
+    params.push(status)
+  }
+  if (search) {
+    conditions.push('(a.title LIKE ? OR a.excerpt LIKE ? OR a.author_name LIKE ?)')
+    const like = `%${search}%`
+    params.push(like, like, like)
+  }
+  if (category && category !== 'all') {
+    conditions.push('c.slug = ?')
+    params.push(category)
+  }
+
+  const rows = db
+    .prepare(
+      `SELECT a.*, c.name as category_name, c.slug as category_slug
+       FROM articles a
+       LEFT JOIN categories c ON c.id = a.category_id
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY a.updated_at DESC, a.id DESC`,
+    )
+    .all(...params) as unknown as ArticleRow[]
+
+  res.json({ articles: attachTags(rows) })
+})
+
+router.get('/articles/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const row = db
+    .prepare(
+      `SELECT a.*, c.name as category_name, c.slug as category_slug
+       FROM articles a
+       LEFT JOIN categories c ON c.id = a.category_id
+       WHERE a.id = ?`,
+    )
+    .get(id) as unknown as ArticleRow | undefined
+
+  if (!row) {
+    res.status(404).json({ error: 'Article not found' })
+    return
+  }
+
+  const revisions = db
+    .prepare('SELECT id, title, status, edited_by, created_at FROM article_revisions WHERE article_id = ? ORDER BY id DESC LIMIT 15')
+    .all(id)
+
+  res.json({ article: attachTags([row])[0], revisions })
+})
+
+router.post('/articles', (req: AuthedRequest, res) => {
+  const parsed = articleInputSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid article payload' })
+    return
+  }
+
+  const data = parsed.data
+  const cleanHtml = sanitizeRichText(data.content_html)
+  const slug = ensureUniqueSlug(data.slug || data.title)
+  const readTime = estimateReadingTimeMinutes(cleanHtml)
+  const publishedAt =
+    data.status === 'published' ? data.published_at || new Date().toISOString() : data.published_at || null
+
+  if (data.featured) {
+    db.prepare('UPDATE articles SET featured = 0').run()
+  }
+
+  const result = db
+    .prepare(
+      `INSERT INTO articles (
+        title, slug, excerpt, content_html, status, featured,
+        featured_image_url, featured_image_alt, featured_image_caption, gallery_json,
+        category_id, author_name, author_role, author_avatar, reading_time_minutes,
+        seo_title, seo_description, canonical_url, published_at, scheduled_for
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      data.title,
+      slug,
+      data.excerpt,
+      cleanHtml,
+      data.status,
+      data.featured ? 1 : 0,
+      data.featured_image_url,
+      data.featured_image_alt,
+      data.featured_image_caption,
+      JSON.stringify(data.gallery),
+      data.category_id,
+      data.author_name,
+      data.author_role,
+      data.author_avatar,
+      readTime,
+      data.seo_title || data.title,
+      data.seo_description || data.excerpt,
+      data.canonical_url,
+      publishedAt,
+      data.scheduled_for || null,
+    )
+
+  const articleId = Number(result.lastInsertRowid)
+  syncArticleTags(articleId, data.tags)
+
+  db.prepare(
+    'INSERT INTO article_revisions (article_id, title, content_html, status, edited_by) VALUES (?, ?, ?, ?, ?)',
+  ).run(articleId, data.title, cleanHtml, data.status, req.user?.email ?? 'admin')
+
+  const created = db
+    .prepare(
+      `SELECT a.*, c.name as category_name, c.slug as category_slug
+       FROM articles a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?`,
+    )
+    .get(articleId) as unknown as ArticleRow
+
+  res.status(201).json({ article: attachTags([created])[0] })
+})
+
+router.put('/articles/:id', (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  const existing = db.prepare('SELECT id, published_at FROM articles WHERE id = ?').get(id) as
+    | { id: number; published_at: string | null }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Article not found' })
+    return
+  }
+
+  const parsed = articleInputSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid article payload' })
+    return
+  }
+
+  const data = parsed.data
+  const cleanHtml = sanitizeRichText(data.content_html)
+  const slug = ensureUniqueSlug(data.slug || data.title, id)
+  const readTime = estimateReadingTimeMinutes(cleanHtml)
+  const publishedAt =
+    data.status === 'published'
+      ? data.published_at || existing.published_at || new Date().toISOString()
+      : data.published_at || existing.published_at
+
+  if (data.featured) {
+    db.prepare('UPDATE articles SET featured = 0 WHERE id != ?').run(id)
+  }
+
+  db.prepare(
+    `UPDATE articles SET
+      title = ?, slug = ?, excerpt = ?, content_html = ?, status = ?, featured = ?,
+      featured_image_url = ?, featured_image_alt = ?, featured_image_caption = ?, gallery_json = ?,
+      category_id = ?, author_name = ?, author_role = ?, author_avatar = ?, reading_time_minutes = ?,
+      seo_title = ?, seo_description = ?, canonical_url = ?, published_at = ?, scheduled_for = ?,
+      updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(
+    data.title,
+    slug,
+    data.excerpt,
+    cleanHtml,
+    data.status,
+    data.featured ? 1 : 0,
+    data.featured_image_url,
+    data.featured_image_alt,
+    data.featured_image_caption,
+    JSON.stringify(data.gallery),
+    data.category_id,
+    data.author_name,
+    data.author_role,
+    data.author_avatar,
+    readTime,
+    data.seo_title || data.title,
+    data.seo_description || data.excerpt,
+    data.canonical_url,
+    publishedAt,
+    data.scheduled_for || null,
+    id,
+  )
+
+  syncArticleTags(id, data.tags)
+
+  db.prepare(
+    'INSERT INTO article_revisions (article_id, title, content_html, status, edited_by) VALUES (?, ?, ?, ?, ?)',
+  ).run(id, data.title, cleanHtml, data.status, req.user?.email ?? 'admin')
+
+  const updated = db
+    .prepare(
+      `SELECT a.*, c.name as category_name, c.slug as category_slug
+       FROM articles a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?`,
+    )
+    .get(id) as unknown as ArticleRow
+
+  res.json({ article: attachTags([updated])[0] })
+})
+
+router.patch('/articles/:id/status', (req, res) => {
+  const id = Number(req.params.id)
+  const parsed = z.object({ status: z.enum(['draft', 'published', 'scheduled', 'unpublished']) }).safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid status' })
+    return
+  }
+
+  const existing = db.prepare('SELECT id, published_at FROM articles WHERE id = ?').get(id) as
+    | { id: number; published_at: string | null }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Article not found' })
+    return
+  }
+
+  const publishedAt =
+    parsed.data.status === 'published' && !existing.published_at ? new Date().toISOString() : existing.published_at
+
+  db.prepare(`UPDATE articles SET status = ?, published_at = ?, updated_at = datetime('now') WHERE id = ?`).run(
+    parsed.data.status,
+    publishedAt,
+    id,
+  )
+
+  res.json({ ok: true, status: parsed.data.status, published_at: publishedAt })
+})
+
+router.delete('/articles/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const info = db.prepare('DELETE FROM articles WHERE id = ?').run(id)
+  if (info.changes === 0) {
+    res.status(404).json({ error: 'Article not found' })
+    return
+  }
+  res.json({ ok: true })
+})
+
+// Categories
+router.post('/categories', (req, res) => {
+  const parsed = z
+    .object({
+      name: z.string().trim().min(2).max(80),
+      description: z.string().trim().max(240).optional().default(''),
+    })
+    .safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid category name' })
+    return
+  }
+  const slug = slugify(parsed.data.name)
+  if (!slug) {
+    res.status(400).json({ error: 'Invalid category slug' })
+    return
+  }
+  try {
+    const result = db
+      .prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)')
+      .run(parsed.data.name, slug, parsed.data.description)
+    res.status(201).json({
+      category: {
+        id: Number(result.lastInsertRowid),
+        name: parsed.data.name,
+        slug,
+        description: parsed.data.description,
+      },
+    })
+  } catch {
+    res.status(409).json({ error: 'Category already exists' })
+  }
+})
+
+router.delete('/categories/:id', (req, res) => {
+  const id = Number(req.params.id)
+  db.prepare('DELETE FROM categories WHERE id = ?').run(id)
+  res.json({ ok: true })
+})
+
+// Media Library & Uploads
+router.get('/media', (_req, res) => {
+  const items = db.prepare('SELECT * FROM media ORDER BY id DESC LIMIT 100').all()
+  res.json({ media: items })
+})
+
+router.post('/media', (req: AuthedRequest, res) => {
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      res.status(400).json({ error: err.message || 'Image upload failed' })
+      return
+    }
+    const file = req.file
+    if (!file) {
+      res.status(400).json({ error: 'No image file provided' })
+      return
+    }
+    if (!verifyImageMagicBytes(file.buffer, file.mimetype)) {
+      res.status(400).json({ error: 'File contents do not match a supported image format' })
+      return
+    }
+
+    const ext = ALLOWED_MIME.get(file.mimetype) ?? '.jpg'
+    const filename = `${crypto.randomUUID()}${ext}`
+    const targetPath = path.join(serverConfig.uploadDir, filename)
+    fs.writeFileSync(targetPath, file.buffer)
+
+    const url = `/uploads/${filename}`
+    const altText = String(req.body?.alt_text ?? '').trim().slice(0, 240)
+    const caption = String(req.body?.caption ?? '').trim().slice(0, 300)
+
+    const result = db
+      .prepare(
+        `INSERT INTO media (filename, original_name, mime_type, size_bytes, url, alt_text, caption, uploaded_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        filename,
+        file.originalname.slice(0, 180),
+        file.mimetype,
+        file.size,
+        url,
+        altText,
+        caption,
+        req.user?.email ?? 'admin',
+      )
+
+    const item = db.prepare('SELECT * FROM media WHERE id = ?').get(Number(result.lastInsertRowid))
+    res.status(201).json({ media: item })
+  })
+})
+
+router.delete('/media/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const item = db.prepare('SELECT filename FROM media WHERE id = ?').get(id) as { filename: string } | undefined
+  if (!item) {
+    res.status(404).json({ error: 'Media item not found' })
+    return
+  }
+  const filePath = path.join(serverConfig.uploadDir, path.basename(item.filename))
+  if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
+  db.prepare('DELETE FROM media WHERE id = ?').run(id)
+  res.json({ ok: true })
+})
+
+router.get('/enquiries', (_req, res) => {
+  const enquiries = db.prepare('SELECT * FROM enquiries ORDER BY id DESC LIMIT 100').all()
+  res.json({ enquiries })
+})
+
+export default router

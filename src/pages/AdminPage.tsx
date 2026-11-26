@@ -1,0 +1,861 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Edit3,
+  Eye,
+  FileText,
+  FolderPlus,
+  Image as ImageIcon,
+  LogOut,
+  Plus,
+  Search,
+  Shield,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import Navbar from '../components/layout/Navbar'
+import Footer from '../components/layout/Footer'
+import RichTextEditor from '../components/cms/RichTextEditor'
+import {
+  cmsApi,
+  type ArticlePayload,
+  type ArticleRevision,
+  type CmsArticle,
+  type CmsCategory,
+  type CmsMediaItem,
+  type CmsUser,
+  type GalleryItem,
+} from '../lib/api'
+import { SPRING_PILL } from '../lib/motion'
+
+type AdminTab = 'articles' | 'media' | 'categories'
+
+function emptyDraft(): ArticlePayload {
+  return {
+    title: '',
+    slug: '',
+    excerpt: '',
+    content_html: '<p></p>',
+    status: 'draft',
+    featured: false,
+    featured_image_url: '',
+    featured_image_alt: '',
+    featured_image_caption: '',
+    gallery: [],
+    category_id: null,
+    tags: [],
+    author_name: 'Ravichandran Harini',
+    author_role: 'Co-Founder & CTO',
+    author_avatar: '/images/ravichandran-harini.png',
+    seo_title: '',
+    seo_description: '',
+    canonical_url: '',
+    published_at: null,
+    scheduled_for: null,
+  }
+}
+
+export default function AdminPage() {
+  const reducedMotion = Boolean(useReducedMotion())
+  const [user, setUser] = useState<CmsUser | null>(null)
+  const [checkingAuth, setCheckingAuth] = useState(true)
+
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [loginError, setLoginError] = useState('')
+  const [loggingIn, setLoggingIn] = useState(false)
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('articles')
+  const [articles, setArticles] = useState<CmsArticle[]>([])
+  const [categories, setCategories] = useState<CmsCategory[]>([])
+  const [media, setMedia] = useState<CmsMediaItem[]>([])
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [searchFilter, setSearchFilter] = useState('')
+
+  const [editingId, setEditingId] = useState<number | 'new' | null>(null)
+  const [form, setForm] = useState<ArticlePayload>(emptyDraft())
+  const [tagInput, setTagInput] = useState('')
+  const [revisions, setRevisions] = useState<ArticleRevision[]>([])
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [newCategoryDesc, setNewCategoryDesc] = useState('')
+  const [uploadingMedia, setUploadingMedia] = useState(false)
+  const [mediaAlt, setMediaAlt] = useState('')
+  const [mediaCaption, setMediaCaption] = useState('')
+
+  const loadWorkspace = useCallback(async () => {
+    try {
+      const [artRes, catRes, mediaRes] = await Promise.all([
+        cmsApi.adminGetArticles({ status: statusFilter, search: searchFilter }),
+        cmsApi.getCategories(),
+        cmsApi.adminGetMedia(),
+      ])
+      setArticles(artRes.articles)
+      setCategories(catRes.categories)
+      setMedia(mediaRes.media)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to load workspace data')
+    }
+  }, [statusFilter, searchFilter])
+
+  useEffect(() => {
+    cmsApi
+      .getMe()
+      .then((res) => {
+        setUser(res.user)
+        setCheckingAuth(false)
+      })
+      .catch(() => {
+        setUser(null)
+        setCheckingAuth(false)
+      })
+  }, [])
+
+  useEffect(() => {
+    if (user) {
+      loadWorkspace()
+    }
+  }, [user, loadWorkspace])
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault()
+    setLoggingIn(true)
+    setLoginError('')
+    try {
+      const res = await cmsApi.login(loginEmail, loginPassword)
+      setUser(res.user)
+      setLoginPassword('')
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Authentication failed')
+    } finally {
+      setLoggingIn(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    await cmsApi.logout().catch(() => {})
+    setUser(null)
+    setEditingId(null)
+  }
+
+  const openNewArticle = () => {
+    setEditingId('new')
+    setForm({
+      ...emptyDraft(),
+      category_id: categories[0]?.id ?? null,
+    })
+    setTagInput('')
+    setRevisions([])
+    setFeedback('')
+    setErrorMsg('')
+  }
+
+  const openEditArticle = async (id: number) => {
+    setErrorMsg('')
+    setFeedback('')
+    try {
+      const res = await cmsApi.adminGetArticle(id)
+      const a = res.article
+      setEditingId(a.id)
+      setForm({
+        title: a.title,
+        slug: a.slug,
+        excerpt: a.excerpt,
+        content_html: a.content_html,
+        status: a.status,
+        featured: a.featured,
+        featured_image_url: a.featured_image_url,
+        featured_image_alt: a.featured_image_alt,
+        featured_image_caption: a.featured_image_caption,
+        gallery: a.gallery ?? [],
+        category_id: a.category_id,
+        tags: a.tags.map((t) => t.name),
+        author_name: a.author_name,
+        author_role: a.author_role,
+        author_avatar: a.author_avatar,
+        seo_title: a.seo_title,
+        seo_description: a.seo_description,
+        canonical_url: a.canonical_url,
+        published_at: a.published_at,
+        scheduled_for: a.scheduled_for,
+      })
+      setTagInput(a.tags.map((t) => t.name).join(', '))
+      setRevisions(res.revisions)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to load article')
+    }
+  }
+
+  const saveArticle = async (overrideStatus?: CmsArticle['status']) => {
+    setSaving(true)
+    setFeedback('')
+    setErrorMsg('')
+    const parsedTags = tagInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    const payload: ArticlePayload = {
+      ...form,
+      status: overrideStatus ?? form.status,
+      tags: parsedTags,
+    }
+
+    try {
+      if (editingId === 'new') {
+        const res = await cmsApi.adminCreateArticle(payload)
+        setEditingId(res.article.id)
+        setForm((prev) => ({ ...prev, slug: res.article.slug, status: res.article.status }))
+        setFeedback('Article created and saved to database.')
+      } else if (typeof editingId === 'number') {
+        const res = await cmsApi.adminUpdateArticle(editingId, payload)
+        setForm((prev) => ({ ...prev, slug: res.article.slug, status: res.article.status }))
+        setFeedback('Changes saved to database.')
+        const detail = await cmsApi.adminGetArticle(editingId)
+        setRevisions(detail.revisions)
+      }
+      await loadWorkspace()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save article')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleStatusQuick = async (article: CmsArticle) => {
+    const nextStatus = article.status === 'published' ? 'unpublished' : 'published'
+    try {
+      await cmsApi.adminSetStatus(article.id, nextStatus)
+      await loadWorkspace()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Status update failed')
+    }
+  }
+
+  const deleteArticle = async (id: number) => {
+    if (!window.confirm('Delete this article permanently?')) return
+    try {
+      await cmsApi.adminDeleteArticle(id)
+      if (editingId === id) setEditingId(null)
+      await loadWorkspace()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Delete failed')
+    }
+  }
+
+  const uploadMediaFile = async (file: File, target?: 'featured' | 'gallery') => {
+    setUploadingMedia(true)
+    setErrorMsg('')
+    try {
+      const res = await cmsApi.adminUploadMedia(file, mediaAlt || file.name, mediaCaption)
+      setMedia((prev) => [res.media, ...prev])
+      if (target === 'featured') {
+        setForm((prev) => ({
+          ...prev,
+          featured_image_url: res.media.url,
+          featured_image_alt: prev.featured_image_alt || res.media.alt_text,
+          featured_image_caption: prev.featured_image_caption || res.media.caption,
+        }))
+      } else if (target === 'gallery') {
+        const newItem: GalleryItem = {
+          url: res.media.url,
+          alt: res.media.alt_text,
+          caption: res.media.caption,
+        }
+        setForm((prev) => ({ ...prev, gallery: [...prev.gallery, newItem] }))
+      }
+      setMediaAlt('')
+      setMediaCaption('')
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Upload failed')
+    } finally {
+      setUploadingMedia(false)
+    }
+  }
+
+  const createCategory = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!newCategoryName.trim()) return
+    try {
+      await cmsApi.adminCreateCategory(newCategoryName.trim(), newCategoryDesc.trim())
+      setNewCategoryName('')
+      setNewCategoryDesc('')
+      await loadWorkspace()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to create category')
+    }
+  }
+
+  return (
+    <div className="ent-shell">
+      <Navbar />
+
+      <main className="admin-page surface-porcelain">
+        {checkingAuth && (
+          <div className="ent-container admin-loading">Verifying editorial session...</div>
+        )}
+
+        {!checkingAuth && !user && (
+          <div className="ent-container admin-login-wrap">
+            <form className="admin-login-card" onSubmit={handleLogin}>
+              <div className="admin-login-badge">
+                <Shield size={18} />
+                <span className="mono-text">PROTECTED CMS ACCESS</span>
+              </div>
+              <h1>Zentaro Editorial Studio</h1>
+              <p>Sign in with an authorised administrator account to manage Insights articles and media.</p>
+
+              <label>
+                Administrator email
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="admin@zentaro.local"
+                />
+              </label>
+
+              <label>
+                Password
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Enter password"
+                />
+              </label>
+
+              {loginError && <p className="admin-error">{loginError}</p>}
+
+              <button type="submit" className="ent-pill-primary" disabled={loggingIn}>
+                {loggingIn ? 'Signing in...' : 'Sign in to Studio'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {!checkingAuth && user && (
+          <div className="ent-container admin-workspace">
+            <header className="admin-header">
+              <div>
+                <span className="mono-badge">CMS STUDIO · {user.email}</span>
+                <h1>Insights Content Management</h1>
+              </div>
+              <div className="admin-header-actions">
+                <Link className="ent-pill-outline-dark" to="/insights">
+                  <Eye size={15} /> View Insights
+                </Link>
+                <button type="button" className="ent-pill-outline-dark" onClick={handleLogout}>
+                  <LogOut size={15} /> Sign Out
+                </button>
+              </div>
+            </header>
+
+            <div className="admin-tabs" role="tablist">
+              {(
+                [
+                  ['articles', 'Articles', FileText],
+                  ['media', 'Media Library', ImageIcon],
+                  ['categories', 'Categories', FolderPlus],
+                ] as const
+              ).map(([key, label, Icon]) => {
+                const active = activeTab === key
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={active ? 'admin-tab active' : 'admin-tab'}
+                    onClick={() => {
+                      setActiveTab(key)
+                      setEditingId(null)
+                    }}
+                  >
+                    {active && !reducedMotion && (
+                      <motion.span layoutId="admin-tab-pill" className="admin-tab-bg" transition={SPRING_PILL} />
+                    )}
+                    <span className="admin-tab-content">
+                      <Icon size={15} /> {label}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {errorMsg && <div className="admin-alert error">{errorMsg}</div>}
+            {feedback && (
+              <div className="admin-alert success">
+                <CheckCircle2 size={16} /> {feedback}
+              </div>
+            )}
+
+            {/* ARTICLES LIST */}
+            {activeTab === 'articles' && editingId === null && (
+              <section className="admin-panel">
+                <div className="admin-toolbar">
+                  <div className="admin-filters">
+                    <label className="admin-search">
+                      <Search size={15} />
+                      <input
+                        type="search"
+                        placeholder="Search articles..."
+                        value={searchFilter}
+                        onChange={(e) => setSearchFilter(e.target.value)}
+                      />
+                    </label>
+                    <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                      <option value="all">All statuses</option>
+                      <option value="published">Published</option>
+                      <option value="draft">Drafts</option>
+                      <option value="scheduled">Scheduled</option>
+                      <option value="unpublished">Unpublished</option>
+                    </select>
+                  </div>
+                  <button type="button" className="ent-pill-primary" onClick={openNewArticle}>
+                    <Plus size={16} /> Create Article
+                  </button>
+                </div>
+
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Article</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Updated</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {articles.map((article) => (
+                        <tr key={article.id}>
+                          <td>
+                            <div className="admin-article-cell">
+                              <strong>{article.title}</strong>
+                              <small className="mono-text">/{article.slug}</small>
+                            </div>
+                          </td>
+                          <td>{article.category_name || 'Uncategorised'}</td>
+                          <td>
+                            <span className={`status-pill status-${article.status}`}>{article.status}</span>
+                            {article.featured && <span className="status-pill status-featured">Featured</span>}
+                          </td>
+                          <td className="mono-text">{new Date(article.updated_at).toLocaleDateString()}</td>
+                          <td>
+                            <div className="admin-row-actions">
+                              <button type="button" onClick={() => openEditArticle(article.id)} title="Edit article">
+                                <Edit3 size={15} />
+                              </button>
+                              <Link
+                                to={`/insights/${article.slug}?preview=1`}
+                                target="_blank"
+                                title="Preview article"
+                              >
+                                <Eye size={15} />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => toggleStatusQuick(article)}
+                                className="admin-status-toggle"
+                              >
+                                {article.status === 'published' ? 'Unpublish' : 'Publish'}
+                              </button>
+                              <button
+                                type="button"
+                                className="danger"
+                                onClick={() => deleteArticle(article.id)}
+                                title="Delete article"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {articles.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="admin-empty-cell">
+                            No articles match the selected filter.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {/* ARTICLE EDITOR */}
+            {activeTab === 'articles' && editingId !== null && (
+              <section className="admin-editor-grid">
+                <div className="admin-editor-main">
+                  <div className="admin-editor-bar">
+                    <button type="button" className="admin-back-btn" onClick={() => setEditingId(null)}>
+                      <ArrowLeft size={15} /> Back to articles
+                    </button>
+                    <div className="admin-editor-actions">
+                      {form.slug && (
+                        <Link
+                          className="ent-pill-outline-dark"
+                          to={`/insights/${form.slug}?preview=1`}
+                          target="_blank"
+                        >
+                          <Eye size={15} /> Preview
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        className="ent-pill-outline-dark"
+                        disabled={saving}
+                        onClick={() => saveArticle('draft')}
+                      >
+                        Save Draft
+                      </button>
+                      <button
+                        type="button"
+                        className="ent-pill-primary"
+                        disabled={saving}
+                        onClick={() => saveArticle(form.status === 'scheduled' ? 'scheduled' : 'published')}
+                      >
+                        {saving ? 'Saving...' : form.status === 'scheduled' ? 'Save Schedule' : 'Publish'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="admin-field-group">
+                    <label>
+                      Article title
+                      <input
+                        type="text"
+                        required
+                        value={form.title}
+                        onChange={(e) => setForm({ ...form, title: e.target.value })}
+                        placeholder="Clear, specific headline..."
+                      />
+                    </label>
+                    <label>
+                      URL Slug
+                      <input
+                        type="text"
+                        value={form.slug}
+                        onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                        placeholder="auto-generated-from-title"
+                      />
+                    </label>
+                    <label>
+                      Executive summary / excerpt
+                      <textarea
+                        rows={2}
+                        required
+                        value={form.excerpt}
+                        onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
+                        placeholder="Concise summary displayed on article cards and search results..."
+                      />
+                    </label>
+                  </div>
+
+                  <div className="admin-field-group">
+                    <span className="admin-label">Article body (Rich Text)</span>
+                    <RichTextEditor
+                      value={form.content_html}
+                      onChange={(html) => setForm((prev) => ({ ...prev, content_html: html }))}
+                    />
+                  </div>
+                </div>
+
+                <aside className="admin-editor-sidebar">
+                  <div className="admin-side-box">
+                    <h3>Publishing &amp; Taxonomy</h3>
+                    <label>
+                      Status
+                      <select
+                        value={form.status}
+                        onChange={(e) => setForm({ ...form, status: e.target.value as CmsArticle['status'] })}
+                      >
+                        <option value="draft">Draft</option>
+                        <option value="published">Published</option>
+                        <option value="scheduled">Scheduled</option>
+                        <option value="unpublished">Unpublished</option>
+                      </select>
+                    </label>
+
+                    {form.status === 'scheduled' && (
+                      <label>
+                        Publish date &amp; time
+                        <input
+                          type="datetime-local"
+                          value={form.scheduled_for ? form.scheduled_for.slice(0, 16) : ''}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              scheduled_for: e.target.value ? new Date(e.target.value).toISOString() : null,
+                            })
+                          }
+                        />
+                      </label>
+                    )}
+
+                    <label className="admin-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={form.featured}
+                        onChange={(e) => setForm({ ...form, featured: e.target.checked })}
+                      />
+                      <span>Mark as featured article</span>
+                    </label>
+
+                    <label>
+                      Category
+                      <select
+                        value={form.category_id ?? ''}
+                        onChange={(e) =>
+                          setForm({ ...form, category_id: e.target.value ? Number(e.target.value) : null })
+                        }
+                      >
+                        <option value="">Uncategorised</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label>
+                      Tags (comma separated)
+                      <input
+                        type="text"
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        placeholder="Architecture, Applied AI, Cloud"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="admin-side-box">
+                    <h3>Featured Image</h3>
+                    {form.featured_image_url && (
+                      <img
+                        className="admin-thumb-preview"
+                        src={form.featured_image_url}
+                        alt={form.featured_image_alt || 'Featured preview'}
+                      />
+                    )}
+                    <label className="admin-upload-btn">
+                      <Upload size={15} />
+                      <span>{uploadingMedia ? 'Uploading...' : 'Upload Featured Image'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/avif"
+                        hidden
+                        onChange={(e) => {
+                          const f = e.target.files?.[0]
+                          if (f) uploadMediaFile(f, 'featured')
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Image URL
+                      <input
+                        type="text"
+                        value={form.featured_image_url}
+                        onChange={(e) => setForm({ ...form, featured_image_url: e.target.value })}
+                        placeholder="/uploads/..."
+                      />
+                    </label>
+                    <label>
+                      Alt text
+                      <input
+                        type="text"
+                        value={form.featured_image_alt}
+                        onChange={(e) => setForm({ ...form, featured_image_alt: e.target.value })}
+                        placeholder="Describe image for accessibility"
+                      />
+                    </label>
+                    <label>
+                      Caption
+                      <input
+                        type="text"
+                        value={form.featured_image_caption}
+                        onChange={(e) => setForm({ ...form, featured_image_caption: e.target.value })}
+                        placeholder="Optional image caption"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="admin-side-box">
+                    <h3>Author &amp; SEO Metadata</h3>
+                    <label>
+                      Author name
+                      <input
+                        type="text"
+                        value={form.author_name}
+                        onChange={(e) => setForm({ ...form, author_name: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Author role
+                      <input
+                        type="text"
+                        value={form.author_role}
+                        onChange={(e) => setForm({ ...form, author_role: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      SEO Title
+                      <input
+                        type="text"
+                        value={form.seo_title}
+                        onChange={(e) => setForm({ ...form, seo_title: e.target.value })}
+                        placeholder="Defaults to article title"
+                      />
+                    </label>
+                    <label>
+                      SEO Description
+                      <textarea
+                        rows={2}
+                        value={form.seo_description}
+                        onChange={(e) => setForm({ ...form, seo_description: e.target.value })}
+                        placeholder="Defaults to excerpt"
+                      />
+                    </label>
+                  </div>
+
+                  {revisions.length > 0 && (
+                    <div className="admin-side-box">
+                      <h3>Revision History</h3>
+                      <ul className="admin-revisions-list">
+                        {revisions.map((rev) => (
+                          <li key={rev.id}>
+                            <span className="mono-text">{rev.status}</span>
+                            <small>{new Date(rev.created_at).toLocaleString()}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </aside>
+              </section>
+            )}
+
+            {/* MEDIA LIBRARY */}
+            {activeTab === 'media' && (
+              <section className="admin-panel">
+                <div className="admin-media-upload-bar">
+                  <input
+                    type="text"
+                    placeholder="Alt text for uploaded image"
+                    value={mediaAlt}
+                    onChange={(e) => setMediaAlt(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Optional caption"
+                    value={mediaCaption}
+                    onChange={(e) => setMediaCaption(e.target.value)}
+                  />
+                  <label className="ent-pill-primary">
+                    <Upload size={15} />
+                    <span>{uploadingMedia ? 'Uploading...' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      hidden
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) uploadMediaFile(f)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="admin-media-grid">
+                  {media.map((item) => (
+                    <article className="admin-media-card" key={item.id}>
+                      <img src={item.url} alt={item.alt_text || item.original_name} />
+                      <div className="admin-media-info">
+                        <strong>{item.original_name}</strong>
+                        <small className="mono-text">{Math.round(item.size_bytes / 1024)} KB</small>
+                        <div className="admin-media-actions">
+                          <button
+                            type="button"
+                            onClick={() => navigator.clipboard?.writeText(item.url)}
+                          >
+                            Copy URL
+                          </button>
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={async () => {
+                              await cmsApi.adminDeleteMedia(item.id)
+                              await loadWorkspace()
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                  {media.length === 0 && <p className="admin-empty-cell">No uploaded media assets yet.</p>}
+                </div>
+              </section>
+            )}
+
+            {/* CATEGORIES */}
+            {activeTab === 'categories' && (
+              <section className="admin-panel">
+                <form className="admin-cat-form" onSubmit={createCategory}>
+                  <input
+                    type="text"
+                    required
+                    placeholder="New category name"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Short description"
+                    value={newCategoryDesc}
+                    onChange={(e) => setNewCategoryDesc(e.target.value)}
+                  />
+                  <button type="submit" className="ent-pill-primary">
+                    <Plus size={15} /> Add Category
+                  </button>
+                </form>
+
+                <div className="admin-cat-list">
+                  {categories.map((cat) => (
+                    <div className="admin-cat-item" key={cat.id}>
+                      <div>
+                        <strong>{cat.name}</strong>
+                        <p>{cat.description}</p>
+                      </div>
+                      <span className="mono-badge">{cat.article_count ?? 0} published</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  )
+}

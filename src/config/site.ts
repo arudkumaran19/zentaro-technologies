@@ -1,9 +1,8 @@
 export const siteConfig = {
   companyName: 'Zentaro Technologies',
   brandName: 'ZENTARO',
-  // Configure only after a verified secure backend endpoint is available.
-  contactEndpoint: '',
-  // Optional contact channels stay hidden until verified by the company.
+  contactEndpoint: import.meta.env.VITE_CONTACT_ENDPOINT ?? '/api/enquiries',
+  // Verified public contact channels (keep unverified channels empty until supplied)
   contactEmail: 'arudkumaranv@gmail.com',
   whatsappNumber: '',
   whatsappDisplay: '',
