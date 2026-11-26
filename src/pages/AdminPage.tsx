@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
+  BarChart3,
   CheckCircle2,
+  Clock,
+  Crosshair,
   Edit3,
   Eye,
   FileText,
@@ -15,23 +18,69 @@ import {
   Shield,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import RichTextEditor from '../components/cms/RichTextEditor'
 import {
   cmsApi,
+  type AnalyticsSummary,
   type ArticlePayload,
   type ArticleRevision,
+  type AuthorPayload,
   type CmsArticle,
+  type CmsAuthor,
   type CmsCategory,
   type CmsMediaItem,
   type CmsUser,
   type GalleryItem,
 } from '../lib/api'
 import { SPRING_PILL } from '../lib/motion'
+import { useSeoMeta } from '../lib/seo'
 
-type AdminTab = 'articles' | 'media' | 'categories'
+type AdminTab = 'articles' | 'authors' | 'media' | 'categories' | 'analytics'
+
+const FOCAL_PRESETS = [
+  { label: 'Center', value: 'center center' },
+  { label: 'Faces / Upper', value: 'center 20%' },
+  { label: 'Upper Third', value: 'center 35%' },
+  { label: 'Lower Third', value: 'center 70%' },
+  { label: 'Top', value: 'center top' },
+  { label: 'Bottom', value: 'center bottom' },
+  { label: 'Left Focus', value: '25% center' },
+  { label: 'Right Focus', value: '75% center' },
+]
+
+function parseFocalCoords(pos: string): [number, number] {
+  const parts = pos.trim().split(/\s+/)
+  const mapToken = (tok: string | undefined, fallback: number): number => {
+    if (!tok || tok === 'center') return 50
+    if (tok === 'left' || tok === 'top') return 0
+    if (tok === 'right' || tok === 'bottom') return 100
+    const n = parseInt(tok.replace('%', ''), 10)
+    return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : fallback
+  }
+  return [mapToken(parts[0], 50), mapToken(parts[1], 50)]
+}
+
+function countEditorWords(html: string): number {
+  const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  return plain ? plain.split(' ').length : 0
+}
+
+function emptyAuthorDraft(): AuthorPayload {
+  return {
+    name: '',
+    designation: '',
+    avatar_url: '',
+    biography: '',
+    expertise: '',
+    background: '',
+    linkedin_url: '',
+    website_url: '',
+  }
+}
 
 function emptyDraft(): ArticlePayload {
   return {
@@ -44,12 +93,14 @@ function emptyDraft(): ArticlePayload {
     featured_image_url: '',
     featured_image_alt: '',
     featured_image_caption: '',
+    featured_image_position: 'center center',
     gallery: [],
     category_id: null,
     tags: [],
+    author_id: null,
     author_name: 'Ravichandran Harini',
-    author_role: 'Co-Founder & CTO',
-    author_avatar: '/images/ravichandran-harini.png',
+    author_role: 'Co-Founder & Chief Technology Officer · CTO',
+    author_avatar: '/images/ravichandran-harini.webp',
     seo_title: '',
     seo_description: '',
     canonical_url: '',
@@ -59,6 +110,13 @@ function emptyDraft(): ArticlePayload {
 }
 
 export default function AdminPage() {
+  useSeoMeta({
+    title: 'Editorial CMS Studio — Zentaro Technologies',
+    description: 'Authorised editorial management studio for Zentaro Technologies.',
+    canonicalPath: '/admin',
+    noindex: true,
+  })
+
   const reducedMotion = Boolean(useReducedMotion())
   const [user, setUser] = useState<CmsUser | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
@@ -70,8 +128,10 @@ export default function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('articles')
   const [articles, setArticles] = useState<CmsArticle[]>([])
+  const [authors, setAuthors] = useState<CmsAuthor[]>([])
   const [categories, setCategories] = useState<CmsCategory[]>([])
   const [media, setMedia] = useState<CmsMediaItem[]>([])
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null)
   const [statusFilter, setStatusFilter] = useState('all')
   const [searchFilter, setSearchFilter] = useState('')
 
@@ -83,22 +143,37 @@ export default function AdminPage() {
   const [feedback, setFeedback] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
+  const [editingAuthorId, setEditingAuthorId] = useState<number | 'new' | null>(null)
+  const [authorForm, setAuthorForm] = useState<AuthorPayload>(emptyAuthorDraft())
+  const [savingAuthor, setSavingAuthor] = useState(false)
+
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryDesc, setNewCategoryDesc] = useState('')
   const [uploadingMedia, setUploadingMedia] = useState(false)
   const [mediaAlt, setMediaAlt] = useState('')
   const [mediaCaption, setMediaCaption] = useState('')
 
+  const liveWordCount = useMemo(() => countEditorWords(form.content_html), [form.content_html])
+  const liveReadMinutes = useMemo(() => Math.max(1, Math.ceil(liveWordCount / 210)), [liveWordCount])
+  const [focalX, focalY] = useMemo(
+    () => parseFocalCoords(form.featured_image_position || 'center center'),
+    [form.featured_image_position],
+  )
+
   const loadWorkspace = useCallback(async () => {
     try {
-      const [artRes, catRes, mediaRes] = await Promise.all([
+      const [artRes, auRes, catRes, mediaRes, analyticsRes] = await Promise.all([
         cmsApi.adminGetArticles({ status: statusFilter, search: searchFilter }),
+        cmsApi.adminGetAuthors(),
         cmsApi.getCategories(),
         cmsApi.adminGetMedia(),
+        cmsApi.adminGetAnalytics().catch(() => null),
       ])
       setArticles(artRes.articles)
+      setAuthors(auRes.authors)
       setCategories(catRes.categories)
       setMedia(mediaRes.media)
+      if (analyticsRes) setAnalytics(analyticsRes)
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load workspace data')
     }
@@ -145,10 +220,15 @@ export default function AdminPage() {
   }
 
   const openNewArticle = () => {
+    const defaultAuthor = authors[0]
     setEditingId('new')
     setForm({
       ...emptyDraft(),
       category_id: categories[0]?.id ?? null,
+      author_id: defaultAuthor?.id ?? null,
+      author_name: defaultAuthor?.name ?? 'Ravichandran Harini',
+      author_role: defaultAuthor?.designation ?? 'Co-Founder & Chief Technology Officer · CTO',
+      author_avatar: defaultAuthor?.avatar_url ?? '/images/ravichandran-harini.webp',
     })
     setTagInput('')
     setRevisions([])
@@ -173,9 +253,11 @@ export default function AdminPage() {
         featured_image_url: a.featured_image_url,
         featured_image_alt: a.featured_image_alt,
         featured_image_caption: a.featured_image_caption,
+        featured_image_position: a.featured_image_position || 'center center',
         gallery: a.gallery ?? [],
         category_id: a.category_id,
         tags: a.tags.map((t) => t.name),
+        author_id: a.author_id ?? authors.find((au) => au.name.toLowerCase() === a.author_name.toLowerCase())?.id ?? null,
         author_name: a.author_name,
         author_role: a.author_role,
         author_avatar: a.author_avatar,
@@ -249,11 +331,11 @@ export default function AdminPage() {
     }
   }
 
-  const uploadMediaFile = async (file: File, target?: 'featured' | 'gallery') => {
+  const uploadMediaFile = async (file: File, target?: 'featured' | 'gallery' | 'author') => {
     setUploadingMedia(true)
     setErrorMsg('')
     try {
-      const res = await cmsApi.adminUploadMedia(file, mediaAlt || file.name, mediaCaption)
+      const res = await cmsApi.adminUploadMedia(file, mediaAlt.trim(), mediaCaption.trim())
       setMedia((prev) => [res.media, ...prev])
       if (target === 'featured') {
         setForm((prev) => ({
@@ -269,6 +351,8 @@ export default function AdminPage() {
           caption: res.media.caption,
         }
         setForm((prev) => ({ ...prev, gallery: [...prev.gallery, newItem] }))
+      } else if (target === 'author') {
+        setAuthorForm((prev) => ({ ...prev, avatar_url: res.media.url }))
       }
       setMediaAlt('')
       setMediaCaption('')
@@ -276,6 +360,56 @@ export default function AdminPage() {
       setErrorMsg(err instanceof Error ? err.message : 'Upload failed')
     } finally {
       setUploadingMedia(false)
+    }
+  }
+
+  const openEditAuthor = (au: CmsAuthor) => {
+    setEditingAuthorId(au.id)
+    setAuthorForm({
+      name: au.name,
+      designation: au.designation,
+      avatar_url: au.avatar_url,
+      biography: au.biography,
+      expertise: au.expertise,
+      background: au.background,
+      linkedin_url: au.linkedin_url,
+      website_url: au.website_url,
+    })
+    setFeedback('')
+    setErrorMsg('')
+  }
+
+  const saveAuthorProfile = async (e: FormEvent) => {
+    e.preventDefault()
+    setSavingAuthor(true)
+    setFeedback('')
+    setErrorMsg('')
+    try {
+      if (editingAuthorId === 'new') {
+        await cmsApi.adminCreateAuthor(authorForm)
+        setFeedback('Author profile created.')
+      } else if (typeof editingAuthorId === 'number') {
+        await cmsApi.adminUpdateAuthor(editingAuthorId, authorForm)
+        setFeedback('Author profile updated and synced with linked articles.')
+      }
+      setEditingAuthorId(null)
+      setAuthorForm(emptyAuthorDraft())
+      await loadWorkspace()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save author profile')
+    } finally {
+      setSavingAuthor(false)
+    }
+  }
+
+  const deleteAuthorProfile = async (id: number) => {
+    if (!window.confirm('Delete this author profile? Existing articles will retain their attribution name.')) return
+    try {
+      await cmsApi.adminDeleteAuthor(id)
+      if (editingAuthorId === id) setEditingAuthorId(null)
+      await loadWorkspace()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to delete author')
     }
   }
 
@@ -365,8 +499,10 @@ export default function AdminPage() {
               {(
                 [
                   ['articles', 'Articles', FileText],
+                  ['authors', 'Authors', Users],
                   ['media', 'Media Library', ImageIcon],
                   ['categories', 'Categories', FolderPlus],
+                  ['analytics', 'Analytics', BarChart3],
                 ] as const
               ).map(([key, label, Icon]) => {
                 const active = activeTab === key
@@ -455,15 +591,21 @@ export default function AdminPage() {
                           <td className="mono-text">{new Date(article.updated_at).toLocaleDateString()}</td>
                           <td>
                             <div className="admin-row-actions">
-                              <button type="button" onClick={() => openEditArticle(article.id)} title="Edit article">
-                                <Edit3 size={15} />
+                              <button
+                                type="button"
+                                onClick={() => openEditArticle(article.id)}
+                                title="Edit article"
+                                aria-label={`Edit ${article.title}`}
+                              >
+                                <Edit3 size={15} aria-hidden="true" />
                               </button>
                               <Link
                                 to={`/insights/${article.slug}?preview=1`}
                                 target="_blank"
                                 title="Preview article"
+                                aria-label={`Preview ${article.title}`}
                               >
-                                <Eye size={15} />
+                                <Eye size={15} aria-hidden="true" />
                               </Link>
                               <button
                                 type="button"
@@ -477,8 +619,9 @@ export default function AdminPage() {
                                 className="danger"
                                 onClick={() => deleteArticle(article.id)}
                                 title="Delete article"
+                                aria-label={`Delete ${article.title}`}
                               >
-                                <Trash2 size={15} />
+                                <Trash2 size={15} aria-hidden="true" />
                               </button>
                             </div>
                           </td>
@@ -567,7 +710,32 @@ export default function AdminPage() {
                   </div>
 
                   <div className="admin-field-group">
-                    <span className="admin-label">Article body (Rich Text)</span>
+                    <div className="admin-editor-metrics">
+                      <span className="admin-label">Article body (Rich Text)</span>
+                      <div className="admin-word-pills mono-text">
+                        <span>{liveWordCount.toLocaleString()} words</span>
+                        <span>
+                          <Clock size={12} aria-hidden="true" /> ~{liveReadMinutes} min read
+                        </span>
+                        <span
+                          className={
+                            liveWordCount >= 1000
+                              ? 'admin-depth-badge good'
+                              : liveWordCount >= 600
+                                ? 'admin-depth-badge ok'
+                                : 'admin-depth-badge short'
+                          }
+                        >
+                          {liveWordCount >= 1500
+                            ? 'In-depth (1,500+)'
+                            : liveWordCount >= 1000
+                              ? 'Standard (1,000–1,500)'
+                              : liveWordCount >= 600
+                                ? 'Short (600–900)'
+                                : 'Draft (<600)'}
+                        </span>
+                      </div>
+                    </div>
                     <RichTextEditor
                       value={form.content_html}
                       onChange={(html) => setForm((prev) => ({ ...prev, content_html: html }))}
@@ -645,13 +813,18 @@ export default function AdminPage() {
                   </div>
 
                   <div className="admin-side-box">
-                    <h3>Featured Image</h3>
+                    <h3>Featured Image &amp; 16:9 Card Focal Framing</h3>
                     {form.featured_image_url && (
-                      <img
-                        className="admin-thumb-preview"
-                        src={form.featured_image_url}
-                        alt={form.featured_image_alt || 'Featured preview'}
-                      />
+                      <div className="admin-focal-preview-wrap">
+                        <div className="admin-focal-preview-box">
+                          <img
+                            src={form.featured_image_url}
+                            alt={form.featured_image_alt || 'Featured 16:9 crop preview'}
+                            style={{ objectPosition: form.featured_image_position || 'center center' }}
+                          />
+                        </div>
+                        <small className="mono-text">16:9 card crop preview ({form.featured_image_position || 'center center'})</small>
+                      </div>
                     )}
                     <label className="admin-upload-btn">
                       <Upload size={15} />
@@ -676,13 +849,60 @@ export default function AdminPage() {
                         placeholder="/uploads/..."
                       />
                     </label>
+                    <div className="admin-focal-controls">
+                      <span className="admin-focal-label">
+                        <Crosshair size={13} aria-hidden="true" /> Subject Focal Point
+                      </span>
+                      <div className="admin-focal-presets">
+                        {FOCAL_PRESETS.map((preset) => (
+                          <button
+                            key={preset.value}
+                            type="button"
+                            className={
+                              (form.featured_image_position || 'center center') === preset.value
+                                ? 'admin-focal-btn active'
+                                : 'admin-focal-btn'
+                            }
+                            onClick={() => setForm({ ...form, featured_image_position: preset.value })}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="admin-focal-sliders">
+                        <label>
+                          Horizontal ({focalX}%)
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={focalX}
+                            onChange={(e) =>
+                              setForm({ ...form, featured_image_position: `${e.target.value}% ${focalY}%` })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Vertical ({focalY}%)
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={focalY}
+                            onChange={(e) =>
+                              setForm({ ...form, featured_image_position: `${focalX}% ${e.target.value}%` })
+                            }
+                          />
+                        </label>
+                      </div>
+                    </div>
                     <label>
-                      Alt text
+                      Alt text (descriptive summary — never filename)
                       <input
                         type="text"
                         value={form.featured_image_alt}
                         onChange={(e) => setForm({ ...form, featured_image_alt: e.target.value })}
-                        placeholder="Describe image for accessibility"
+                        placeholder="Describe what the visual depicts for screen readers"
                       />
                     </label>
                     <label>
@@ -698,6 +918,34 @@ export default function AdminPage() {
 
                   <div className="admin-side-box">
                     <h3>Author &amp; SEO Metadata</h3>
+                    <label>
+                      Select Author Profile
+                      <select
+                        value={form.author_id ?? ''}
+                        onChange={(e) => {
+                          const selectedId = e.target.value ? Number(e.target.value) : null
+                          const matched = authors.find((a) => a.id === selectedId)
+                          if (matched) {
+                            setForm({
+                              ...form,
+                              author_id: matched.id,
+                              author_name: matched.name,
+                              author_role: matched.designation,
+                              author_avatar: matched.avatar_url,
+                            })
+                          } else {
+                            setForm({ ...form, author_id: null })
+                          }
+                        }}
+                      >
+                        <option value="">Custom author attribution</option>
+                        {authors.map((au) => (
+                          <option key={au.id} value={au.id}>
+                            {au.name} ({au.designation})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <label>
                       Author name
                       <input
@@ -748,6 +996,219 @@ export default function AdminPage() {
                     </div>
                   )}
                 </aside>
+              </section>
+            )}
+
+            {/* AUTHORS MANAGEMENT */}
+            {activeTab === 'authors' && (
+              <section className="admin-panel">
+                <div className="admin-toolbar">
+                  <div>
+                    <h2 className="admin-panel-title">Editorial Authors &amp; Contributors</h2>
+                    <p className="admin-panel-sub">
+                      Manage author profiles, approved portrait photographs, biographies, expertise, and article attributions.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ent-pill-primary"
+                    onClick={() => {
+                      setEditingAuthorId('new')
+                      setAuthorForm(emptyAuthorDraft())
+                      setFeedback('')
+                      setErrorMsg('')
+                    }}
+                  >
+                    <Plus size={16} /> New Author
+                  </button>
+                </div>
+
+                {editingAuthorId !== null && (
+                  <form className="admin-author-form" onSubmit={saveAuthorProfile}>
+                    <div className="admin-author-form-head">
+                      <h3>{editingAuthorId === 'new' ? 'Create Author Profile' : 'Edit Author Profile'}</h3>
+                      <button type="button" className="admin-back-btn" onClick={() => setEditingAuthorId(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                    <div className="admin-form-two-col">
+                      <label>
+                        Full Name
+                        <input
+                          type="text"
+                          required
+                          value={authorForm.name}
+                          onChange={(e) => setAuthorForm({ ...authorForm, name: e.target.value })}
+                          placeholder="Full name"
+                        />
+                      </label>
+                      <label>
+                        Job Title / Designation
+                        <input
+                          type="text"
+                          value={authorForm.designation}
+                          onChange={(e) => setAuthorForm({ ...authorForm, designation: e.target.value })}
+                          placeholder="e.g. Co-Founder & CTO"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="admin-form-two-col">
+                      <label>
+                        Profile Photograph URL
+                        <div className="admin-avatar-input-row">
+                          <input
+                            type="text"
+                            value={authorForm.avatar_url}
+                            onChange={(e) => setAuthorForm({ ...authorForm, avatar_url: e.target.value })}
+                            placeholder="/images/... or /uploads/..."
+                          />
+                          <label className="admin-upload-inline">
+                            <Upload size={14} /> Upload
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/avif"
+                              hidden
+                              onChange={(e) => {
+                                const f = e.target.files?.[0]
+                                if (f) uploadMediaFile(f, 'author')
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </label>
+                      <label>
+                        Areas of Expertise (comma separated)
+                        <input
+                          type="text"
+                          value={authorForm.expertise}
+                          onChange={(e) => setAuthorForm({ ...authorForm, expertise: e.target.value })}
+                          placeholder="Applied AI, Software Architecture, Cloud"
+                        />
+                      </label>
+                    </div>
+
+                    <label>
+                      Professional Biography
+                      <textarea
+                        rows={3}
+                        value={authorForm.biography}
+                        onChange={(e) => setAuthorForm({ ...authorForm, biography: e.target.value })}
+                        placeholder="Verified biography shown on article pages..."
+                      />
+                    </label>
+
+                    <label>
+                      Professional Background &amp; Focus
+                      <textarea
+                        rows={2}
+                        value={authorForm.background}
+                        onChange={(e) => setAuthorForm({ ...authorForm, background: e.target.value })}
+                        placeholder="Engineering focus and responsibilities..."
+                      />
+                    </label>
+
+                    <div className="admin-form-two-col">
+                      <label>
+                        LinkedIn URL
+                        <input
+                          type="url"
+                          value={authorForm.linkedin_url}
+                          onChange={(e) => setAuthorForm({ ...authorForm, linkedin_url: e.target.value })}
+                          placeholder="https://www.linkedin.com/in/..."
+                        />
+                      </label>
+                      <label>
+                        Website URL (Optional)
+                        <input
+                          type="url"
+                          value={authorForm.website_url}
+                          onChange={(e) => setAuthorForm({ ...authorForm, website_url: e.target.value })}
+                          placeholder="https://..."
+                        />
+                      </label>
+                    </div>
+
+                    <div className="admin-author-form-actions">
+                      <button type="submit" className="ent-pill-primary" disabled={savingAuthor}>
+                        {savingAuthor ? 'Saving...' : 'Save Author Profile'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="admin-authors-grid">
+                  {authors.map((au) => (
+                    <article className="admin-author-card" key={au.id}>
+                      <div className="admin-author-card-top">
+                        <img
+                          src={au.avatar_url || '/images/zentaro-mark.webp'}
+                          alt={au.name}
+                          width="56"
+                          height="56"
+                        />
+                        <div className="admin-author-card-head">
+                          <strong>{au.name}</strong>
+                          <small>{au.designation}</small>
+                        </div>
+                        <div className="admin-row-actions">
+                          <button type="button" onClick={() => openEditAuthor(au)} title="Edit author" aria-label={`Edit ${au.name}`}>
+                            <Edit3 size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => deleteAuthorProfile(au.id)}
+                            title="Delete author"
+                            aria-label={`Delete ${au.name}`}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                      {au.biography && <p className="admin-author-bio">{au.biography}</p>}
+                      {au.expertise && (
+                        <div className="admin-author-expertise">
+                          {au.expertise
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .map((exp) => (
+                              <span key={exp} className="mono-badge">
+                                {exp}
+                              </span>
+                            ))}
+                        </div>
+                      )}
+                      <div className="admin-author-articles">
+                        <span className="mono-text">
+                          ARTICLES WRITTEN ({au.articles?.length ?? 0})
+                        </span>
+                        {au.articles && au.articles.length > 0 ? (
+                          <ul>
+                            {au.articles.map((art) => (
+                              <li key={art.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveTab('articles')
+                                    openEditArticle(art.id)
+                                  }}
+                                >
+                                  {art.title}
+                                </button>
+                                <span className={`status-pill status-${art.status}`}>{art.status}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <small>No articles assigned yet.</small>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
               </section>
             )}
 
@@ -849,6 +1310,60 @@ export default function AdminPage() {
                     </div>
                   ))}
                 </div>
+              </section>
+            )}
+
+            {/* ANALYTICS */}
+            {activeTab === 'analytics' && (
+              <section className="admin-panel">
+                <div className="admin-analytics-head">
+                  <h3>Consent-Gated Engagement Summary</h3>
+                  <p>
+                    Privacy-focused aggregate counts recorded only for visitors who opt in to engagement analytics. No
+                    PII, names, emails, or form messages are stored.
+                  </p>
+                </div>
+
+                {analytics ? (
+                  <div className="admin-analytics-grid">
+                    <div className="admin-side-box">
+                      <span className="mono-text">30-DAY CONSENSUAL EVENTS</span>
+                      <strong className="admin-stat-num">{analytics.last30DaysEvents}</strong>
+                      <small>Total recorded: {analytics.totalEvents}</small>
+                    </div>
+                    <div className="admin-side-box">
+                      <span className="mono-text">PROJECT ENQUIRIES RECEIVED</span>
+                      <strong className="admin-stat-num">{analytics.enquiryCount}</strong>
+                      <small>Stored securely in backend database</small>
+                    </div>
+                    <div className="admin-side-box">
+                      <h3>Events by Type</h3>
+                      <ul className="admin-revisions-list">
+                        {analytics.byEvent.map((row) => (
+                          <li key={row.event}>
+                            <span className="mono-text">{row.event}</span>
+                            <strong>{row.count}</strong>
+                          </li>
+                        ))}
+                        {analytics.byEvent.length === 0 && <li>No consented events recorded yet.</li>}
+                      </ul>
+                    </div>
+                    <div className="admin-side-box">
+                      <h3>Top Visited Paths</h3>
+                      <ul className="admin-revisions-list">
+                        {analytics.topPaths.map((row) => (
+                          <li key={row.path}>
+                            <span className="mono-text">{row.path}</span>
+                            <strong>{row.count}</strong>
+                          </li>
+                        ))}
+                        {analytics.topPaths.length === 0 && <li>No path views recorded yet.</li>}
+                      </ul>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="admin-empty-cell">Analytics summary is loading or unavailable.</p>
+                )}
               </section>
             )}
           </div>

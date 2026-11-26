@@ -1,49 +1,58 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Building2,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Fingerprint,
   Globe2,
+  Handshake,
+  Landmark,
+  Layers,
   Linkedin,
   Mail,
   MessageCircle,
   Pause,
   Play,
+  RefreshCw,
+  Rocket,
   ShieldCheck,
+  TrendingUp,
 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import NeuralCanvas from '../components/three/NeuralCanvas'
 import { PhilosophySymbol, SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
-import EnterpriseFlowDiagram from '../components/diagrams/EnterpriseFlowDiagram'
-import {
-  approachSteps,
-  heroSlides,
-  industries,
-  insights as fallbackInsights,
-  principles,
-  projects,
-  services,
-  stickyAnchors,
-  technologyGroups,
-} from '../data/zentaroData'
-import { leadership, siteConfig } from '../config/site'
+import { findAuthorProfileUrl } from '../config/site'
+import { useI18n } from '../i18n/I18nContext'
+import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
-import { EASE_EDITORIAL, gsap, SPRING_PILL } from '../lib/motion'
+import { trackEvent } from '../lib/analytics'
+import { EASE_EDITORIAL, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
+import { useSeoMeta } from '../lib/seo'
 
 const HeroScene = lazy(() => import('../components/three/HeroScene'))
-const AmbientScene = lazy(() => import('../components/three/AmbientScene'))
 
 interface HomePageProps {
   activeCapability: number
   setActiveCapability: React.Dispatch<React.SetStateAction<number>>
-  activeIndustry: number
-  setActiveIndustry: React.Dispatch<React.SetStateAction<number>>
+  activeIndustry: number | null
+  setActiveIndustry: React.Dispatch<React.SetStateAction<number | null>>
+}
+
+const SERVE_ICONS: Record<string, typeof Rocket> = {
+  'startups-entrepreneurs': Rocket,
+  smes: Building2,
+  'growing-businesses': TrendingUp,
+  'established-organisations': Landmark,
+  'enterprise-teams': Layers,
+  'digital-transformation': RefreshCw,
+  'external-partners': Handshake,
 }
 
 export default function HomePage({
@@ -53,12 +62,35 @@ export default function HomePage({
   setActiveIndustry,
 }: HomePageProps) {
   const reducedMotion = Boolean(useReducedMotion())
+  const location = useLocation()
   const pageRef = useRef<HTMLDivElement>(null)
+  const stickyTrackRef = useRef<HTMLDivElement>(null)
+
+  const { localizePath } = useI18n()
+  const {
+    ui,
+    site,
+    heroSlides,
+    services,
+    industries,
+    principles,
+    whyChooseZentaro,
+    companyObjectives,
+    whoWeServeCards,
+    engagementTypes,
+    conceptHighlights,
+    approachSteps,
+    technologyGroups,
+    leadership,
+    fallbackInsights,
+    faqs,
+    stickyAnchors,
+  } = useLocalizedData()
 
   const [heroIndex, setHeroIndex] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
   const [capabilityPaused, setCapabilityPaused] = useState(true)
-  const [activeAnchor, setActiveAnchor] = useState('#industries')
+  const [activeAnchor, setActiveAnchor] = useState('#about')
 
   const [cmsArticles, setCmsArticles] = useState<CmsArticle[]>([])
   const [articlesLoaded, setArticlesLoaded] = useState(false)
@@ -66,9 +98,20 @@ export default function HomePage({
   const [selectedService, setSelectedService] = useState('')
   const [formState, setFormState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [formMessage, setFormMessage] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'name' | 'email' | 'company' | 'service' | 'description', string>>>({})
+  const [descLength, setDescLength] = useState(0)
+  const formLoadedAtRef = useRef<number>(Date.now())
+  const lastSubmittedRef = useRef<string>('')
+
+  useSeoMeta({
+    title: ui.seo.homeTitle,
+    description: ui.seo.homeDescription,
+    canonicalPath: '/',
+    ogImage: '/images/capabilities/ai-systems.webp',
+  })
 
   const whatsappUrl = (message: string) =>
-    `https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(message)}`
+    `https://wa.me/${site.whatsappNumber}?text=${encodeURIComponent(message)}`
 
   useEffect(() => {
     let active = true
@@ -94,7 +137,7 @@ export default function HomePage({
       setHeroIndex((prev) => (prev + 1) % heroSlides.length)
     }, 7200)
     return () => window.clearInterval(timer)
-  }, [heroPaused, reducedMotion])
+  }, [heroPaused, reducedMotion, heroSlides.length])
 
   useEffect(() => {
     if (capabilityPaused || reducedMotion) return
@@ -102,65 +145,112 @@ export default function HomePage({
       setActiveCapability((prev) => (prev + 1) % services.length)
     }, 6200)
     return () => window.clearInterval(timer)
-  }, [capabilityPaused, reducedMotion, setActiveCapability])
+  }, [capabilityPaused, reducedMotion, setActiveCapability, services.length])
 
-  // GSAP subtle entrance choreography on scroll (keeps elements visible by default)
+  // Restrained GSAP scroll entrance choreography
+  useEffect(() => setupScrollReveal(pageRef.current, reducedMotion), [reducedMotion])
+
+  // Sticky sub-nav deterministic active section tracker (syncs with distinct in-page anchors)
   useEffect(() => {
-    if (reducedMotion || !pageRef.current) return
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('.gsap-reveal-group').forEach((group) => {
-        const items = group.querySelectorAll(':scope > *')
-        gsap.fromTo(
-          items,
-          { y: 14 },
-          {
-            y: 0,
-            duration: 0.55,
-            stagger: 0.06,
-            ease: 'power2.out',
-            clearProps: 'transform',
-            scrollTrigger: {
-              trigger: group,
-              start: 'top 90%',
-              once: true,
-            },
-          },
-        )
-      })
-    }, pageRef)
-    return () => ctx.revert()
-  }, [reducedMotion])
+    const spySections = [
+      '#about',
+      '#industries',
+      '#capabilities',
+      '#principles',
+      '#why-zentaro',
+      '#approach',
+      '#technology',
+      '#leadership',
+      '#insights',
+      '#faq',
+    ]
+    const stickySet = new Set(stickyAnchors.map((item) => item.href))
+    const targets = spySections
+      .map((href) => ({ href, el: document.querySelector<HTMLElement>(href) }))
+      .filter((item): item is { href: string; el: HTMLElement } => Boolean(item.el))
 
-  // Sticky sub-nav active section tracker
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) return
-    const targets = stickyAnchors
-      .map((item) => document.querySelector<HTMLElement>(item.href))
-      .filter((node): node is HTMLElement => Boolean(node))
+    if (targets.length === 0) return
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const current = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
-        if (current?.target.id) {
-          setActiveAnchor(`#${current.target.id}`)
+    let rafId = 0
+    const updateActiveAnchor = () => {
+      rafId = 0
+      const headerHeight = document.querySelector<HTMLElement>('.ent-header')?.getBoundingClientRect().height ?? 64
+      const subnavHeight = document.querySelector<HTMLElement>('.ent-sticky-subnav')?.getBoundingClientRect().height ?? 36
+      const probeY = headerHeight + subnavHeight + 76
+
+      let matchedHref = targets[0].href
+      for (const item of targets) {
+        if (item.el.getBoundingClientRect().top <= probeY) {
+          matchedHref = item.href
         }
-      },
-      { rootMargin: '-22% 0px -60% 0px', threshold: [0.1, 0.35, 0.65] },
-    )
+      }
 
-    targets.forEach((t) => observer.observe(t))
-    return () => observer.disconnect()
-  }, [])
+      const nextAnchor = stickySet.has(matchedHref) ? matchedHref : ''
+      setActiveAnchor((prev) => (prev === nextAnchor ? prev : nextAnchor))
+    }
+
+    const scheduleUpdate = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(updateActiveAnchor)
+    }
+
+    updateActiveAnchor()
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.addEventListener('resize', scheduleUpdate)
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', scheduleUpdate)
+      window.removeEventListener('resize', scheduleUpdate)
+    }
+  }, [stickyAnchors])
+
+  // Keep active floating sub-nav item visible within its scrollable rail on compact viewports
+  useEffect(() => {
+    const track = stickyTrackRef.current
+    if (!track) return
+    const activeEl = track.querySelector<HTMLElement>('.ent-sticky-link.active')
+    if (!activeEl) return
+    const nextLeft = activeEl.offsetLeft - track.clientWidth / 2 + activeEl.offsetWidth / 2
+    track.scrollTo({ left: Math.max(0, nextLeft), behavior: reducedMotion ? 'auto' : 'smooth' })
+  }, [activeAnchor, reducedMotion])
+
+  const toggleIndustry = (idx: number) => {
+    setActiveIndustry((prev) => (prev === idx ? null : idx))
+  }
+
+  function validateEnquiryPayload(payload: {
+    name: string
+    email: string
+    company: string
+    service: string
+    description: string
+  }) {
+    const v = ui.contactSection.validation
+    const errs: Partial<Record<'name' | 'email' | 'company' | 'service' | 'description', string>> = {}
+    if (payload.name.length < 2 || payload.name.length > 120) {
+      errs.name = v.nameMin
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email) || payload.email.length > 160) {
+      errs.email = v.emailInvalid
+    }
+    if (payload.company.length < 2 || payload.company.length > 160) {
+      errs.company = v.companyMin
+    }
+    if (!payload.service) {
+      errs.service = v.serviceRequired
+    }
+    if (payload.description.length < 15 || payload.description.length > 4000) {
+      errs.description = v.descriptionMin
+    }
+    return errs
+  }
 
   async function submitInquiry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!siteConfig.contactEndpoint) {
+    if (formState === 'submitting') return
+    if (!site.contactEndpoint) {
       setFormState('error')
-      setFormMessage(
-        'Online enquiries are not connected yet. A verified secure enquiry endpoint must be configured before submissions can be accepted.',
-      )
+      setFormMessage(ui.contactSection.validation.submitErrorFallback)
       return
     }
     const form = event.currentTarget
@@ -169,36 +259,74 @@ export default function HomePage({
       name: String(data.get('name') ?? '').trim(),
       email: String(data.get('email') ?? '').trim(),
       company: String(data.get('company') ?? '').trim(),
+      companyWebsite: String(data.get('companyWebsite') ?? '').trim(),
+      industry: String(data.get('industry') ?? '').trim(),
       service: String(data.get('service') ?? '').trim(),
       budget: String(data.get('budget') ?? '').trim(),
       timeline: String(data.get('timeline') ?? '').trim(),
+      preferredContact: String(data.get('preferredContact') ?? '').trim(),
       description: String(data.get('description') ?? '').trim(),
+      hp_company_ref: String(data.get('hp_company_ref') ?? '').trim(),
+      submittedAfterMs: Math.max(0, Date.now() - formLoadedAtRef.current),
     }
+
+    const clientErrors = validateEnquiryPayload(payload)
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors)
+      setFormState('error')
+      setFormMessage(ui.contactSection.validation.fixFields)
+      return
+    }
+
+    const submissionFingerprint = `${payload.email.toLowerCase()}::${payload.service}::${payload.description}`
+    if (lastSubmittedRef.current === submissionFingerprint) {
+      setFormState('error')
+      setFormMessage(ui.contactSection.validation.duplicateError)
+      return
+    }
+
+    setFieldErrors({})
     setFormState('submitting')
     setFormMessage('')
     try {
-      const response = await fetch(siteConfig.contactEndpoint, {
+      const response = await fetch(site.contactEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload),
       })
       const body = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(body.error || 'Enquiry submission failed')
+      if (!response.ok) {
+        if (body.fieldErrors && typeof body.fieldErrors === 'object') {
+          setFieldErrors(body.fieldErrors)
+        }
+        throw new Error(body.error || ui.contactSection.validation.submitErrorFallback)
+      }
+      lastSubmittedRef.current = submissionFingerprint
       setFormState('success')
-      setFormMessage(body.message || 'Your enquiry has been sent. Thank you for contacting Zentaro.')
+      setFormMessage(ui.contactSection.validation.submitSuccessFallback)
+      trackEvent('enquiry_submit', { label: payload.service, category: 'enquiry' })
       form.reset()
       setSelectedService('')
+      setDescLength(0)
+      formLoadedAtRef.current = Date.now()
     } catch (err) {
       setFormState('error')
-      setFormMessage(err instanceof Error ? err.message : 'Your enquiry could not be sent. Please try again later.')
+      setFormMessage(err instanceof Error ? err.message : ui.contactSection.validation.submitErrorFallback)
     }
   }
 
   const preselectAndScrollToContact = (serviceTitle: string) => {
     setSelectedService(serviceTitle)
-    const contactEl = document.querySelector('#contact')
-    if (contactEl) contactEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setFieldErrors((prev) => ({ ...prev, service: undefined }))
+    trackEvent('cta_click', { label: `preselect:${serviceTitle}`, category: 'enquiry' })
+    scrollToSection('#contact', reducedMotion)
   }
+
+  useEffect(() => {
+    if (!location.hash) return
+    const timer = window.setTimeout(() => scrollToSection(location.hash, true), 60)
+    return () => window.clearTimeout(timer)
+  }, [location.hash])
 
   const currentHero = heroSlides[heroIndex]
   const currentService = services[activeCapability]
@@ -206,24 +334,15 @@ export default function HomePage({
   return (
     <div className="ent-shell" id="top" ref={pageRef}>
       <a className="skip-link" href="#main">
-        Skip to content
+        {ui.common.skipToMain}
       </a>
 
       <Navbar onSelectCapability={setActiveCapability} onSelectIndustry={setActiveIndustry} />
 
       <main id="main">
-        {/* 1. GRAPHITE HERO CAROUSEL + STUDIO 3D SCULPTURE */}
-        <section className="ent-hero" aria-label="Featured engineering capabilities">
+        {/* 1. MIDNIGHT INK HERO CAROUSEL */}
+        <section className="ent-hero" aria-label={ui.hero.sectionAria}>
           <NeuralCanvas paused={heroPaused} reducedMotion={reducedMotion} />
-
-          <button
-            type="button"
-            className="hero-visual-pause"
-            onClick={() => setHeroPaused((prev) => !prev)}
-            aria-pressed={heroPaused}
-          >
-            {heroPaused ? 'Resume Visual' : 'Pause Visual'}
-          </button>
 
           <div className="ent-hero-inner">
             <div className="ent-hero-copy">
@@ -235,9 +354,6 @@ export default function HomePage({
                   exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
                   transition={{ duration: 0.4, ease: EASE_EDITORIAL }}
                 >
-                  <div className="hero-promise-line">
-                    <span className="mono-badge">ZENTARO TECHNOLOGIES</span>
-                  </div>
                   <h1 className="ent-hero-title">
                     {currentHero.headlineTop}
                     <br />
@@ -245,12 +361,42 @@ export default function HomePage({
                   </h1>
                   <p className="ent-hero-summary">{currentHero.summary}</p>
                   <div className="ent-hero-actions">
-                    <a className="ent-pill-primary hero-primary-cta" href={currentHero.primaryHref}>
-                      {currentHero.primaryLabel} <ArrowRight size={16} />
+                    <a
+                      className="ent-pill-primary hero-primary-cta"
+                      href={currentHero.primaryHref}
+                      onClick={(event) => {
+                        trackEvent('cta_click', { label: `hero_primary:${currentHero.id}`, category: 'hero' })
+                        if (currentHero.primaryHref.startsWith('#')) {
+                          event.preventDefault()
+                          scrollToSection(currentHero.primaryHref, reducedMotion)
+                        }
+                      }}
+                    >
+                      {currentHero.primaryLabel} <ArrowRight size={16} aria-hidden="true" />
                     </a>
-                    <a className="ent-pill-outline" href={currentHero.secondaryHref}>
-                      {currentHero.secondaryLabel}
-                    </a>
+                    {currentHero.secondaryHref.startsWith('#') ? (
+                      <a
+                        className="ent-pill-outline"
+                        href={currentHero.secondaryHref}
+                        onClick={(event) => {
+                          event.preventDefault()
+                          trackEvent('cta_click', { label: `hero_secondary:${currentHero.id}`, category: 'hero' })
+                          scrollToSection(currentHero.secondaryHref, reducedMotion)
+                        }}
+                      >
+                        {currentHero.secondaryLabel}
+                      </a>
+                    ) : (
+                      <Link
+                        className="ent-pill-outline"
+                        to={currentHero.secondaryHref}
+                        onClick={() =>
+                          trackEvent('cta_click', { label: `hero_secondary:${currentHero.id}`, category: 'hero' })
+                        }
+                      >
+                        {currentHero.secondaryLabel}
+                      </Link>
+                    )}
                   </div>
                 </motion.div>
               </AnimatePresence>
@@ -260,15 +406,19 @@ export default function HomePage({
               <Suspense
                 fallback={
                   <div className="ent-hero-fallback">
-                    <img src="/images/zentaro-mark.webp" alt="ZENTARO emblem" />
+                    <img
+                      src="/images/zentaro-mark.webp"
+                      alt={ui.brand.markAlt}
+                      width="220"
+                      height="149"
+                      fetchPriority="high"
+                      decoding="async"
+                    />
                   </div>
                 }
               >
                 <HeroScene paused={heroPaused} reducedMotion={reducedMotion} />
               </Suspense>
-              <div className="ent-hero-caption">
-                <span className="mono-text">{currentHero.sceneTag}</span>
-              </div>
             </div>
           </div>
 
@@ -278,18 +428,19 @@ export default function HomePage({
                 type="button"
                 className="ent-circle-control"
                 onClick={() => setHeroPaused((prev) => !prev)}
-                aria-label={heroPaused ? 'Play hero slides' : 'Pause hero slides'}
+                aria-pressed={heroPaused}
+                aria-label={heroPaused ? ui.hero.playAria : ui.hero.pauseAria}
               >
-                {heroPaused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
+                {heroPaused ? <Play size={12} fill="currentColor" /> : <Pause size={12} fill="currentColor" />}
               </button>
-              <div className="ent-dots" role="tablist" aria-label="Hero slide selector">
+              <div className="ent-dots" role="tablist" aria-label={ui.hero.slideSelectorAria}>
                 {heroSlides.map((slide, idx) => (
                   <button
                     key={slide.id}
                     type="button"
                     role="tab"
                     aria-selected={heroIndex === idx}
-                    aria-label={`Slide ${idx + 1}: ${slide.headlineTop}`}
+                    aria-label={`${ui.hero.slidePrefix} ${idx + 1}: ${slide.headlineTop}`}
                     className={heroIndex === idx ? 'ent-dot active' : 'ent-dot'}
                     onClick={() => setHeroIndex(idx)}
                   />
@@ -300,727 +451,990 @@ export default function HomePage({
             <div className="ent-carousel-arrows">
               <button
                 type="button"
-                className="ent-circle-control ent-circle-light"
+                className="ent-circle-control"
                 onClick={() => setHeroIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)}
-                aria-label="Previous hero slide"
+                aria-label={ui.hero.prevAria}
               >
-                <ArrowLeft size={16} />
+                <ArrowLeft size={14} />
               </button>
               <button
                 type="button"
-                className="ent-circle-control ent-circle-light"
+                className="ent-circle-control"
                 onClick={() => setHeroIndex((prev) => (prev + 1) % heroSlides.length)}
-                aria-label="Next hero slide"
+                aria-label={ui.hero.nextAria}
               >
-                <ArrowRight size={16} />
+                <ArrowRight size={14} />
               </button>
             </div>
           </div>
         </section>
 
-        {/* 2. PORCELAIN CENTERED THESIS + CONCEPT HIGHLIGHTS */}
-        <section className="ent-thesis-section surface-porcelain has-atmosphere" id="about">
-          <SectionAtmosphere variant="porcelain-grid" />
-          <div className="ent-container ent-thesis-center">
-            <h2>
-              Intelligent Software Built
-              <br />
-              Around Real Operations
-            </h2>
-            <p className="ent-thesis-lead">Build with curiosity. Lead with purpose. Evolve without limits.</p>
-            <p className="ent-thesis-body">
-              Zentaro Technologies brings together software engineering, applied AI, data, cybersecurity, cloud, and
-              digital experience. We start with the problem behind the brief, then shape a solution around the people,
-              processes, and goals it needs to serve.
-            </p>
-            <a className="ent-pill-primary" href="#capabilities">
-              Discover Capabilities <ArrowRight size={16} />
-            </a>
-          </div>
-
-          <div className="ent-container ent-highlights-wrap">
-            <h3 className="ent-subsection-title">Concept Highlights</h3>
-            <div className="ent-highlights-grid gsap-reveal-group">
-              {projects.map((project) => (
-                <a className="ent-highlight-tile" href="#work" key={project.id}>
-                  <div className="ent-highlight-art">
-                    <img src={project.image} alt={project.imageAlt} loading="lazy" />
-                  </div>
-                  <div className="ent-highlight-meta">
-                    <span className="mono-text">{project.type}</span>
-                    <strong>{project.title}</strong>
-                  </div>
-                </a>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 3. STICKY ENTERPRISE SUB-NAV WITH SLIDING PILL */}
-        <div className="ent-sticky-subnav" role="navigation" aria-label="Section anchor bar">
-          <div className="ent-sticky-track">
-            {stickyAnchors.map((anchor) => {
-              const isActive = activeAnchor === anchor.href
-              return (
-                <a
-                  key={anchor.href}
-                  href={anchor.href}
-                  className={isActive ? 'ent-sticky-link active' : 'ent-sticky-link'}
-                >
-                  {isActive && !reducedMotion && (
-                    <motion.span
-                      layoutId="sticky-nav-pill"
-                      className="ent-sticky-pill-bg"
-                      transition={SPRING_PILL}
-                    />
-                  )}
-                  <span className="ent-sticky-label">{anchor.label}</span>
-                </a>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* 4. OBSIDIAN SPLIT INDUSTRIES SHOWCASE WITH PORCELAIN ACTIVE CARD */}
-        <section className="ent-section surface-obsidian has-atmosphere" id="industries">
-          <SectionAtmosphere variant="obsidian-grid" />
-          <div className="ent-container ent-industries-split">
-            <div className="ent-industries-left">
-              <h2>
-                <span className="text-cobalt-light">Intelligent systems</span> shaped for your industry
-              </h2>
-              <p>
-                The same technology rarely fits every sector. We examine the workflows, compliance realities, and
-                information needs behind each organisation before shaping an architecture.
-              </p>
-              <button
-                type="button"
-                className="ent-pill-porcelain"
-                onClick={() => preselectAndScrollToContact('Design & Consulting')}
-              >
-                Explore Industry Fit <ArrowRight size={16} />
-              </button>
-              <div className="industries-art-frame">
-                <img
-                  src="/images/art/industries-enterprise.webp"
-                  alt="Architectural study of modular obsidian and porcelain enterprise infrastructure"
-                  loading="lazy"
-                />
-              </div>
-              <p className="ent-footnote">
-                Illustrative areas of application—not a claim of existing sector clients.
-              </p>
-            </div>
-
-            <div className="ent-industries-accordion" role="tablist" aria-label="Industry applications">
-              {industries.map((item, idx) => {
-                const Icon = item.icon
-                const isOpen = activeIndustry === idx
+        {/* 2–9. SCOPED SECTION NAVIGATOR REGION (OVERVIEW THROUGH FAQ) */}
+        <div className="ent-subnav-region">
+          <nav className="ent-sticky-subnav" aria-label={ui.subnav.ariaLabel}>
+            <div className="ent-sticky-track" ref={stickyTrackRef}>
+              {stickyAnchors.map((anchor) => {
+                const isActive = activeAnchor === anchor.href
                 return (
-                  <div key={item.id} className={isOpen ? 'ent-ind-item active' : 'ent-ind-item'}>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={isOpen}
-                      className="ent-ind-trigger"
-                      onClick={() => setActiveIndustry(idx)}
-                    >
-                      <span className="ent-ind-icon">
-                        <Icon size={22} strokeWidth={1.65} />
-                      </span>
-                      <span className="ent-ind-title">{item.title}</span>
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {isOpen && (
-                        <motion.div
-                          className="ent-ind-panel"
-                          role="tabpanel"
-                          initial={reducedMotion ? false : { opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
-                          transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
-                        >
-                          <p>{item.detail}</p>
-                          <div className="ent-ind-chips">
-                            {item.focusAreas.map((area) => (
-                              <span key={area}>{area}</span>
-                            ))}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* 5. MIST-TINTED CAPABILITIES SPLIT CAROUSEL + REACT FLOW ARCHITECTURE DIAGRAMS */}
-        <section className="ent-section surface-mist has-atmosphere" id="capabilities">
-          <SectionAtmosphere variant="mist-matrix" />
-          <div className="ent-container">
-            <div className="ent-center-head">
-              <h2>Solve the right problem. Build what fits.</h2>
-              <p>
-                Seven engineering disciplines connected under one architectural standard—built to turn operational
-                bottlenecks into maintainable systems.
-              </p>
-            </div>
-
-            <div className="ent-cap-tabs" role="tablist" aria-label="Capabilities selector">
-              {services.map((service, idx) => {
-                const isSelected = activeCapability === idx
-                return (
-                  <button
-                    key={service.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className={isSelected ? 'ent-cap-tab active' : 'ent-cap-tab'}
-                    onClick={() => setActiveCapability(idx)}
+                  <a
+                    key={anchor.href}
+                    href={anchor.href}
+                    aria-current={isActive ? 'location' : undefined}
+                    className={isActive ? 'ent-sticky-link active' : 'ent-sticky-link'}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      trackEvent('nav_engagement', { label: anchor.href, category: 'subnav' })
+                      scrollToSection(anchor.href, reducedMotion)
+                    }}
                   >
-                    {isSelected && !reducedMotion && (
+                    <span className="ent-sticky-label">{anchor.label}</span>
+                    {isActive && !reducedMotion && (
                       <motion.span
-                        layoutId="capability-tab-pill"
-                        className="ent-cap-pill-bg"
+                        layoutId="sticky-nav-indicator"
+                        className="ent-sticky-pill-bg"
                         transition={SPRING_PILL}
                       />
                     )}
-                    <span className="ent-cap-tab-content">
-                      <span className="mono-num">{service.n}</span>
-                      {service.shortTitle}
-                    </span>
-                  </button>
+                  </a>
                 )
               })}
             </div>
+          </nav>
 
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentService.id}
-                className="ent-split-showcase"
-                role="tabpanel"
-                aria-label={currentService.title}
-                initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: EASE_EDITORIAL }}
+          {/* 2. PORCELAIN CENTERED THESIS + WHO ZENTARO SERVES + CONCEPT HIGHLIGHTS */}
+          <section className="ent-thesis-section surface-porcelain has-atmosphere" id="about">
+            <SectionAtmosphere variant="porcelain-grid" />
+            <div className="ent-container ent-thesis-center">
+              <h2>{site.supportingTagline}</h2>
+              <p className="ent-thesis-lead">{site.valueProposition}</p>
+              <p className="ent-thesis-body">{site.extendedIntro}</p>
+              <a
+                className="ent-pill-primary"
+                href="#capabilities"
+                onClick={(event) => {
+                  event.preventDefault()
+                  scrollToSection('#capabilities', reducedMotion)
+                }}
               >
-                <div className="ent-split-left">
-                  <div className="ent-split-kicker mono-text">
-                    {currentService.n} · {currentService.title}
-                  </div>
-                  <h3>{currentService.line}</h3>
-                  <p className="ent-split-desc">{currentService.detail}</p>
-
-                  <ul className="ent-split-list">
-                    {currentService.capabilities.map((cap) => (
-                      <li key={cap}>
-                        <CheckCircle2 size={16} aria-hidden="true" />
-                        <span>{cap}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <p className="ent-split-value">
-                    <strong>Outcome:</strong> {currentService.value}
-                  </p>
-
-                  <div className="ent-split-actions">
-                    <button
-                      type="button"
-                      className="ent-pill-primary"
-                      onClick={() => preselectAndScrollToContact(currentService.title)}
-                    >
-                      Discuss this capability <ArrowRight size={16} />
-                    </button>
-                    <Link className="ent-pill-outline-dark" to={`/services/${currentService.id}`}>
-                      Full specification
-                    </Link>
-                  </div>
-                </div>
-
-                <div className="ent-split-right">
-                  <EnterpriseFlowDiagram kind={currentService.diagramKind} />
-                </div>
-              </motion.div>
-            </AnimatePresence>
-
-            <div className="ent-carousel-bar">
-              <div className="ent-carousel-dots-group">
-                <button
-                  type="button"
-                  className="ent-circle-control ent-circle-obsidian"
-                  onClick={() => setCapabilityPaused((prev) => !prev)}
-                  aria-label={capabilityPaused ? 'Auto-cycle capabilities' : 'Pause capability cycling'}
-                >
-                  {capabilityPaused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
-                </button>
-                <div className="ent-dots ent-dots-dark">
-                  {services.map((s, idx) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-label={`Select ${s.title}`}
-                      className={activeCapability === idx ? 'ent-dot active' : 'ent-dot'}
-                      onClick={() => setActiveCapability(idx)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="ent-carousel-arrows">
-                <button
-                  type="button"
-                  className="ent-circle-control ent-circle-obsidian"
-                  onClick={() => setActiveCapability((prev) => (prev - 1 + services.length) % services.length)}
-                  aria-label="Previous capability"
-                >
-                  <ArrowLeft size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="ent-circle-control ent-circle-obsidian"
-                  onClick={() => setActiveCapability((prev) => (prev + 1) % services.length)}
-                  aria-label="Next capability"
-                >
-                  <ArrowRight size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 6. OBSIDIAN PHILOSOPHY + VISION & MISSION + EDITORIAL QUOTE */}
-        <section className="ent-section surface-obsidian has-atmosphere" id="principles">
-          <SectionAtmosphere variant="cobalt-beam" />
-          <div className="ent-container">
-            <div className="ent-center-head">
-              <h2>Curiosity. Purpose. Integrity. Evolution.</h2>
-              <p>
-                Technology is constantly evolving. So should the way we think, create, and engineer dependable systems.
-              </p>
-            </div>
-
-            <div className="ent-pillars-grid gsap-reveal-group">
-              {principles.map((p) => (
-                <article className="ent-pillar-card" key={p.number}>
-                  <PhilosophySymbol kind={p.symbol} />
-                  <div className="ent-pillar-label mono-text">
-                    {p.number} · {p.name}
-                  </div>
-                  <h3>{p.title}</h3>
-                  <p>{p.description}</p>
-                  <span className="ent-pillar-craft mono-text">{p.japaneseTerm}</span>
-                </article>
-              ))}
-            </div>
-
-            <div className="ent-vision-pair gsap-reveal-group">
-              <article className="ent-vision-box">
-                <span className="ent-box-tag mono-text">OUR VISION</span>
-                <h3>A future where technology helps people and organisations move forward with confidence.</h3>
-                <p>
-                  We want intelligent, well-designed technology to make useful work easier, strengthen connections, and
-                  open up new possibilities.
-                </p>
-              </article>
-              <article className="ent-vision-box">
-                <span className="ent-box-tag mono-text">OUR MISSION</span>
-                <h3>Make complex challenges easier to solve through thoughtful engineering.</h3>
-                <p>
-                  We bring people, processes, and technology into the same conversation—then design and build digital
-                  solutions with a clear purpose.
-                </p>
-              </article>
-            </div>
-
-            <blockquote className="ent-statement-quote">
-              “We don&apos;t believe in building technology simply because it can be built. We believe in understanding
-              why it matters, exploring how it can be better, and creating something that makes a difference.”
-            </blockquote>
-          </div>
-        </section>
-
-        {/* 7. PORCELAIN APPROACH SPOTLIGHT + STUDIO ORBITAL CORE + TECH MATRIX */}
-        <section className="ent-section surface-porcelain has-atmosphere" id="approach">
-          <SectionAtmosphere variant="porcelain-grid" />
-          <div className="ent-container ent-spotlight-grid">
-            <div className="ent-spotlight-copy">
-              <h2>Understand First. Build With Intent.</h2>
-              <p className="ent-spotlight-lead">
-                Good engineering starts before the first line of code. We make the problem clear, agree on a practical
-                scope, build in manageable steps, and validate every release against the real need.
-              </p>
-
-              <div className="ent-process-steps">
-                {approachSteps.map((step) => (
-                  <div className="ent-process-row" key={step.n}>
-                    <span className="ent-step-num mono-text">{step.n}</span>
-                    <strong>{step.title}</strong>
-                    <p>{step.desc}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="ent-commitments">
-                <div>
-                  <ShieldCheck size={18} />
-                  <span>Security-minded from day one</span>
-                </div>
-                <div>
-                  <Fingerprint size={18} />
-                  <span>Human-centred workflows</span>
-                </div>
-                <div>
-                  <Globe2 size={18} />
-                  <span>Built to scale &amp; evolve</span>
-                </div>
-              </div>
-
-              <a className="ent-pill-primary" href="#contact">
-                Start a Discovery Conversation <ArrowRight size={16} />
+                {ui.about.cta} <ArrowRight size={16} aria-hidden="true" />
               </a>
             </div>
 
-            <div className="ent-spotlight-orbital">
-              <div className="ent-orbital-ring">
-                <div className="ent-ring-core">
-                  <svg viewBox="0 0 360 360" fill="none" className="ent-ring-graphic" aria-hidden="true">
-                    <circle cx="180" cy="180" r="142" stroke="rgba(216, 220, 229, 0.22)" strokeDasharray="4 6" />
-                    <circle cx="180" cy="180" r="102" stroke="rgba(52, 87, 213, 0.55)" strokeWidth="1.5" />
-                    <ellipse
-                      cx="180"
-                      cy="180"
-                      rx="142"
-                      ry="52"
-                      transform="rotate(-24 180 180)"
-                      stroke="rgba(184, 155, 114, 0.48)"
-                      strokeWidth="1.4"
-                    />
-                    <rect x="150" y="150" width="60" height="60" rx="10" fill="#191B20" stroke="#B89B72" strokeWidth="1.5" />
-                  </svg>
-                  <Suspense fallback={null}>
-                    <AmbientScene reducedMotion={reducedMotion} />
-                  </Suspense>
-                </div>
+            <div className="ent-container ent-serves-band" id="who-zentaro-serves" aria-labelledby="who-serves-heading">
+              <div className="ent-serves-head gsap-reveal-head">
+                <span className="mono-text ent-audience-label">{ui.about.whoWeServeLabel}</span>
+                <h3 id="who-serves-heading">{ui.about.whoWeServeTitle}</h3>
+                <p>{ui.about.whoWeServeSub}</p>
+              </div>
+              <div className="ent-serves-grid gsap-reveal-group">
+                {whoWeServeCards.map((segment) => {
+                  const Icon = SERVE_ICONS[segment.id] ?? Building2
+                  return (
+                    <article className="ent-serve-card" key={segment.id}>
+                      <span className="ent-serve-icon" aria-hidden="true">
+                        <Icon size={18} />
+                      </span>
+                      <h4>{segment.title}</h4>
+                      <p>{segment.desc}</p>
+                    </article>
+                  )
+                })}
               </div>
             </div>
-          </div>
 
-          <div className="ent-container ent-tech-wrap" id="technology">
-            <div className="ent-tech-header">
-              <h3>A considered technology landscape</h3>
-              <p>
-                We choose tools around product requirements, integrations, and maintainability—not a rigid stack forced
-                onto every project.
-              </p>
-            </div>
-            <div className="ent-tech-grid gsap-reveal-group">
-              {technologyGroups.map((group, idx) => (
-                <article className="ent-tech-card" key={group.category}>
-                  <span className="ent-tech-num mono-text">0{idx + 1}</span>
-                  <h4>{group.category}</h4>
-                  <div className="ent-tech-tags">
-                    {group.tools.map((tool) => (
-                      <span key={tool}>{tool}</span>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 8. WORKING CONCEPTS & CMS-DRIVEN INSIGHTS */}
-        <section className="ent-section surface-obsidian has-atmosphere" id="work">
-          <SectionAtmosphere variant="obsidian-grid" />
-          <div className="ent-container">
-            <div className="ent-center-head">
-              <h2>Ideas shaped into working concepts</h2>
-              <p>
-                These concept demonstrations show how we think through product and workflow problems. They illustrate
-                possible architectures—not client case studies or claims of deployed results.
-              </p>
-            </div>
-
-            <div className="ent-work-grid gsap-reveal-group">
-              {projects.map((project) => (
-                <article className="ent-editorial-card" key={project.id}>
-                  <div className="ent-card-media">
-                    <img src={project.image} alt={project.imageAlt} loading="lazy" />
-                  </div>
-                  <div className="ent-card-body">
-                    <span className="ent-card-kicker mono-text">
-                      {project.label} · {project.type}
-                    </span>
-                    <h3>{project.title}</h3>
-                    <p>{project.desc}</p>
-                    <button
-                      type="button"
-                      className="ent-pill-primary ent-pill-sm"
-                      onClick={() => preselectAndScrollToContact(project.serviceMatch)}
-                    >
-                      Discuss concept <ArrowRight size={15} />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="ent-section surface-porcelain has-atmosphere" id="insights">
-          <SectionAtmosphere variant="porcelain-grid" />
-          <div className="ent-container">
-            <div className="ent-insights-section-head">
-              <div>
-                <h2>Insights &amp; engineering perspectives</h2>
-                <p>
-                  Practical thinking from our engineering and leadership team across AI governance, software
-                  architecture, security, and operational data.
-                </p>
+            <div className="ent-container ent-highlights-wrap">
+              <div className="ent-highlights-head gsap-reveal-head">
+                <h3 className="ent-subsection-title">{ui.about.highlightsTitle}</h3>
+                <p className="ent-subsection-sub">{ui.about.highlightsSub}</p>
               </div>
-              <Link className="ent-pill-outline-dark" to="/insights">
-                Explore All Insights <ArrowRight size={16} />
-              </Link>
-            </div>
-
-            {articlesLoaded && cmsArticles.length > 0 ? (
-              <div className="ent-cms-home-grid gsap-reveal-group">
-                {cmsArticles.map((article) => (
-                  <Link className="ent-cms-card" to={`/insights/${article.slug}`} key={article.id}>
-                    {article.featured_image_url && (
-                      <div className="ent-cms-card-thumb">
-                        <img
-                          src={article.featured_image_url}
-                          alt={article.featured_image_alt || article.title}
-                          loading="eager"
-                        />
-                      </div>
-                    )}
-                    <div className="ent-cms-card-body">
-                      <div className="ent-cms-card-top">
-                        <span className="mono-badge">{article.category_name || 'Perspectives'}</span>
-                        <span className="ent-read-time mono-text">
-                          <Clock size={12} aria-hidden="true" />
-                          {article.reading_time_minutes} min read
-                        </span>
-                      </div>
-                      <h3>{article.title}</h3>
-                      <p>{article.excerpt}</p>
-                      <div className="ent-cms-card-foot">
-                        <span>{article.author_name}</span>
-                        <span className="ent-card-read-link">
-                          Read article <ArrowUpRight size={14} />
-                        </span>
-                      </div>
+              <div className="ent-highlights-strip gsap-reveal-group">
+                {conceptHighlights.map((item) => (
+                  <Link className="ent-highlight-row" to={item.href} key={item.id}>
+                    <div className="ent-highlight-thumb">
+                      <img
+                        src={item.image}
+                        alt={item.imageAlt}
+                        width="168"
+                        height="112"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                    <div className="ent-highlight-copy">
+                      <span className="mono-text">{item.tag}</span>
+                      <strong>{item.title}</strong>
+                      <p>{item.summary}</p>
+                      <span className="ent-highlight-cta">
+                        {item.ctaLabel} <ArrowRight size={14} aria-hidden="true" />
+                      </span>
                     </div>
                   </Link>
                 ))}
               </div>
-            ) : (
-              <div className="ent-insights-grid">
-                {fallbackInsights.map((item) => (
-                  <article className="ent-insight-card" key={item.id}>
-                    <span className="mono-badge">{item.category}</span>
-                    <h3>{item.title}</h3>
-                    <p>{item.desc}</p>
-                    <div className="ent-insight-status">{item.status}</div>
+            </div>
+          </section>
+
+          {/* 4. MIDNIGHT INK & DEEP SLATE INDUSTRIES ACCORDION */}
+          <section className="ent-section ent-chapter-industries surface-navy has-atmosphere" id="industries">
+            <SectionAtmosphere variant="navy-grid" />
+            <div className="ent-container ent-industries-split">
+              <div className="ent-industries-left gsap-reveal-head">
+                <h2>
+                  <span className="text-cobalt-light">{ui.industriesSection.headingHighlight}</span>{' '}
+                  {ui.industriesSection.headingRest}
+                </h2>
+                <p>{ui.industriesSection.summary}</p>
+                <button
+                  type="button"
+                  className="ent-pill-primary"
+                  onClick={() => preselectAndScrollToContact(currentService.title)}
+                >
+                  {ui.industriesSection.cta} <ArrowRight size={15} aria-hidden="true" />
+                </button>
+                <p className="ent-footnote">{ui.industriesSection.imageCaption}</p>
+              </div>
+
+              <div className="ent-industries-accordion">
+                {industries.map((item, idx) => {
+                  const Icon = item.icon
+                  const isOpen = activeIndustry === idx
+                  const triggerId = `industry-trigger-${item.id}`
+                  const panelId = `industry-panel-${item.id}`
+                  return (
+                    <div className={isOpen ? 'ent-ind-item active' : 'ent-ind-item'} key={item.id}>
+                      <button
+                        type="button"
+                        id={triggerId}
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        className="ent-ind-trigger"
+                        onClick={() => toggleIndustry(idx)}
+                      >
+                        <span className="ent-ind-icon">
+                          <Icon size={20} aria-hidden="true" />
+                        </span>
+                        <span className="ent-ind-title">{item.title}</span>
+                        <ChevronDown
+                          size={18}
+                          className={isOpen ? 'ent-ind-chevron open' : 'ent-ind-chevron'}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            id={panelId}
+                            className="ent-ind-panel"
+                            role="region"
+                            aria-labelledby={triggerId}
+                            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                            transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
+                          >
+                            <p>{item.detail}</p>
+                            <dl className="ent-ind-details">
+                              <div>
+                                <dt>{ui.industriesSection.challengeLabel}</dt>
+                                <dd>{item.challenges}</dd>
+                              </div>
+                              <div>
+                                <dt>{ui.industriesSection.applicationsLabel}</dt>
+                                <dd>{item.applications.join(' · ')}</dd>
+                              </div>
+                              <div>
+                                <dt>{ui.industriesSection.outcomeLabel}</dt>
+                                <dd>{item.outcome}</dd>
+                              </div>
+                            </dl>
+                            <div className="ent-ind-chips">
+                              {item.relevantCapabilities.map((cap) => (
+                                <Link key={cap.id} to={localizePath(`/services/${cap.id}`)}>
+                                  {cap.label}
+                                </Link>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. COOL MIST SPLIT CAPABILITIES EXPLORER */}
+          <section className="ent-section ent-chapter-stage surface-mist has-atmosphere" id="capabilities">
+            <SectionAtmosphere variant="cobalt-horizon" />
+            <div className="ent-container">
+              <div className="ent-center-head">
+                <h2>{ui.capabilitiesSection.heading}</h2>
+                <p>{ui.capabilitiesSection.subheading}</p>
+              </div>
+
+              <div className="ent-cap-tabs" role="tablist" aria-label={ui.capabilitiesSection.tablistAria}>
+                {services.map((service, idx) => {
+                  const isSelected = activeCapability === idx
+                  return (
+                    <button
+                      key={service.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      className={isSelected ? 'ent-cap-tab active' : 'ent-cap-tab'}
+                      onClick={() => {
+                        setActiveCapability(idx)
+                        trackEvent('service_explore', { label: service.id, category: 'capabilities_tab' })
+                      }}
+                    >
+                      {isSelected && !reducedMotion && (
+                        <motion.span
+                          layoutId="capability-tab-pill"
+                          className="ent-cap-pill-bg"
+                          transition={SPRING_PILL}
+                        />
+                      )}
+                      <span className="ent-cap-tab-content">
+                        <span className="mono-num">{service.n}</span>
+                        {service.shortTitle}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentService.id}
+                  className="ent-split-showcase"
+                  role="tabpanel"
+                  aria-label={currentService.title}
+                  initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={{ duration: 0.28, ease: EASE_EDITORIAL }}
+                >
+                  <div className="ent-split-left">
+                    <div className="ent-split-kicker mono-text">
+                      {currentService.n} · {currentService.title}
+                    </div>
+                    <h3>{currentService.line}</h3>
+                    <p className="ent-split-desc">{currentService.detail}</p>
+
+                    <ul className="ent-split-list">
+                      {currentService.capabilities.map((cap) => (
+                        <li key={cap}>
+                          <CheckCircle2 size={16} aria-hidden="true" />
+                          <span>{cap}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <p className="ent-split-value">
+                      <strong>{ui.capabilitiesSection.outcomePrefix}</strong> {currentService.value}
+                    </p>
+
+                    <div className="ent-split-actions">
+                      <button
+                        type="button"
+                        className="ent-pill-primary"
+                        onClick={() => preselectAndScrollToContact(currentService.title)}
+                      >
+                        {ui.capabilitiesSection.discussCta} <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                      <Link className="ent-pill-outline-dark" to={localizePath(`/services/${currentService.id}`)}>
+                        {ui.capabilitiesSection.specCta}
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="ent-split-right ent-split-right-media">
+                    <div className="ent-cap-image-frame gsap-reveal-media">
+                      <img
+                        src={currentService.image}
+                        srcSet={currentService.imageSrcSet}
+                        sizes="(max-width: 767px) 92vw, (max-width: 1100px) 88vw, 660px"
+                        alt={currentService.imageAlt}
+                        style={{ objectPosition: currentService.imagePosition ?? 'center center' }}
+                        width="1200"
+                        height="896"
+                        loading="eager"
+                        fetchPriority="high"
+                        decoding="async"
+                      />
+                    </div>
+                    <div className="ent-cap-caption">
+                      <span>{currentService.imageCaption}</span>
+                      <Link className="ent-cap-arch-link" to={localizePath(`/services/${currentService.id}`)}>
+                        {ui.capabilitiesSection.archLink} <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+
+              <div className="ent-carousel-bar">
+                <div className="ent-carousel-dots-group">
+                  <button
+                    type="button"
+                    className="ent-circle-control ent-circle-obsidian"
+                    onClick={() => setCapabilityPaused((prev) => !prev)}
+                    aria-label={
+                      capabilityPaused ? ui.capabilitiesSection.autoPlayAria : ui.capabilitiesSection.autoPauseAria
+                    }
+                  >
+                    {capabilityPaused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
+                  </button>
+                  <div className="ent-dots ent-dots-dark">
+                    {services.map((s, idx) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        aria-label={s.title}
+                        className={activeCapability === idx ? 'ent-dot active' : 'ent-dot'}
+                        onClick={() => setActiveCapability(idx)}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="ent-carousel-arrows">
+                  <button
+                    type="button"
+                    className="ent-circle-control ent-circle-obsidian"
+                    onClick={() => setActiveCapability((prev) => (prev - 1 + services.length) % services.length)}
+                    aria-label={ui.capabilitiesSection.prevAria}
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ent-circle-control ent-circle-obsidian"
+                    onClick={() => setActiveCapability((prev) => (prev + 1) % services.length)}
+                    aria-label={ui.capabilitiesSection.nextAria}
+                  >
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 6. PORCELAIN PHILOSOPHY + VISION & MISSION + WHY CHOOSE US + OBJECTIVES */}
+          <section className="ent-section ent-chapter-stage surface-porcelain has-atmosphere" id="principles">
+            <SectionAtmosphere variant="porcelain-grid" />
+            <div className="ent-container">
+              <div className="ent-center-head">
+                <h2>{ui.principlesSection.heading}</h2>
+                <p>{ui.principlesSection.subheading}</p>
+              </div>
+
+              <div className="ent-pillars-grid gsap-reveal-group">
+                {principles.map((p) => (
+                  <article className="ent-pillar-card" key={p.number}>
+                    <PhilosophySymbol kind={p.symbol} />
+                    <div className="ent-pillar-body">
+                      <h3>
+                        <span className="ent-pillar-num mono-text">{p.number}.</span>{' '}
+                        <span>{p.title}</span>
+                      </h3>
+                      <p>{p.description}</p>
+                    </div>
+                    <div className="ent-pillar-meta">
+                      <span className="ent-pillar-craft mono-text">{p.howItShapes}</span>
+                    </div>
                   </article>
                 ))}
               </div>
-            )}
-          </div>
-        </section>
 
-        {/* 9. FOUNDING LEADERSHIP */}
-        <section className="ent-section surface-mist has-atmosphere" id="leadership">
-          <SectionAtmosphere variant="mist-matrix" />
-          <div className="ent-container">
-            <div className="ent-center-head">
-              <h2>The people behind Zentaro</h2>
-              <p>A founder-led team bringing together business direction, product engineering, and information security.</p>
-            </div>
+              <blockquote className="ent-philosophy-statement gsap-reveal-head">
+                <p>{ui.principlesSection.quote}</p>
+              </blockquote>
 
-            <div className="ent-leadership-grid gsap-reveal-group">
-              {leadership.map((person, index) => (
-                <article className="ent-leader-card" key={person.name}>
-                  <div className="ent-leader-photo-wrap">
-                    <img
-                      className={`ent-leader-photo ent-leader-photo-${index + 1}`}
-                      src={person.portrait}
-                      alt={`${person.name}, ${person.role} of ZENTARO Technologies`}
-                      loading="lazy"
-                    />
+              <div className="ent-identity-banner gsap-reveal-group" id="vision-mission">
+                <div className="ent-identity-lead">
+                  <span className="ent-box-tag mono-text">{ui.principlesSection.standsForTag}</span>
+                  <h3>{ui.principlesSection.standsForTitle}</h3>
+                </div>
+
+                <div className="ent-identity-vm">
+                  <div className="ent-vm-item">
+                    <span className="ent-box-tag mono-text">{ui.principlesSection.visionTag}</span>
+                    <h4>{ui.principlesSection.visionTitle}</h4>
+                    <p>{ui.principlesSection.visionBody}</p>
                   </div>
-                  <div className="ent-leader-content">
-                    <div className="ent-leader-top">
-                      <span className="ent-leader-role mono-text">{person.role}</span>
-                      {person.linkedin && (
-                        <a
-                          className="ent-leader-linkedin"
-                          href={person.linkedin}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={`${person.name} on LinkedIn`}
-                        >
-                          <Linkedin size={16} />
-                        </a>
-                      )}
-                    </div>
-                    <h3>{person.name}</h3>
-                    <p>{person.intro}</p>
-                    <div className="ent-leader-focus">
-                      <span className="mono-text">AREA OF FOCUS</span>
-                      <small>{person.focus}</small>
-                    </div>
+                  <div className="ent-vm-item">
+                    <span className="ent-box-tag mono-text">{ui.principlesSection.missionTag}</span>
+                    <h4>{ui.principlesSection.missionTitle}</h4>
+                    <p>{ui.principlesSection.missionBody}</p>
                   </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 10. ENTERPRISE PROJECT ENQUIRY */}
-        <section className="ent-section surface-porcelain" id="contact">
-          <div className="ent-container ent-contact-grid">
-            <div className="ent-contact-copy">
-              <h2>Have a challenge worth solving?</h2>
-              <p>
-                Share what you are trying to improve, build, or understand. A useful first conversation starts with three
-                things: what is happening today, where it gets in the way, and what a better outcome would look like.
-              </p>
-
-              <div className="ent-contact-channels">
-                {siteConfig.contactEmail && (
-                  <a className="ent-channel-card" href={`mailto:${siteConfig.contactEmail}`}>
-                    <Mail size={18} />
-                    <div>
-                      <span>Direct Email</span>
-                      <strong>{siteConfig.contactEmail}</strong>
-                    </div>
-                    <ArrowUpRight size={16} />
-                  </a>
-                )}
-                {siteConfig.whatsappNumber && siteConfig.whatsappDisplay && (
-                  <a
-                    className="ent-channel-card"
-                    href={whatsappUrl('Hello Zentaro Technologies, I would like to start a conversation.')}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <MessageCircle size={18} />
-                    <div>
-                      <span>WhatsApp</span>
-                      <strong>{siteConfig.whatsappDisplay}</strong>
-                    </div>
-                    <ArrowUpRight size={16} />
-                  </a>
-                )}
-              </div>
-            </div>
-
-            <form className="ent-contact-form" onSubmit={submitInquiry}>
-              <div className="ent-form-header">
-                <h3>Project Enquiry</h3>
-                <p>A little context helps us prepare for a focused conversation.</p>
+                </div>
               </div>
 
-              <div className="ent-form-row">
-                <label>
-                  Your name
-                  <input name="name" autoComplete="name" placeholder="Full name" required minLength={2} />
-                </label>
-                <label>
-                  Business email
-                  <input name="email" type="email" autoComplete="email" placeholder="you@company.com" required />
-                </label>
+              <div className="ent-why-band gsap-reveal-group" id="why-zentaro">
+                <div className="ent-why-header">
+                  <div className="ent-why-heading">
+                    <span className="ent-box-tag mono-text">{ui.principlesSection.whyTag}</span>
+                    <h3>{ui.principlesSection.whyTitle}</h3>
+                  </div>
+                  <p className="ent-why-intro">{ui.principlesSection.whyIntro}</p>
+                </div>
+
+                <div className="ent-commitments-grid">
+                  {whyChooseZentaro.map((item, idx) => (
+                    <article className="ent-commitment-cell" key={item.title}>
+                      <span className="ent-commitment-index mono-text">0{idx + 1}</span>
+                      <h4>{item.title}</h4>
+                      <p>{item.desc}</p>
+                    </article>
+                  ))}
+                </div>
               </div>
 
-              <div className="ent-form-row">
-                <label>
-                  Company or organisation
-                  <input name="company" autoComplete="organization" placeholder="Your organisation" required />
-                </label>
-                <label>
-                  Capability of interest
-                  <select
-                    name="service"
-                    required
-                    value={selectedService}
-                    onChange={(event) => setSelectedService(event.currentTarget.value)}
-                  >
-                    <option value="" disabled>
-                      Select a capability
-                    </option>
-                    {services.map((service) => (
-                      <option key={service.n} value={service.title}>
-                        {service.title}
-                      </option>
+              <div className="ent-diff-objectives-split gsap-reveal-group">
+                <article className="ent-diff-column">
+                  <span className="ent-box-tag mono-text">{ui.principlesSection.diffTag}</span>
+                  <h3>{ui.principlesSection.diffTitle}</h3>
+                  <ul className="ent-diff-list">
+                    {ui.principlesSection.diffPoints.map((point) => (
+                      <li key={point}>
+                        <CheckCircle2 size={16} aria-hidden="true" />
+                        <span>{point}</span>
+                      </li>
                     ))}
-                  </select>
-                </label>
+                  </ul>
+                </article>
+
+                <article className="ent-objectives-column">
+                  <span className="ent-box-tag mono-text">{ui.principlesSection.objectivesTag}</span>
+                  <h3>{ui.principlesSection.objectivesTitle}</h3>
+                  <ol className="ent-objectives-list">
+                    {companyObjectives.map((goal) => (
+                      <li key={goal}>{goal}</li>
+                    ))}
+                  </ol>
+                </article>
               </div>
+            </div>
+          </section>
 
-              <div className="ent-form-row">
-                <label>
-                  Project budget <span className="ent-optional">Optional</span>
-                  <select name="budget" defaultValue="">
-                    <option value="">Not decided yet</option>
-                    <option value="Below LKR 350,000">Below LKR 350,000</option>
-                    <option value="LKR 350,000–1,650,000">LKR 350,000–1,650,000</option>
-                    <option value="LKR 1,650,001–5,000,000">LKR 1,650,001–5,000,000</option>
-                    <option value="Above LKR 5,000,000">Above LKR 5,000,000</option>
-                    <option value="Prefer to discuss">Prefer to discuss</option>
-                  </select>
-                </label>
-                <label>
-                  Expected timeline <span className="ent-optional">Optional</span>
-                  <select name="timeline" defaultValue="">
-                    <option value="">Not decided yet</option>
-                    <option>Immediately</option>
-                    <option>Within 1 month</option>
-                    <option>1–3 months</option>
-                    <option>3–6 months</option>
-                    <option>Exploring / planning</option>
-                  </select>
-                </label>
-              </div>
+          {/* 7. DEEP MIDNIGHT NAVY APPROACH SPOTLIGHT + PHOTOGRAPHY + TECH MATRIX */}
+          <section className="ent-section ent-chapter-stage surface-navy has-atmosphere" id="approach">
+            <SectionAtmosphere variant="navy-beam" />
+            <div className="ent-container ent-spotlight-grid">
+              <div className="ent-spotlight-copy">
+                <h2>{ui.approachSection.heading}</h2>
+                <p className="ent-spotlight-lead">{ui.approachSection.lead}</p>
 
-              <label>
-                Project description
-                <textarea
-                  name="description"
-                  placeholder="What is happening today, and what would you like to change?"
-                  required
-                  minLength={15}
-                  rows={4}
-                />
-              </label>
+                <div className="ent-process-steps">
+                  {approachSteps.map((step) => (
+                    <div className="ent-process-row" key={step.n}>
+                      <span className="ent-step-num mono-text">{step.n}</span>
+                      <strong>{step.title}</strong>
+                      <p>{step.desc}</p>
+                    </div>
+                  ))}
+                </div>
 
-              <button className="ent-pill-primary ent-form-submit" type="submit" disabled={formState === 'submitting'}>
-                {formState === 'submitting' ? 'Sending enquiry...' : 'Send enquiry'} <ArrowRight size={16} />
-              </button>
+                <div className="ent-commitments">
+                  <div>
+                    <ShieldCheck size={18} aria-hidden="true" />
+                    <span>{ui.approachSection.commitments[0]}</span>
+                  </div>
+                  <div>
+                    <Fingerprint size={18} aria-hidden="true" />
+                    <span>{ui.approachSection.commitments[1]}</span>
+                  </div>
+                  <div>
+                    <Globe2 size={18} aria-hidden="true" />
+                    <span>{ui.approachSection.commitments[2]}</span>
+                  </div>
+                </div>
 
-              {formMessage && (
-                <p
-                  className={formState === 'error' ? 'ent-form-feedback error' : 'ent-form-feedback'}
-                  role="status"
-                  aria-live="polite"
+                <a
+                  className="ent-pill-primary"
+                  href="#contact"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    scrollToSection('#contact', reducedMotion)
+                  }}
                 >
-                  {formMessage}
-                </p>
-              )}
+                  {ui.approachSection.cta} <ArrowRight size={16} aria-hidden="true" />
+                </a>
+              </div>
 
-              <small className="ent-form-privacy">
-                Your enquiry is validated and persisted securely to Zentaro&apos;s backend API.
-              </small>
-            </form>
+              <div className="ent-approach-media gsap-reveal-media">
+                <figure className="ent-approach-photo-frame">
+                  <img
+                    src="/images/approach-engineering.webp"
+                    srcSet="/images/approach-engineering-640w.webp 640w, /images/approach-engineering.webp 1200w"
+                    sizes="(max-width: 767px) 92vw, (max-width: 1100px) 88vw, 660px"
+                    alt={ui.approachSection.photoAlt}
+                    width="1200"
+                    height="896"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <figcaption className="ent-approach-caption mono-text">{ui.approachSection.photoCaption}</figcaption>
+                </figure>
+              </div>
+            </div>
+
+            <div className="ent-container ent-tech-wrap" id="technology">
+              <div className="ent-tech-header">
+                <h3>{ui.approachSection.techTitle}</h3>
+                <p>{ui.approachSection.techDisclaimer}</p>
+              </div>
+              <div className="ent-tech-grid gsap-reveal-group">
+                {technologyGroups.map((group, idx) => (
+                  <article className="ent-tech-card" key={group.category}>
+                    <span className="ent-tech-num mono-text">0{idx + 1}</span>
+                    <h4>{group.category}</h4>
+                    <div className="ent-tech-tags">
+                      {group.tools.map((tool) => (
+                        <span key={tool}>{tool}</span>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 8. COOL MIST FOUNDING LEADERSHIP */}
+          <section className="ent-section surface-mist has-atmosphere" id="leadership">
+            <SectionAtmosphere variant="mist-matrix" />
+            <div className="ent-container">
+              <div className="ent-center-head gsap-reveal-head">
+                <h2>{ui.leadershipSection.heading}</h2>
+                <p>{ui.leadershipSection.subheading}</p>
+              </div>
+
+              <div className="ent-leadership-grid gsap-reveal-group">
+                {leadership.map((person, index) => (
+                  <article className="ent-leader-card" key={person.name}>
+                    <div className="ent-leader-photo-wrap">
+                      <img
+                        className={`ent-leader-photo ent-leader-photo-${index + 1}`}
+                        src={person.portrait}
+                        alt={`${person.name} — ${person.role}`}
+                        width={person.portraitWidth}
+                        height={person.portraitHeight}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                    <div className="ent-leader-content">
+                      <div className="ent-leader-top">
+                        <span className="ent-leader-role mono-text">{person.role}</span>
+                        {person.linkedin && (
+                          <a
+                            className="ent-leader-linkedin"
+                            href={person.linkedin}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`${person.name} ${ui.leadershipSection.linkedinAria}`}
+                          >
+                            <Linkedin size={16} />
+                          </a>
+                        )}
+                      </div>
+                      <h3>{person.name}</h3>
+                      <p>{person.intro}</p>
+                      <div className="ent-leader-focus">
+                        <span className="mono-text">{ui.leadershipSection.focusLabel}</span>
+                        <small>{person.focus}</small>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 9. GROUPED SOFT WHITE CHAPTER: INSIGHTS & PROJECT ENQUIRY */}
+          <div className="ent-chapter surface-pearl has-atmosphere" data-chapter="insights-contact">
+            <SectionAtmosphere variant="pearl-grid" />
+            <section className="ent-chapter-section" id="insights">
+              <div className="ent-container">
+                <div className="ent-insights-section-head">
+                  <div>
+                    <h2>{ui.insightsHome.heading}</h2>
+                    <p>{ui.insightsHome.subheading}</p>
+                  </div>
+                  <Link className="ent-pill-outline-dark" to={localizePath('/insights')}>
+                    {ui.insightsHome.exploreAllCta} <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </div>
+
+                {articlesLoaded && cmsArticles.length > 0 ? (
+                  <div className="ent-cms-home-grid gsap-reveal-group">
+                    {cmsArticles.map((article) => {
+                      const authorUrl = findAuthorProfileUrl(article.author_name)
+                      return (
+                        <article className="ent-cms-card" key={article.id}>
+                          {article.featured_image_url && (
+                            <Link
+                              className="ent-cms-card-thumb"
+                              to={localizePath(`/insights/${article.slug}`)}
+                              aria-label={`${ui.common.readArticle}: ${article.title}`}
+                            >
+                              <img
+                                src={article.featured_image_url}
+                                alt={article.featured_image_alt || article.title}
+                                style={{ objectPosition: article.featured_image_position || 'center center' }}
+                                width="1280"
+                                height="720"
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            </Link>
+                          )}
+                          <div className="ent-cms-card-body">
+                            <div className="ent-cms-card-top">
+                              <span className="mono-badge">
+                                {article.category_name || ui.insightsPage.defaultCategory}
+                              </span>
+                              <span className="ent-read-time mono-text">
+                                <Clock size={12} aria-hidden="true" />
+                                {article.reading_time_minutes} {ui.common.minRead}
+                              </span>
+                            </div>
+                            <h3>
+                              <Link to={localizePath(`/insights/${article.slug}`)} className="ent-cms-title-link">
+                                {article.title}
+                              </Link>
+                            </h3>
+                            <p className="ent-cms-excerpt">{article.excerpt}</p>
+                            <div className="ent-cms-card-foot">
+                              <div className="ent-author-chip">
+                                <img
+                                  src={article.author_avatar || '/images/zentaro-mark.webp'}
+                                  alt={article.author_name}
+                                  width="28"
+                                  height="28"
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                                <div className="ent-author-meta">
+                                  {article.author?.slug ? (
+                                    <Link to={`${localizePath('/insights')}?author=${encodeURIComponent(article.author.slug)}`}>
+                                      {article.author_name}
+                                    </Link>
+                                  ) : authorUrl ? (
+                                    <a href={authorUrl} target="_blank" rel="noopener noreferrer">
+                                      {article.author_name}
+                                    </a>
+                                  ) : (
+                                    <a href="#leadership">{article.author_name}</a>
+                                  )}
+                                  {article.author_role && <small>{article.author_role}</small>}
+                                </div>
+                              </div>
+                              <Link className="ent-card-read-link" to={localizePath(`/insights/${article.slug}`)}>
+                                {ui.insightsHome.readCta} <ArrowUpRight size={14} aria-hidden="true" />
+                              </Link>
+                            </div>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="ent-insights-grid">
+                    {fallbackInsights.map((item) => (
+                      <article className="ent-insight-card" key={item.id}>
+                        <span className="mono-badge">{item.category}</span>
+                        <h3>{item.title}</h3>
+                        <p>{item.desc}</p>
+                        <div className="ent-insight-status">{item.status}</div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <div className="ent-chapter-divider" aria-hidden="true" />
+
+            <section className="ent-chapter-section" id="contact">
+              <div className="ent-container ent-contact-grid">
+                <div className="ent-contact-copy">
+                  <h2>{ui.contactSection.heading}</h2>
+                  <p>{ui.contactSection.intro}</p>
+
+                  <div className="ent-contact-channels">
+                    {site.contactEmail && (
+                      <a
+                        className="ent-channel-card"
+                        href={`mailto:${site.contactEmail}`}
+                        onClick={() =>
+                          trackEvent('contact_interaction', { label: 'contact_email_card', category: 'contact' })
+                        }
+                      >
+                        <Mail size={18} aria-hidden="true" />
+                        <div>
+                          <span>{ui.contactSection.directEmail}</span>
+                          <strong>{site.contactEmail}</strong>
+                        </div>
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </a>
+                    )}
+                    {site.whatsappNumber && site.whatsappDisplay && (
+                      <a
+                        className="ent-channel-card"
+                        href={whatsappUrl(ui.contactSection.whatsappMessage)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          trackEvent('contact_interaction', { label: 'contact_whatsapp_card', category: 'contact' })
+                        }
+                      >
+                        <MessageCircle size={18} aria-hidden="true" />
+                        <div>
+                          <span>{ui.contactSection.whatsapp}</span>
+                          <strong>{site.whatsappDisplay}</strong>
+                        </div>
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="ent-engagement-strip" aria-label={ui.contactSection.engagementLabel}>
+                    <span className="mono-text ent-faq-kicker">{ui.contactSection.engagementLabel}</span>
+                    <div className="ent-engagement-chips">
+                      {engagementTypes.map((type) => (
+                        <span key={type} className="ent-engagement-chip">
+                          {type}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="ent-faq-block" id="faq" aria-label={ui.contactSection.faqKicker}>
+                    <span className="mono-text ent-faq-kicker">{ui.contactSection.faqKicker}</span>
+                    <div className="ent-faq-list">
+                      {faqs.map((faq) => (
+                        <details key={faq.question} className="ent-faq-item">
+                          <summary>{faq.question}</summary>
+                          <p>{faq.answer}</p>
+                        </details>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <form className="ent-contact-form" onSubmit={submitInquiry} noValidate>
+                  <div className="ent-form-header">
+                    <h3>{ui.contactSection.formTitle}</h3>
+                    <p>{ui.contactSection.formSubtitle}</p>
+                  </div>
+
+                  {/* Honeypot anti-spam field */}
+                  <div className="ent-honeypot" aria-hidden="true">
+                    <label htmlFor="enquiry-hp-ref">Reference</label>
+                    <input id="enquiry-hp-ref" name="hp_company_ref" type="text" tabIndex={-1} autoComplete="off" />
+                  </div>
+
+                  <div className="ent-form-row">
+                    <label>
+                      {ui.contactSection.labels.name}
+                      <input
+                        name="name"
+                        autoComplete="name"
+                        placeholder={ui.contactSection.placeholders.name}
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        aria-invalid={Boolean(fieldErrors.name)}
+                        onChange={() => fieldErrors.name && setFieldErrors((p) => ({ ...p, name: undefined }))}
+                      />
+                      {fieldErrors.name && <span className="ent-field-error">{fieldErrors.name}</span>}
+                    </label>
+                    <label>
+                      {ui.contactSection.labels.email}
+                      <input
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder={ui.contactSection.placeholders.email}
+                        required
+                        maxLength={160}
+                        aria-invalid={Boolean(fieldErrors.email)}
+                        onChange={() => fieldErrors.email && setFieldErrors((p) => ({ ...p, email: undefined }))}
+                      />
+                      {fieldErrors.email && <span className="ent-field-error">{fieldErrors.email}</span>}
+                    </label>
+                  </div>
+
+                  <div className="ent-form-row">
+                    <label>
+                      {ui.contactSection.labels.company}
+                      <input
+                        name="company"
+                        autoComplete="organization"
+                        placeholder={ui.contactSection.placeholders.company}
+                        required
+                        minLength={2}
+                        maxLength={160}
+                        aria-invalid={Boolean(fieldErrors.company)}
+                        onChange={() => fieldErrors.company && setFieldErrors((p) => ({ ...p, company: undefined }))}
+                      />
+                      {fieldErrors.company && <span className="ent-field-error">{fieldErrors.company}</span>}
+                    </label>
+                    <label>
+                      <span>
+                        {ui.contactSection.labels.website}{' '}
+                        <span className="ent-optional">{ui.common.optional}</span>
+                      </span>
+                      <input
+                        name="companyWebsite"
+                        type="url"
+                        autoComplete="url"
+                        placeholder={ui.contactSection.placeholders.website}
+                        maxLength={240}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="ent-form-row">
+                    <label>
+                      <span>
+                        {ui.contactSection.labels.industry}{' '}
+                        <span className="ent-optional">{ui.common.optional}</span>
+                      </span>
+                      <select name="industry" defaultValue="">
+                        <option value="">{ui.contactSection.selects.industryDefault}</option>
+                        {industries.map((ind) => (
+                          <option key={ind.id} value={ind.title}>
+                            {ind.title}
+                          </option>
+                        ))}
+                        <option value="Other">{ui.contactSection.selects.otherIndustry}</option>
+                      </select>
+                    </label>
+                    <label>
+                      {ui.contactSection.labels.service}
+                      <select
+                        name="service"
+                        required
+                        value={selectedService}
+                        aria-invalid={Boolean(fieldErrors.service)}
+                        onChange={(event) => {
+                          setSelectedService(event.currentTarget.value)
+                          if (fieldErrors.service) setFieldErrors((p) => ({ ...p, service: undefined }))
+                        }}
+                      >
+                        <option value="" disabled>
+                          {ui.contactSection.selects.serviceDefault}
+                        </option>
+                        {services.map((service) => (
+                          <option key={service.n} value={service.title}>
+                            {service.title}
+                          </option>
+                        ))}
+                      </select>
+                      {fieldErrors.service && <span className="ent-field-error">{fieldErrors.service}</span>}
+                    </label>
+                  </div>
+
+                  <div className="ent-form-row">
+                    <label>
+                      <span>
+                        {ui.contactSection.labels.budget}{' '}
+                        <span className="ent-optional">{ui.common.optional}</span>
+                      </span>
+                      <select name="budget" defaultValue="">
+                        <option value="">{ui.contactSection.selects.notDecided}</option>
+                        <option value="Below LKR 350,000">{ui.contactSection.selects.budgetBelow350}</option>
+                        <option value="LKR 350,000–1,650,000">{ui.contactSection.selects.budget350to1650}</option>
+                        <option value="LKR 1,650,001–5,000,000">{ui.contactSection.selects.budget1650to5000}</option>
+                        <option value="Above LKR 5,000,000">{ui.contactSection.selects.budgetAbove5000}</option>
+                        <option value="Prefer to discuss">{ui.contactSection.selects.preferDiscuss}</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>
+                        {ui.contactSection.labels.timeline}{' '}
+                        <span className="ent-optional">{ui.common.optional}</span>
+                      </span>
+                      <select name="timeline" defaultValue="">
+                        <option value="">{ui.contactSection.selects.notDecided}</option>
+                        <option value="Immediately">{ui.contactSection.selects.timelineImmediate}</option>
+                        <option value="Within 1 month">{ui.contactSection.selects.timeline1Month}</option>
+                        <option value="1–3 months">{ui.contactSection.selects.timeline1to3Months}</option>
+                        <option value="3–6 months">{ui.contactSection.selects.timeline3to6Months}</option>
+                        <option value="Exploring / planning">{ui.contactSection.selects.timelineExploring}</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <label>
+                    <span>
+                      {ui.contactSection.labels.preferredContact}{' '}
+                      <span className="ent-optional">{ui.common.optional}</span>
+                    </span>
+                    <select name="preferredContact" defaultValue="">
+                      <option value="">{ui.contactSection.selects.contactEmailDefault}</option>
+                      <option value="Email">{ui.contactSection.selects.contactEmail}</option>
+                      <option value="Discovery video call">{ui.contactSection.selects.contactCall}</option>
+                      <option value="Either email or call">{ui.contactSection.selects.contactEither}</option>
+                    </select>
+                  </label>
+
+                  <label>
+                    <span className="ent-label-split">
+                      <span>{ui.contactSection.labels.description}</span>
+                      <span className="ent-char-count mono-text">{descLength}/4000</span>
+                    </span>
+                    <textarea
+                      name="description"
+                      placeholder={ui.contactSection.placeholders.description}
+                      required
+                      minLength={15}
+                      maxLength={4000}
+                      rows={4}
+                      aria-invalid={Boolean(fieldErrors.description)}
+                      onChange={(e) => {
+                        setDescLength(e.currentTarget.value.length)
+                        if (fieldErrors.description) setFieldErrors((p) => ({ ...p, description: undefined }))
+                      }}
+                    />
+                    {fieldErrors.description && <span className="ent-field-error">{fieldErrors.description}</span>}
+                  </label>
+
+                  <button
+                    className="ent-pill-primary ent-form-submit"
+                    type="submit"
+                    disabled={formState === 'submitting'}
+                    aria-busy={formState === 'submitting'}
+                  >
+                    {formState === 'submitting' ? ui.contactSection.submitBusy : ui.contactSection.submitIdle}{' '}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+
+                  {formMessage && (
+                    <p
+                      className={formState === 'error' ? 'ent-form-feedback error' : 'ent-form-feedback'}
+                      role={formState === 'error' ? 'alert' : 'status'}
+                      aria-live="polite"
+                    >
+                      {formMessage}
+                    </p>
+                  )}
+
+                  <small className="ent-form-privacy">
+                    {ui.contactSection.privacyNotePre}
+                    <Link to={localizePath('/privacy')}>{ui.contactSection.privacyLink}</Link>
+                    {ui.contactSection.privacyNotePost}
+                  </small>
+                </form>
+              </div>
+            </section>
           </div>
-        </section>
+        </div>
       </main>
 
       <Footer onSelectCapability={setActiveCapability} />

@@ -1,58 +1,65 @@
 :root {
   color-scheme: light;
 
-  /* Brand Primary — Rich Cobalt */
-  --color-cobalt: #3457D5;
-  --color-cobalt-hover: #2345B8;
-  --color-cobalt-active: #1E3DA6;
-  --color-cobalt-light: #5B7AE8;
-  --color-cobalt-tint: #EDF1FB;
+  /* Core Dark Contrast Spectrum — Midnight Ink & Deep Slate */
+  --color-midnight: #0B0D1B;
+  --color-midnight-elevated: #16182B;
+  --color-slate-deep: #27283C;
+  --color-slate-border: #383A54;
 
-  /* Light Neutrals — Warm Pearl (Primary Surface) */
-  --color-pearl: #FAF9F6;
-  --color-pearl-elevated: #FFFFFF;
-  --color-porcelain: #F5F2EA;
-  --color-porcelain-elevated: #FAF8F3;
-  --color-porcelain-rule: #E8E3D8;
-
-  /* Cool Neutrals — Soft Mist */
-  --color-mist: #E9EDF4;
-  --color-mist-surface: #F0F3F8;
-  --color-mist-elevated: #E3E7F0;
-  --color-mist-muted: #A0A8B8;
-
-  /* Dark Accent — Ink Blue (limited use) */
-  --color-ink: #202B40;
-  --color-ink-elevated: #2A3652;
-  --color-ink-deep: #161E30;
-
-  /* Secondary Accents — Champagne & Silver */
-  --color-champagne: #B89B72;
-  --color-champagne-text: #9A7F58;
-  --color-champagne-tint: #F8F0E2;
+  /* Core Light Editorial Surfaces — Soft White & Cool Mist */
+  --color-soft-white: #F8F9FA;
+  --color-surface-elevated: #FFFFFF;
+  --color-cool-mist: #E7EAEE;
+  --color-cool-mist-elevated: #EDF0F4;
   --color-silver: #C8CED8;
 
+  /* Primary Brand & Accent Spectrum */
+  --color-cobalt: #3457D5;
+  --color-cobalt-hover: #2345B8;
+  --color-cobalt-active: #1C399E;
+  --color-cobalt-light: #7292FF;
+  --color-cobalt-tint: #ECF0FC;
+
+  /* Secondary Undertones & Warm Accents (Restrained Use) */
+  --color-violet: #514A85;
+  --color-violet-light: #7E77B8;
+  --color-amber: #EC8A2C;
+  --color-amber-soft: #F3A659;
+  --color-champagne: #B89B72;
+  --color-champagne-light: #D6BE97;
+  --color-champagne-text: #7A5F3B;
+
   /* Semantic Text */
-  --text-primary: #202B40;
-  --text-secondary: #4A5568;
-  --text-muted: #718096;
-  --text-on-dark: #FAF9F6;
+  --text-primary: #141729;
+  --text-secondary: #43485E;
+  --text-muted: #535972;
+  --text-on-dark: #F8F9FA;
   --text-on-dark-secondary: #C8CED8;
-  --text-on-dark-muted: #8A94A6;
+  --text-on-dark-muted: #9BA2B9;
 
-  /* Legacy aliases for backward compatibility */
-  --text-on-light: #202B40;
-  --text-on-light-secondary: #4A5568;
-  --text-on-light-muted: #718096;
-  --color-obsidian: #202B40;
-  --color-obsidian-deep: #161E30;
-  --color-obsidian-elevated: #2A3652;
+  /* Semantic Compatibility Aliases */
+  --color-navy-midnight: #0B0D1B;
+  --color-navy-deep: #27283C;
+  --color-ink: #16182B;
+  --color-pearl: #F8F9FA;
+  --color-pearl-elevated: #FFFFFF;
+  --color-porcelain: #F8F9FA;
+  --color-porcelain-elevated: #FFFFFF;
+  --color-mist: #E7EAEE;
+  --color-mist-surface: #EFF1F4;
+  --color-obsidian: #27283C;
+  --color-obsidian-deep: #0B0D1B;
+  --color-obsidian-elevated: #16182B;
+  --text-on-light: #141729;
+  --text-on-light-secondary: #43485E;
+  --text-on-light-muted: #535972;
 
-  /* Borders & Dividers */
-  --border-light: rgba(32, 43, 64, 0.10);
-  --border-light-strong: rgba(32, 43, 64, 0.18);
-  --border-dark: rgba(200, 206, 216, 0.22);
-  --border-dark-strong: rgba(200, 206, 216, 0.36);
+  /* Hairline Borders & Dividers */
+  --border-light: rgba(11, 13, 27, 0.09);
+  --border-light-strong: rgba(11, 13, 27, 0.16);
+  --border-dark: rgba(200, 206, 216, 0.15);
+  --border-dark-strong: rgba(200, 206, 216, 0.28);
 
   /* Semantic Status States */
   --color-success: #156947;
@@ -62,19 +69,42 @@
   --color-warning: #8A5A14;
   --color-warning-tint: #F8F0E2;
   --color-info: #2345B8;
-  --color-info-tint: #EDF1FB;
+  --color-info-tint: #ECF0FC;
 
-  /* Focus & Interactive */
+  /* Focus Rings */
   --focus-ring-light: #2345B8;
-  --focus-ring-dark: #5B7AE8;
+  --focus-ring-dark: #7292FF;
 
-  /* Typography */
-  --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
-  --font-sans: 'Inter', system-ui, sans-serif;
+  /* Global Layout & Container System */
+  --container-gutter: clamp(16px, 4.2vw, 56px);
+  --container-max: min(1320px, 100% - 2 * var(--container-gutter));
+  --container-wide: min(1380px, 100% - 2 * clamp(14px, 3vw, 44px));
+  --container-reading: 780px;
+
+  /* Fluid Spacing Scale (Balanced for standard 680px–900px laptop & desktop windows) */
+  --space-section-y: clamp(48px, 4.8vw, 76px);
+  --space-section-y-compact: clamp(44px, 4.4vw, 68px);
+  --space-head-mb: clamp(22px, 2.5vw, 34px);
+  --space-grid-gap: clamp(14px, 1.5vw, 20px);
+  --space-split-gap: clamp(24px, 3.8vw, 56px);
+  --space-card-pad: clamp(18px, 1.9vw, 24px);
+
+  /* Responsive Typography Scale & Multi-Script Support */
+  --font-display: 'Manrope', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
+  --font-sans: 'Manrope', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
+  --text-hero: clamp(32px, 3.75vw, 54px);
+  --text-section-h2: clamp(25px, 2.7vw, 38px);
+  --text-sub-h3: clamp(20px, 2vw, 28px);
+  --text-card-h3: clamp(17.5px, 1.35vw, 20px);
+  --text-lead: clamp(15px, 1.05vw, 16.5px);
+  --text-body: 14.5px;
 
-  /* Shape & Radii */
+  /* Shape, Radii & Shadows */
   --radius-card: 14px;
   --radius-sm: 9px;
   --radius-pill: 9999px;
+  --shadow-card: 0 10px 28px rgba(11, 13, 27, 0.05);
+  --shadow-card-hover: 0 18px 42px rgba(11, 13, 27, 0.1);
+  --shadow-navy-card: 0 18px 42px rgba(5, 7, 16, 0.34);
 }

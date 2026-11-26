@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, ChevronDown, Menu, Search, X } from 'lucide-react'
-import { industries, searchCatalog, services } from '../../data/zentaroData'
-import { EASE_EDITORIAL } from '../../lib/motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { ArrowRight, Check, ChevronDown, Globe, Menu, Search, X } from 'lucide-react'
+import { extractLocaleFromPath } from '../../i18n/config'
+import { useI18n } from '../../i18n/I18nContext'
+import { useLocalizedData } from '../../i18n/useLocalizedData'
+import { EASE_EDITORIAL, scrollToSection } from '../../lib/motion'
 
-type MenuKey = 'capabilities' | 'industries' | 'company' | null
+type MenuKey = 'capabilities' | 'industries' | 'company' | 'language' | null
 
 interface NavbarProps {
   onSelectCapability?: (index: number) => void
@@ -13,13 +15,21 @@ interface NavbarProps {
 }
 
 export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarProps) {
+  const reducedMotion = Boolean(useReducedMotion())
+  const { locale, localeMeta, supportedLocales, setLocale, localizePath } = useI18n()
+  const { ui, services, industries, searchCatalog } = useLocalizedData()
+
   const [openMenu, setOpenMenu] = useState<MenuKey>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
+  const activeTriggerRef = useRef<HTMLButtonElement | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
+
+  const { basePath } = extractLocaleFromPath(location.pathname)
+  const isHomeRoute = basePath === '/'
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -32,7 +42,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
           item.detail.toLowerCase().includes(q),
       )
       .slice(0, 6)
-  }, [searchQuery])
+  }, [searchCatalog, searchQuery])
 
   useEffect(() => {
     const handleOutside = (event: MouseEvent) => {
@@ -43,9 +53,13 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        const hadOpen = openMenu !== null
         setOpenMenu(null)
         setSearchFocused(false)
         setMobileOpen(false)
+        if (hadOpen) {
+          activeTriggerRef.current?.focus()
+        }
       }
     }
     document.addEventListener('mousedown', handleOutside)
@@ -54,10 +68,19 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
       document.removeEventListener('mousedown', handleOutside)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [])
+  }, [openMenu])
 
-  const toggleMenu = (key: Exclude<MenuKey, null>) => {
+  // Close menus on route changes
+  useEffect(() => {
+    setOpenMenu(null)
     setSearchFocused(false)
+    setMobileOpen(false)
+  }, [location.pathname])
+
+  const toggleMenu = (key: Exclude<MenuKey, null>, triggerEl?: HTMLButtonElement | null) => {
+    setSearchFocused(false)
+    setMobileOpen(false)
+    if (triggerEl) activeTriggerRef.current = triggerEl
     setOpenMenu((prev) => (prev === key ? null : key))
   }
 
@@ -69,18 +92,26 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
     setMobileOpen(false)
 
     if (href.startsWith('/')) {
-      navigate(href)
+      navigate(localizePath(href))
       return
     }
 
-    if (location.pathname !== '/') {
-      navigate(`/${href}`)
+    if (!isHomeRoute) {
+      navigate(`${localizePath('/')}${href}`)
       return
     }
 
-    const target = document.querySelector(href)
-    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToSection(href, reducedMotion)
   }
+
+  const panelMotion = reducedMotion
+    ? { initial: { opacity: 1, y: 0 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, y: -6 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -6 },
+        transition: { duration: 0.2, ease: EASE_EDITORIAL },
+      }
 
   return (
     <header className="ent-header" ref={headerRef}>
@@ -88,25 +119,29 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
         <div className="ent-topbar-left">
           <Link
             className="ent-brand"
-            to="/"
-            aria-label="ZENTARO Technologies home"
+            to={localizePath('/')}
+            aria-label={ui.brand.ariaHome}
             onClick={() => {
               setOpenMenu(null)
-              if (location.pathname === '/') window.scrollTo({ top: 0, behavior: 'smooth' })
+              if (isHomeRoute) window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
             }}
           >
             <img
-              src="/images/zentaro-logo.webp"
-              alt="ZENTARO Technologies"
-              width="148"
-              height="48"
+              src="/images/zentaro-mark.webp"
+              alt={ui.brand.markAlt}
+              width="44"
+              height="30"
               loading="eager"
               decoding="async"
             />
+            <span className="ent-brand-wordmark">
+              <strong>ZENTARO</strong>
+              <small>{ui.brand.subname}</small>
+            </span>
           </Link>
 
           <div className="ent-search-wrap">
-            <label className="ent-search-pill" aria-label="Search Zentaro capabilities and topics">
+            <label className="ent-search-pill" aria-label={ui.nav.searchAria}>
               <Search size={15} className="ent-search-icon" aria-hidden="true" />
               <input
                 type="search"
@@ -119,7 +154,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   setSearchQuery(e.target.value)
                   setSearchFocused(true)
                 }}
-                placeholder="Search capabilities, insights..."
+                placeholder={ui.nav.searchPlaceholder}
                 aria-expanded={searchFocused}
               />
               {searchQuery && (
@@ -127,7 +162,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   type="button"
                   className="ent-search-clear"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
+                  aria-label={ui.nav.searchClearAria}
                 >
                   <X size={13} />
                 </button>
@@ -139,15 +174,15 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                 <motion.div
                   className="ent-search-dropdown"
                   role="region"
-                  aria-label="Search results"
-                  initial={{ opacity: 0, y: 6 }}
+                  aria-label={ui.nav.searchMatching}
+                  initial={reducedMotion ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 4 }}
                   transition={{ duration: 0.18, ease: EASE_EDITORIAL }}
                 >
                   <div className="ent-search-meta">
-                    <span>{searchQuery ? 'Matching topics' : 'Quick jump'}</span>
-                    <small>Esc to close</small>
+                    <span>{searchQuery ? ui.nav.searchMatching : ui.nav.searchQuickJump}</span>
+                    <small>{ui.nav.searchEscHint}</small>
                   </div>
                   {searchResults.length > 0 ? (
                     <ul className="ent-search-list">
@@ -170,7 +205,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                       ))}
                     </ul>
                   ) : (
-                    <p className="ent-search-empty">No matching topics found. Try AI, Security, Cloud, or Insights.</p>
+                    <p className="ent-search-empty">{ui.nav.searchEmpty}</p>
                   )}
                 </motion.div>
               )}
@@ -178,53 +213,70 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
           </div>
         </div>
 
-        <nav className="ent-nav" aria-label="Primary navigation">
+        <nav className="ent-nav" aria-label={ui.nav.primaryAria}>
           <button
             type="button"
             className={openMenu === 'capabilities' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
             aria-expanded={openMenu === 'capabilities'}
-            onClick={() => toggleMenu('capabilities')}
+            aria-controls="ent-megamenu-panel"
+            onClick={(e) => toggleMenu('capabilities', e.currentTarget)}
           >
-            Capabilities <ChevronDown size={14} className="ent-chevron" />
+            {ui.nav.capabilities} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
           </button>
           <button
             type="button"
             className={openMenu === 'industries' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
             aria-expanded={openMenu === 'industries'}
-            onClick={() => toggleMenu('industries')}
+            aria-controls="ent-megamenu-panel"
+            onClick={(e) => toggleMenu('industries', e.currentTarget)}
           >
-            Industries <ChevronDown size={14} className="ent-chevron" />
+            {ui.nav.industries} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
           </button>
           <button
             type="button"
             className={openMenu === 'company' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
             aria-expanded={openMenu === 'company'}
-            onClick={() => toggleMenu('company')}
+            aria-controls="ent-megamenu-panel"
+            onClick={(e) => toggleMenu('company', e.currentTarget)}
           >
-            Company <ChevronDown size={14} className="ent-chevron" />
+            {ui.nav.company} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
           </button>
           <Link
-            className={location.pathname.startsWith('/insights') ? 'ent-nav-link active' : 'ent-nav-link'}
-            to="/insights"
+            className={basePath.startsWith('/insights') ? 'ent-nav-link active' : 'ent-nav-link'}
+            to={localizePath('/insights')}
             onClick={() => setOpenMenu(null)}
           >
-            Insights
+            {ui.nav.insights}
           </Link>
         </nav>
 
         <div className="ent-topbar-right">
-          <span className="ent-locale-pill" title="Asia / Colombo timezone">
-            LK · UTC+5:30
-          </span>
-          <button type="button" className="ent-cta-pill" onClick={() => jumpTo('#contact')}>
-            Let&apos;s Talk
+          <button
+            type="button"
+            className={openMenu === 'language' ? 'ent-lang-trigger active' : 'ent-lang-trigger'}
+            aria-expanded={openMenu === 'language'}
+            aria-controls="ent-megamenu-panel"
+            aria-label={`${ui.nav.languageAria}: ${localeMeta.nativeName} (${localeMeta.shortCode})`}
+            onClick={(e) => toggleMenu('language', e.currentTarget)}
+          >
+            <Globe size={14} className="ent-lang-globe" aria-hidden="true" />
+            <span className="ent-lang-code">{localeMeta.shortCode}</span>
+            <ChevronDown size={13} className="ent-chevron" aria-hidden="true" />
           </button>
+
+          <button type="button" className="ent-cta-pill" onClick={() => jumpTo('#contact')}>
+            {ui.nav.letsTalk}
+          </button>
+
           <button
             type="button"
             className="ent-mobile-toggle"
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={mobileOpen ? ui.nav.closeMenuAria : ui.nav.openMenuAria}
             aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((prev) => !prev)}
+            onClick={() => {
+              setOpenMenu(null)
+              setMobileOpen((prev) => !prev)
+            }}
           >
             {mobileOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -234,63 +286,66 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
       <AnimatePresence>
         {openMenu && (
           <motion.div
-            className="ent-megamenu"
+            id="ent-megamenu-panel"
+            className={openMenu === 'language' ? 'ent-megamenu is-language' : 'ent-megamenu'}
             role="region"
-            aria-label={`${openMenu} menu`}
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: EASE_EDITORIAL }}
+            aria-label={openMenu === 'language' ? ui.nav.languagePanel.ariaLabel : `${openMenu} menu`}
+            {...panelMotion}
           >
             <div className="ent-megamenu-inner">
               {openMenu === 'capabilities' && (
                 <>
-                  <div className="ent-mega-col">
-                    <div className="ent-mega-heading">Core Engineering &amp; Data</div>
-                    <ul>
-                      {services.slice(0, 4).map((s, idx) => (
-                        <li key={s.id}>
-                          <button type="button" onClick={() => jumpTo('#capabilities', { capabilityIndex: idx })}>
-                            <span>{s.title}</span>
+                  <div className="ent-mega-columns-area">
+                    <div className="ent-mega-col">
+                      <div className="ent-mega-heading">{ui.nav.mega.capabilities.col1Heading}</div>
+                      <ul>
+                        {services.slice(0, 4).map((s, idx) => (
+                          <li key={s.id}>
+                            <button type="button" onClick={() => jumpTo('#capabilities', { capabilityIndex: idx })}>
+                              <span className="ent-mega-item-title">{s.title}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="ent-mega-col">
+                      <div className="ent-mega-heading">{ui.nav.mega.capabilities.col2Heading}</div>
+                      <ul>
+                        {services.slice(4).map((s, idx) => (
+                          <li key={s.id}>
+                            <button type="button" onClick={() => jumpTo('#capabilities', { capabilityIndex: idx + 4 })}>
+                              <span className="ent-mega-item-title">{s.title}</span>
+                            </button>
+                          </li>
+                        ))}
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#technology')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.capabilities.techLink}</span>
                           </button>
                         </li>
-                      ))}
-                    </ul>
-                    <button
-                      type="button"
-                      className="ent-mega-footer-link"
-                      onClick={() => jumpTo('#capabilities')}
-                    >
-                      Explore all 7 capabilities <ArrowRight size={14} />
-                    </button>
+                      </ul>
+                    </div>
+                    <div className="ent-mega-footer-bar">
+                      <button
+                        type="button"
+                        className="ent-mega-footer-link"
+                        onClick={() => jumpTo('#capabilities')}
+                      >
+                        <span>{ui.nav.mega.capabilities.allLink}</span>
+                        <ArrowRight size={14} className="ent-mega-footer-arrow" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="ent-mega-col">
-                    <div className="ent-mega-heading">Cloud, Growth &amp; Advisory</div>
-                    <ul>
-                      {services.slice(4).map((s, idx) => (
-                        <li key={s.id}>
-                          <button type="button" onClick={() => jumpTo('#capabilities', { capabilityIndex: idx + 4 })}>
-                            <span>{s.title}</span>
-                          </button>
-                        </li>
-                      ))}
-                      <li>
-                        <button type="button" onClick={() => jumpTo('#technology')}>
-                          <span>Technology Landscape</span>
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                  <div className="ent-mega-feature-spacer" />
+                  <div className="ent-mega-divider" aria-hidden="true" />
                   <div className="ent-mega-card">
                     <div className="ent-mega-card-visual">
-                      <span>7 CORE DISCIPLINES</span>
-                      <strong>From problem framing to resilient production systems</strong>
+                      <span>{ui.nav.mega.capabilities.cardTag}</span>
+                      <strong>{ui.nav.mega.capabilities.cardTitle}</strong>
                     </div>
                     <div className="ent-mega-card-body">
-                      <p>Capabilities Overview</p>
+                      <p>{ui.nav.mega.capabilities.cardLabel}</p>
                       <button type="button" onClick={() => jumpTo('#capabilities')}>
-                        Explore capabilities <ArrowRight size={14} />
+                        {ui.nav.mega.capabilities.cardCta} <ArrowRight size={14} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -299,43 +354,52 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
 
               {openMenu === 'industries' && (
                 <>
-                  <div className="ent-mega-col">
-                    <div className="ent-mega-heading">Regulated &amp; Enterprise</div>
-                    <ul>
-                      {industries.slice(0, 4).map((ind, idx) => (
-                        <li key={ind.id}>
-                          <button type="button" onClick={() => jumpTo('#industries', { industryIndex: idx })}>
-                            <span>{ind.title}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <button type="button" className="ent-mega-footer-link" onClick={() => jumpTo('#industries')}>
-                      View all sectors <ArrowRight size={14} />
-                    </button>
+                  <div className="ent-mega-columns-area">
+                    <div className="ent-mega-col">
+                      <div className="ent-mega-heading">{ui.nav.mega.industries.col1Heading}</div>
+                      <ul>
+                        {industries.slice(0, 4).map((ind, idx) => (
+                          <li key={ind.id}>
+                            <button type="button" onClick={() => jumpTo('#industries', { industryIndex: idx })}>
+                              <span className="ent-mega-item-title">{ind.title}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="ent-mega-col">
+                      <div className="ent-mega-heading">{ui.nav.mega.industries.col2Heading}</div>
+                      <ul>
+                        {industries.slice(4).map((ind, idx) => (
+                          <li key={ind.id}>
+                            <button type="button" onClick={() => jumpTo('#industries', { industryIndex: idx + 4 })}>
+                              <span className="ent-mega-item-title">{ind.title}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="ent-mega-footer-bar">
+                      <button
+                        type="button"
+                        className="ent-mega-footer-link"
+                        onClick={() => jumpTo('#industries')}
+                      >
+                        <span>{ui.nav.mega.industries.allLink}</span>
+                        <ArrowRight size={14} className="ent-mega-footer-arrow" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="ent-mega-col">
-                    <div className="ent-mega-heading">Operations &amp; Emerging Teams</div>
-                    <ul>
-                      {industries.slice(4).map((ind, idx) => (
-                        <li key={ind.id}>
-                          <button type="button" onClick={() => jumpTo('#industries', { industryIndex: idx + 4 })}>
-                            <span>{ind.title}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="ent-mega-feature-spacer" />
+                  <div className="ent-mega-divider" aria-hidden="true" />
                   <div className="ent-mega-card">
                     <div className="ent-mega-card-visual">
-                      <span>SECTOR FIT</span>
-                      <strong>Technology shaped around real operational workflows</strong>
+                      <span>{ui.nav.mega.industries.cardTag}</span>
+                      <strong>{ui.nav.mega.industries.cardTitle}</strong>
                     </div>
                     <div className="ent-mega-card-body">
-                      <p>Industry Applications</p>
+                      <p>{ui.nav.mega.industries.cardLabel}</p>
                       <button type="button" onClick={() => jumpTo('#industries')}>
-                        Explore industries <ArrowRight size={14} />
+                        {ui.nav.mega.industries.cardCta} <ArrowRight size={14} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -344,73 +408,129 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
 
               {openMenu === 'company' && (
                 <>
-                  <div className="ent-mega-col">
-                    <div className="ent-mega-heading">Organisation &amp; Culture</div>
-                    <ul>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('#about')}>
-                          <span>About Zentaro</span>
-                        </button>
-                      </li>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('#principles')}>
-                          <span>Our Philosophy</span>
-                        </button>
-                      </li>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('#leadership')}>
-                          <span>Founding Leadership</span>
-                        </button>
-                      </li>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('/careers')}>
-                          <span>Careers &amp; Open Interests</span>
-                        </button>
-                      </li>
-                    </ul>
-                    <button type="button" className="ent-mega-footer-link" onClick={() => jumpTo('#contact')}>
-                      Start a conversation <ArrowRight size={14} />
-                    </button>
+                  <div className="ent-mega-columns-area">
+                    <div className="ent-mega-col">
+                      <div className="ent-mega-heading">{ui.nav.mega.company.col1Heading}</div>
+                      <ul>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#about')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.about}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#principles')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.philosophy}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#why-zentaro')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.whyZentaro}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#leadership')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.leadership}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('/careers')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.careers}</span>
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+                    <div className="ent-mega-col">
+                      <div className="ent-mega-heading">{ui.nav.mega.company.col2Heading}</div>
+                      <ul>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#approach')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.approach}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#technology')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.expertise}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('#faq')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.faq}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('/insights')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.insights}</span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('/admin')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.studio}</span>
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+                    <div className="ent-mega-footer-bar">
+                      <button type="button" className="ent-mega-footer-link" onClick={() => jumpTo('#contact')}>
+                        <span>{ui.nav.mega.company.footerCta}</span>
+                        <ArrowRight size={14} className="ent-mega-footer-arrow" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="ent-mega-col">
-                    <div className="ent-mega-heading">Methodology &amp; Perspectives</div>
-                    <ul>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('#approach')}>
-                          <span>Our Engineering Approach</span>
-                        </button>
-                      </li>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('#work')}>
-                          <span>Working Concepts</span>
-                        </button>
-                      </li>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('/insights')}>
-                          <span>Insights &amp; Articles</span>
-                        </button>
-                      </li>
-                      <li>
-                        <button type="button" onClick={() => jumpTo('/admin')}>
-                          <span>Editorial CMS Studio</span>
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                  <div className="ent-mega-feature-spacer" />
+                  <div className="ent-mega-divider" aria-hidden="true" />
                   <div className="ent-mega-card">
                     <div className="ent-mega-card-visual">
-                      <span>FOUNDER-LED</span>
-                      <strong>Business direction, engineering &amp; security together</strong>
+                      <span>{ui.nav.mega.company.cardTag}</span>
+                      <strong>{ui.nav.mega.company.cardTitle}</strong>
                     </div>
                     <div className="ent-mega-card-body">
-                      <p>Founding Leadership</p>
+                      <p>{ui.nav.mega.company.cardLabel}</p>
                       <button type="button" onClick={() => jumpTo('#leadership')}>
-                        Meet the founders <ArrowRight size={14} />
+                        {ui.nav.mega.company.cardCta} <ArrowRight size={14} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
                 </>
+              )}
+
+              {openMenu === 'language' && (
+                <div className="ent-lang-panel-shell">
+                  <div className="ent-lang-panel-head">
+                    <span className="ent-lang-kicker mono-text">{ui.nav.languagePanel.kicker}</span>
+                    <div className="ent-lang-head-row">
+                      <strong>{ui.nav.languagePanel.heading}</strong>
+                      <p>{ui.nav.languagePanel.subheading}</p>
+                    </div>
+                  </div>
+                  <div className="ent-lang-grid" role="group" aria-label={ui.nav.languagePanel.ariaLabel}>
+                    {supportedLocales.map((item) => {
+                      const isSelected = item.code === locale
+                      return (
+                        <button
+                          key={item.code}
+                          type="button"
+                          className={isSelected ? 'ent-lang-option selected' : 'ent-lang-option'}
+                          aria-pressed={isSelected}
+                          aria-current={isSelected ? 'true' : undefined}
+                          onClick={() => {
+                            setLocale(item.code)
+                            setOpenMenu(null)
+                          }}
+                        >
+                          <div className="ent-lang-option-copy">
+                            <span className="ent-lang-short mono-text">{item.shortCode}</span>
+                            <strong className="ent-lang-native">{item.nativeName}</strong>
+                            <small className="ent-lang-en">{item.englishName}</small>
+                          </div>
+                          {isSelected && (
+                            <span className="ent-lang-check" aria-label={ui.nav.languagePanel.currentBadge}>
+                              <Check size={16} strokeWidth={2.4} aria-hidden="true" />
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
               )}
             </div>
           </motion.div>
@@ -418,20 +538,44 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
       </AnimatePresence>
 
       {mobileOpen && (
-        <div className="ent-mobile-drawer" role="dialog" aria-label="Mobile navigation">
+        <div className="ent-mobile-drawer" role="dialog" aria-label={ui.nav.mobileAria}>
+          <div className="ent-mobile-lang-block">
+            <span className="mono-text ent-mobile-lang-kicker">{ui.nav.languagePanel.kicker}</span>
+            <div className="ent-mobile-lang-grid">
+              {supportedLocales.map((item) => {
+                const isSelected = item.code === locale
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    className={isSelected ? 'ent-mobile-lang-btn selected' : 'ent-mobile-lang-btn'}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setLocale(item.code)
+                      setMobileOpen(false)
+                    }}
+                  >
+                    <span className="mono-text">{item.shortCode}</span>
+                    <strong>{item.nativeName}</strong>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           <div className="ent-mobile-links">
-            <button type="button" onClick={() => jumpTo('#about')}>About Zentaro</button>
-            <button type="button" onClick={() => jumpTo('#industries')}>Industries</button>
-            <button type="button" onClick={() => jumpTo('#capabilities')}>Capabilities</button>
-            <button type="button" onClick={() => jumpTo('#principles')}>Philosophy</button>
-            <button type="button" onClick={() => jumpTo('#approach')}>Approach &amp; Stack</button>
-            <button type="button" onClick={() => jumpTo('#work')}>Working Concepts</button>
-            <button type="button" onClick={() => jumpTo('#leadership')}>Founding Leadership</button>
-            <Link to="/insights" onClick={() => setMobileOpen(false)}>Insights &amp; Articles</Link>
-            <Link to="/careers" onClick={() => setMobileOpen(false)}>Careers</Link>
+            <button type="button" onClick={() => jumpTo('#about')}>{ui.nav.mega.company.about}</button>
+            <button type="button" onClick={() => jumpTo('#industries')}>{ui.nav.industries}</button>
+            <button type="button" onClick={() => jumpTo('#capabilities')}>{ui.nav.capabilities}</button>
+            <button type="button" onClick={() => jumpTo('#principles')}>{ui.subnav.items.philosophy}</button>
+            <button type="button" onClick={() => jumpTo('#approach')}>{ui.subnav.items.approach}</button>
+            <button type="button" onClick={() => jumpTo('#leadership')}>{ui.subnav.items.leadership}</button>
+            <button type="button" onClick={() => jumpTo('#faq')}>{ui.subnav.items.faq}</button>
+            <Link to={localizePath('/insights')} onClick={() => setMobileOpen(false)}>{ui.nav.insights}</Link>
+            <Link to={localizePath('/careers')} onClick={() => setMobileOpen(false)}>{ui.nav.mega.company.careers}</Link>
           </div>
           <button type="button" className="ent-cta-pill ent-mobile-cta" onClick={() => jumpTo('#contact')}>
-            Let&apos;s Talk <ArrowRight size={16} />
+            {ui.nav.letsTalk} <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       )}

@@ -1,58 +1,119 @@
-import { lazy, Suspense, useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { BrowserRouter, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import HomePage from './pages/HomePage'
 import { CareersPage, PrivacyPage, TermsPage } from './pages/LegalAndCareersPages'
+import CookieConsentBanner from './components/legal/CookieConsentBanner'
+import { I18nProvider } from './i18n/I18nContext'
+import { isSupportedLocale } from './i18n/config'
+import { trackEvent } from './lib/analytics'
 import { useSmoothScroll } from './lib/motion'
 
 const InsightsPage = lazy(() => import('./pages/InsightsPage'))
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const ServiceDetailPage = lazy(() => import('./pages/ServiceDetailPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+
+function AnalyticsRouteTracker() {
+  const location = useLocation()
+  useEffect(() => {
+    trackEvent('page_view', { path: location.pathname })
+  }, [location.pathname])
+  return null
+}
+
+interface SharedRoutesProps {
+  activeCapability: number
+  setActiveCapability: React.Dispatch<React.SetStateAction<number>>
+  activeIndustry: number | null
+  setActiveIndustry: React.Dispatch<React.SetStateAction<number | null>>
+}
+
+function PublicRouteTree({
+  activeCapability,
+  setActiveCapability,
+  activeIndustry,
+  setActiveIndustry,
+}: SharedRoutesProps) {
+  return (
+    <Routes>
+      <Route
+        index
+        element={
+          <HomePage
+            activeCapability={activeCapability}
+            setActiveCapability={setActiveCapability}
+            activeIndustry={activeIndustry}
+            setActiveIndustry={setActiveIndustry}
+          />
+        }
+      />
+      <Route path="services" element={<ServiceDetailPage />} />
+      <Route path="services/:slug" element={<ServiceDetailPage />} />
+      <Route path="insights" element={<InsightsPage />} />
+      <Route path="insights/:slug" element={<ArticleDetailPage />} />
+      <Route path="privacy" element={<PrivacyPage />} />
+      <Route path="terms" element={<TermsPage />} />
+      <Route path="careers" element={<CareersPage />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  )
+}
+
+function LocaleScopedRoutes(props: SharedRoutesProps) {
+  const { locale } = useParams()
+  if (!isSupportedLocale(locale)) {
+    return <NotFoundPage />
+  }
+  return <PublicRouteTree {...props} />
+}
 
 function App() {
   const reducedMotion = Boolean(useReducedMotion())
   const [activeCapability, setActiveCapability] = useState(0)
-  const [activeIndustry, setActiveIndustry] = useState(0)
+  const [activeIndustry, setActiveIndustry] = useState<number | null>(null)
 
   useSmoothScroll(!reducedMotion)
 
+  const sharedProps: SharedRoutesProps = {
+    activeCapability,
+    setActiveCapability,
+    activeIndustry,
+    setActiveIndustry,
+  }
+
   return (
     <BrowserRouter>
-      <Suspense fallback={<div className="ent-shell" style={{ minHeight: '100vh' }} />}>
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <HomePage
-                activeCapability={activeCapability}
-                setActiveCapability={setActiveCapability}
-                activeIndustry={activeIndustry}
-                setActiveIndustry={setActiveIndustry}
-              />
-            }
-          />
-          <Route path="/services" element={<ServiceDetailPage />} />
-          <Route path="/services/:slug" element={<ServiceDetailPage />} />
-          <Route path="/insights" element={<InsightsPage />} />
-          <Route path="/insights/:slug" element={<ArticleDetailPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/careers" element={<CareersPage />} />
-          <Route
-            path="*"
-            element={
-              <HomePage
-                activeCapability={activeCapability}
-                setActiveCapability={setActiveCapability}
-                activeIndustry={activeIndustry}
-                setActiveIndustry={setActiveIndustry}
-              />
-            }
-          />
-        </Routes>
-      </Suspense>
+      <I18nProvider>
+        <AnalyticsRouteTracker />
+        <Suspense fallback={<div className="ent-shell" style={{ minHeight: '100vh' }} />}>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <HomePage
+                  activeCapability={activeCapability}
+                  setActiveCapability={setActiveCapability}
+                  activeIndustry={activeIndustry}
+                  setActiveIndustry={setActiveIndustry}
+                />
+              }
+            />
+            <Route path="/services" element={<ServiceDetailPage />} />
+            <Route path="/services/:slug" element={<ServiceDetailPage />} />
+            <Route path="/insights" element={<InsightsPage />} />
+            <Route path="/insights/:slug" element={<ArticleDetailPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/careers" element={<CareersPage />} />
+            <Route path="/:locale/*" element={<LocaleScopedRoutes {...sharedProps} />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+        <CookieConsentBanner />
+      </I18nProvider>
     </BrowserRouter>
   )
 }

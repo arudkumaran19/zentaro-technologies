@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   BackgroundVariant,
@@ -7,6 +7,7 @@ import {
   MarkerType,
   Position,
   ReactFlow,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
@@ -493,9 +494,40 @@ const FLOW_BLUEPRINTS: Record<ServiceCapability['diagramKind'], FlowBlueprint> =
   },
 }
 
+function FlowAutoFit({
+  kind,
+  shellRef,
+}: {
+  kind: string
+  shellRef: React.RefObject<HTMLDivElement | null>
+}) {
+  const { fitView } = useReactFlow()
+
+  useEffect(() => {
+    const el = shellRef.current
+    if (!el) return
+    const runFit = () => {
+      window.requestAnimationFrame(() => {
+        void fitView({ padding: 0.14, minZoom: 0.25, maxZoom: 1.05, duration: 0 })
+      })
+    }
+    runFit()
+    const timer = window.setTimeout(runFit, 160)
+    const ro = new ResizeObserver(runFit)
+    ro.observe(el)
+    return () => {
+      window.clearTimeout(timer)
+      ro.disconnect()
+    }
+  }, [kind, fitView, shellRef])
+
+  return null
+}
+
 export default function EnterpriseFlowDiagram({ kind }: { kind: ServiceCapability['diagramKind'] }) {
   const blueprint = FLOW_BLUEPRINTS[kind]
   const [selectedId, setSelectedId] = useState(blueprint.nodes[0].id)
+  const shellRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setSelectedId(FLOW_BLUEPRINTS[kind].nodes[0].id)
@@ -532,21 +564,22 @@ export default function EnterpriseFlowDiagram({ kind }: { kind: ServiceCapabilit
         label: e.label,
         type: 'smoothstep',
         style: {
-          stroke: e.animated ? '#7B9BFF' : '#8A93A5',
+          stroke: e.animated ? '#7292FF' : '#9299B0',
           strokeWidth: e.animated ? 2.1 : 1.5,
         },
         labelStyle: {
-          fill: '#C8AD82',
+          fill: '#F3A659',
           fontFamily: 'IBM Plex Mono, monospace',
           fontSize: 10,
+          fontWeight: 500,
         },
         labelBgStyle: {
-          fill: '#121418',
-          fillOpacity: 0.9,
+          fill: '#0B0D1B',
+          fillOpacity: 0.94,
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: e.animated ? '#7B9BFF' : '#8A93A5',
+          color: e.animated ? '#7292FF' : '#9299B0',
           width: 16,
           height: 16,
         },
@@ -563,13 +596,16 @@ export default function EnterpriseFlowDiagram({ kind }: { kind: ServiceCapabilit
         <small>{blueprint.subtitle}</small>
       </div>
 
-      <div className="rf-canvas-shell" role="region" aria-label={blueprint.title}>
+      <div className="rf-canvas-shell" ref={shellRef} role="region" aria-label={blueprint.title}>
         <ReactFlow
+          key={kind}
           nodes={rfNodes}
           edges={rfEdges}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.16 }}
+          minZoom={0.25}
+          maxZoom={1.2}
+          fitViewOptions={{ padding: 0.14 }}
           panOnScroll={false}
           zoomOnScroll={false}
           preventScrolling={false}
@@ -577,7 +613,8 @@ export default function EnterpriseFlowDiagram({ kind }: { kind: ServiceCapabilit
           onNodeClick={(_event, node) => setSelectedId(node.id)}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="rgba(216, 220, 229, 0.16)" />
+          <FlowAutoFit kind={kind} shellRef={shellRef} />
+          <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="rgba(200, 206, 216, 0.16)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
       </div>

@@ -1,341 +1,349 @@
-import { Component, type PointerEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { PointMaterial, Points } from '@react-three/drei'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-export interface ParticleGlobeProps {
-  paused?: boolean
-  reducedMotion?: boolean
-}
-
-interface PointerState {
+export interface GlobePointerState {
   x: number
   y: number
   active: boolean
 }
 
-interface OrbitalRingConfig {
-  radius: number
-  tube: number
-  rotation: [number, number, number]
-  opacity: number
-  speedZ: number
-  speedX: number
+export interface ParticleGlobeLayerProps {
+  paused?: boolean
+  reducedMotion?: boolean
+  pointerRef: React.RefObject<GlobePointerState>
+  scrollOffset?: number
+  radius?: number
+  particleCount?: number
+  position?: [number, number, number]
+  onBulgeSample?: (maxDisplacement: number) => void
 }
 
-const PARTICLE_COUNT = 800
-const GLOBE_RADIUS = 1.32
-const CONNECTION_THRESHOLD = 0.255
-const AUTO_ROTATION_SPEED = 0.08
-const SILVER_COLOR = '#C8CED8'
-const COBALT_COLOR = '#3457D5'
-const RING_COLOR = '#E9EDF4'
+const DEFAULT_GLOBE_RADIUS = 1.74
+const DEFAULT_PARTICLE_COUNT = 760
+const NEIGHBOR_THRESHOLD = 0.31
+const MAX_LINKS_PER_NODE = 2
+const INFLUENCE_CHORD_RADIUS = 0.76
+const MAX_BULGE_DISPLACEMENT = 0.46
+const AUTO_ROTATION_SPEED = 0.042
 
-const ORBITAL_RINGS: readonly OrbitalRingConfig[] = [
-  {
-    radius: 1.5,
-    tube: 0.005,
-    rotation: [Math.PI * 0.36, 0.24, 0.15],
-    opacity: 0.38,
-    speedZ: 0.06,
-    speedX: 0.015,
-  },
-  {
-    radius: 1.63,
-    tube: 0.004,
-    rotation: [-Math.PI * 0.28, -0.42, 0.52],
-    opacity: 0.28,
-    speedZ: -0.045,
-    speedX: 0.012,
-  },
-  {
-    radius: 1.74,
-    tube: 0.0035,
-    rotation: [Math.PI * 0.14, 0.64, -0.38],
-    opacity: 0.2,
-    speedZ: 0.032,
-    speedX: -0.01,
-  },
-]
+const COLOR_SILVER = new THREE.Color('#D0D7E2')
+const COLOR_COBALT = new THREE.Color('#4B72FF')
+const COLOR_LUMINOUS_BLUE = new THREE.Color('#7CA4FF')
+const COLOR_CHAMPAGNE_SPARK = new THREE.Color('#C8AC82')
+const COLOR_BULGE_PEAK = new THREE.Color('#EDF2FF')
 
-class WebGLErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false }
-
-  static getDerivedStateFromError() {
-    return { hasError: true }
-  }
-
-  render() {
-    return this.state.hasError ? this.props.fallback : this.props.children
-  }
-}
-
-function disposeMaterial(material: THREE.Material | THREE.Material[] | null | undefined) {
-  if (!material) return
-  if (Array.isArray(material)) {
-    for (const item of material) item.dispose()
-    return
-  }
-  material.dispose()
-}
-
-function buildFibonacciSphereData() {
-  const allPoints = new Float32Array(PARTICLE_COUNT * 3)
-  const silverCoords: number[] = []
-  const cobaltCoords: number[] = []
+function buildGlobeBuffers(particleCount: number, globeRadius: number) {
+  const normals = new Float32Array(particleCount * 3)
+  const positions = new Float32Array(particleCount * 3)
+  const baseColors = new Float32Array(particleCount * 3)
+  const colors = new Float32Array(particleCount * 3)
+  const offsets = new Float32Array(particleCount)
 
   const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+  const c = new THREE.Color()
 
-  for (let i = 0; i < PARTICLE_COUNT; i++) {
-    const yUnit = 1 - (i / (PARTICLE_COUNT - 1)) * 2
+  for (let i = 0; i < particleCount; i++) {
+    const yUnit = 1 - (i / (particleCount - 1)) * 2
     const sliceRadius = Math.sqrt(Math.max(0, 1 - yUnit * yUnit))
     const theta = goldenAngle * i
 
-    const x = Math.cos(theta) * sliceRadius * GLOBE_RADIUS
-    const y = yUnit * GLOBE_RADIUS
-    const z = Math.sin(theta) * sliceRadius * GLOBE_RADIUS
+    const nx = Math.cos(theta) * sliceRadius
+    const ny = yUnit
+    const nz = Math.sin(theta) * sliceRadius
 
-    const offset = i * 3
-    allPoints[offset] = x
-    allPoints[offset + 1] = y
-    allPoints[offset + 2] = z
+    const idx = i * 3
+    normals[idx] = nx
+    normals[idx + 1] = ny
+    normals[idx + 2] = nz
 
-    // Distribute cobalt accent nodes evenly across the sphere
-    if (i % 7 === 0) {
-      cobaltCoords.push(x, y, z)
+    positions[idx] = nx * globeRadius
+    positions[idx + 1] = ny * globeRadius
+    positions[idx + 2] = nz * globeRadius
+
+    if (i % 29 === 0) {
+      c.copy(COLOR_CHAMPAGNE_SPARK)
+    } else if (i % 7 === 0) {
+      c.copy(COLOR_LUMINOUS_BLUE)
+    } else if (i % 4 === 0) {
+      c.copy(COLOR_COBALT)
     } else {
-      silverCoords.push(x, y, z)
+      c.copy(COLOR_SILVER)
     }
+
+    baseColors[idx] = c.r
+    baseColors[idx + 1] = c.g
+    baseColors[idx + 2] = c.b
+    colors[idx] = c.r
+    colors[idx + 1] = c.g
+    colors[idx + 2] = c.b
   }
 
-  const thresholdSq = CONNECTION_THRESHOLD * CONNECTION_THRESHOLD
-  const lineCoords: number[] = []
+  // Sparse neighbor chord topology (max 2 links per vertex — visible sphere, never a heavy cage)
+  const pairIndices: number[] = []
+  const maxDistSq = (NEIGHBOR_THRESHOLD / globeRadius) * (NEIGHBOR_THRESHOLD / globeRadius) * (globeRadius * globeRadius)
 
-  for (let i = 0; i < PARTICLE_COUNT; i++) {
-    const ix = allPoints[i * 3]
-    const iy = allPoints[i * 3 + 1]
-    const iz = allPoints[i * 3 + 2]
+  for (let i = 0; i < particleCount; i++) {
+    const ix = normals[i * 3] * globeRadius
+    const iy = normals[i * 3 + 1] * globeRadius
+    const iz = normals[i * 3 + 2] * globeRadius
 
-    for (let j = i + 1; j < PARTICLE_COUNT; j++) {
-      const dx = ix - allPoints[j * 3]
-      const dy = iy - allPoints[j * 3 + 1]
-      const dz = iz - allPoints[j * 3 + 2]
-      const distSq = dx * dx + dy * dy + dz * dz
-
-      if (distSq <= thresholdSq) {
-        lineCoords.push(ix, iy, iz, allPoints[j * 3], allPoints[j * 3 + 1], allPoints[j * 3 + 2])
+    let links = 0
+    for (let j = i + 1; j < particleCount && links < MAX_LINKS_PER_NODE; j++) {
+      const jx = normals[j * 3] * globeRadius
+      const jy = normals[j * 3 + 1] * globeRadius
+      const jz = normals[j * 3 + 2] * globeRadius
+      const dx = ix - jx
+      const dy = iy - jy
+      const dz = iz - jz
+      const dSq = dx * dx + dy * dy + dz * dz
+      if (dSq <= maxDistSq) {
+        pairIndices.push(i, j)
+        links++
       }
     }
   }
 
+  const edgePairs = new Uint16Array(pairIndices)
+  const linePositions = new Float32Array((edgePairs.length / 2) * 6)
+  for (let k = 0; k < edgePairs.length; k += 2) {
+    const a = edgePairs[k] * 3
+    const b = edgePairs[k + 1] * 3
+    const dst = (k / 2) * 6
+    linePositions[dst] = positions[a]
+    linePositions[dst + 1] = positions[a + 1]
+    linePositions[dst + 2] = positions[a + 2]
+    linePositions[dst + 3] = positions[b]
+    linePositions[dst + 4] = positions[b + 1]
+    linePositions[dst + 5] = positions[b + 2]
+  }
+
   return {
-    silverPositions: new Float32Array(silverCoords),
-    cobaltPositions: new Float32Array(cobaltCoords),
-    linePositions: new Float32Array(lineCoords),
+    normals,
+    positions,
+    baseColors,
+    colors,
+    offsets,
+    edgePairs,
+    linePositions,
   }
 }
 
-function GlobeScene({
-  paused,
-  reducedMotion,
+export function ParticleGlobeLayer({
+  paused = false,
+  reducedMotion = false,
   pointerRef,
-}: {
-  paused: boolean
-  reducedMotion: boolean
-  pointerRef: RefObject<PointerState>
-}) {
+  scrollOffset = 0,
+  radius = DEFAULT_GLOBE_RADIUS,
+  particleCount = DEFAULT_PARTICLE_COUNT,
+  position = [0, 0, 0],
+  onBulgeSample,
+}: ParticleGlobeLayerProps) {
   const tiltGroupRef = useRef<THREE.Group>(null)
   const globeGroupRef = useRef<THREE.Group>(null)
-  const silverPointsRef = useRef<THREE.Points>(null)
-  const cobaltPointsRef = useRef<THREE.Points>(null)
-  const ringRefs = useRef<(THREE.Mesh | null)[]>([])
+  const pointsRef = useRef<THREE.Points>(null)
+  const linesRef = useRef<THREE.LineSegments>(null)
 
-  const spinYRef = useRef(0)
-  const tiltRef = useRef({ x: 0, y: 0 })
+  const spinYRef = useRef(0.32)
+  const tiltRef = useRef({ x: 0.08, y: -0.1, posX: 0, posY: 0 })
+  const lastSampledRef = useRef(0)
+  const sampleFrameCountRef = useRef(0)
 
-  const { silverPositions, cobaltPositions, linePositions } = useMemo(buildFibonacciSphereData, [])
+  // Reusable math scratch objects (zero allocations per frame)
+  const raycasterRef = useRef(new THREE.Raycaster())
+  const ndcVecRef = useRef(new THREE.Vector2())
+  const worldCenterRef = useRef(new THREE.Vector3())
+  const worldSphereRef = useRef(new THREE.Sphere(new THREE.Vector3(), radius))
+  const hitVecRef = useRef(new THREE.Vector3())
+  const localDirRef = useRef(new THREE.Vector3())
 
-  const lineGeometry = useMemo(() => {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3))
-    geometry.computeBoundingSphere()
-    return geometry
-  }, [linePositions])
+  const buffers = useMemo(() => buildGlobeBuffers(particleCount, radius), [particleCount, radius])
 
-  const lineMaterial = useMemo(
+  const pointsGeometry = useMemo(() => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(buffers.positions, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(buffers.colors, 3))
+    geo.computeBoundingSphere()
+    return geo
+  }, [buffers])
+
+  const pointsMaterial = useMemo(
     () =>
-      new THREE.LineBasicMaterial({
-        color: COBALT_COLOR,
+      new THREE.PointsMaterial({
+        size: 0.042,
+        sizeAttenuation: true,
+        vertexColors: true,
         transparent: true,
-        opacity: 0.12,
+        opacity: 0.92,
         depthWrite: false,
       }),
     [],
   )
 
-  const ringGeometries = useMemo(
-    () => ORBITAL_RINGS.map((ring) => new THREE.TorusGeometry(ring.radius, ring.tube, 12, 160)),
-    [],
-  )
+  const lineGeometry = useMemo(() => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(buffers.linePositions, 3))
+    geo.computeBoundingSphere()
+    return geo
+  }, [buffers])
 
-  const ringMaterials = useMemo(
+  const lineMaterial = useMemo(
     () =>
-      ORBITAL_RINGS.map(
-        (ring) =>
-          new THREE.MeshBasicMaterial({
-            color: RING_COLOR,
-            transparent: true,
-            opacity: ring.opacity,
-            depthWrite: false,
-          }),
-      ),
+      new THREE.LineBasicMaterial({
+        color: '#567DF6',
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false,
+      }),
     [],
   )
 
   useEffect(() => {
-    const silverPoints = silverPointsRef.current
-    const cobaltPoints = cobaltPointsRef.current
-
     return () => {
+      pointsGeometry.dispose()
+      pointsMaterial.dispose()
       lineGeometry.dispose()
       lineMaterial.dispose()
-      for (const geo of ringGeometries) geo.dispose()
-      for (const mat of ringMaterials) mat.dispose()
-      silverPoints?.geometry.dispose()
-      disposeMaterial(silverPoints?.material)
-      cobaltPoints?.geometry.dispose()
-      disposeMaterial(cobaltPoints?.material)
     }
-  }, [lineGeometry, lineMaterial, ringGeometries, ringMaterials])
+  }, [pointsGeometry, pointsMaterial, lineGeometry, lineMaterial])
 
-  useFrame((_state, delta) => {
-    if (paused || reducedMotion) return
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05)
 
-    const dt = Math.min(delta, 0.1)
-    spinYRef.current += dt * AUTO_ROTATION_SPEED
-
-    if (globeGroupRef.current) {
-      globeGroupRef.current.rotation.y = spinYRef.current
+    if (!paused && !reducedMotion) {
+      spinYRef.current += dt * AUTO_ROTATION_SPEED
     }
 
     const pointer = pointerRef.current
-    const targetTiltX = pointer.active ? -pointer.y * 0.28 : 0
-    const targetTiltY = pointer.active ? pointer.x * 0.34 : 0
+    const targetTiltX = !reducedMotion && pointer.active ? -pointer.y * 0.14 : 0.08
+    const targetTiltY = !reducedMotion && pointer.active ? pointer.x * 0.18 : -0.1
+    const targetPosX = !reducedMotion && pointer.active ? pointer.x * -0.05 : 0
+    const targetPosY = !reducedMotion && pointer.active ? pointer.y * -0.035 : 0
 
-    tiltRef.current.x = THREE.MathUtils.damp(tiltRef.current.x, targetTiltX, 3.6, dt)
-    tiltRef.current.y = THREE.MathUtils.damp(tiltRef.current.y, targetTiltY, 3.6, dt)
+    tiltRef.current.x = THREE.MathUtils.damp(tiltRef.current.x, targetTiltX, 3.2, dt)
+    tiltRef.current.y = THREE.MathUtils.damp(tiltRef.current.y, targetTiltY, 3.2, dt)
+    tiltRef.current.posX = THREE.MathUtils.damp(tiltRef.current.posX, targetPosX, 3.2, dt)
+    tiltRef.current.posY = THREE.MathUtils.damp(tiltRef.current.posY, targetPosY, 3.2, dt)
 
     if (tiltGroupRef.current) {
       tiltGroupRef.current.rotation.x = tiltRef.current.x
       tiltGroupRef.current.rotation.y = tiltRef.current.y
+      tiltGroupRef.current.position.set(
+        position[0] + tiltRef.current.posX,
+        position[1] + tiltRef.current.posY,
+        position[2],
+      )
+      tiltGroupRef.current.updateMatrixWorld()
     }
 
-    for (let i = 0; i < ORBITAL_RINGS.length; i++) {
-      const mesh = ringRefs.current[i]
-      if (!mesh) continue
-      const cfg = ORBITAL_RINGS[i]
-      mesh.rotation.z += dt * cfg.speedZ
-      mesh.rotation.x += dt * cfg.speedX
+    if (globeGroupRef.current) {
+      globeGroupRef.current.rotation.y = spinYRef.current + (reducedMotion ? 0 : scrollOffset * 0.25)
+      globeGroupRef.current.updateMatrixWorld()
+    }
+
+    // 1. Project cursor NDC coordinate into rotating globe's local 3D surface vector
+    let hasBulgeTarget = false
+    const localDir = localDirRef.current
+    if (!paused && !reducedMotion && pointer.active && globeGroupRef.current) {
+      ndcVecRef.current.set(pointer.x, pointer.y)
+      raycasterRef.current.setFromCamera(ndcVecRef.current, state.camera)
+
+      globeGroupRef.current.getWorldPosition(worldCenterRef.current)
+      worldSphereRef.current.center.copy(worldCenterRef.current)
+      worldSphereRef.current.radius = radius
+
+      const hit = raycasterRef.current.ray.intersectSphere(worldSphereRef.current, hitVecRef.current)
+      if (hit) {
+        globeGroupRef.current.worldToLocal(hit)
+        localDir.copy(hit).normalize()
+        hasBulgeTarget = true
+      } else {
+        // Fallback when pointer is right along globe silhouette edge
+        const closest = raycasterRef.current.ray.closestPointToPoint(worldCenterRef.current, hitVecRef.current)
+        if (closest.distanceTo(worldCenterRef.current) <= radius * 1.28) {
+          globeGroupRef.current.worldToLocal(closest)
+          localDir.copy(closest).normalize()
+          hasBulgeTarget = true
+        }
+      }
+    }
+
+    // 2. Smoothly update localized radial deformation + brightness across particles & edges
+    const { normals, positions, baseColors, colors, offsets, edgePairs, linePositions } = buffers
+    const dampLambda = hasBulgeTarget ? 8.5 : 5.0
+    const count = particleCount
+    let needsGeoUpdate = false
+    let maxOffset = 0
+
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3
+      const nx = normals[i3]
+      const ny = normals[i3 + 1]
+      const nz = normals[i3 + 2]
+
+      let targetOffset = 0
+      if (hasBulgeTarget) {
+        const dx = nx - localDir.x
+        const dy = ny - localDir.y
+        const dz = nz - localDir.z
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
+        if (dist < INFLUENCE_CHORD_RADIUS) {
+          const falloff = 1 - dist / INFLUENCE_CHORD_RADIUS
+          targetOffset = MAX_BULGE_DISPLACEMENT * falloff * falloff * (3 - 2 * falloff)
+        }
+      }
+
+      const prev = offsets[i]
+      const next = reducedMotion ? 0 : THREE.MathUtils.damp(prev, targetOffset, dampLambda, dt)
+      if (Math.abs(next) > 0.0004 || Math.abs(prev - next) > 0.0002) {
+        needsGeoUpdate = true
+      }
+      offsets[i] = Math.abs(next) < 0.0002 && targetOffset === 0 ? 0 : next
+      if (offsets[i] > maxOffset) maxOffset = offsets[i]
+
+      if (needsGeoUpdate) {
+        const r = radius + offsets[i]
+        positions[i3] = nx * r
+        positions[i3 + 1] = ny * r
+        positions[i3 + 2] = nz * r
+
+        const intensity = Math.min(1, offsets[i] / MAX_BULGE_DISPLACEMENT)
+        colors[i3] = THREE.MathUtils.lerp(baseColors[i3], COLOR_BULGE_PEAK.r, intensity * 0.85)
+        colors[i3 + 1] = THREE.MathUtils.lerp(baseColors[i3 + 1], COLOR_BULGE_PEAK.g, intensity * 0.85)
+        colors[i3 + 2] = THREE.MathUtils.lerp(baseColors[i3 + 2], COLOR_BULGE_PEAK.b, intensity * 0.85)
+      }
+    }
+
+    if (needsGeoUpdate) {
+      for (let k = 0; k < edgePairs.length; k += 2) {
+        const a = edgePairs[k] * 3
+        const b = edgePairs[k + 1] * 3
+        const dst = (k / 2) * 6
+        linePositions[dst] = positions[a]
+        linePositions[dst + 1] = positions[a + 1]
+        linePositions[dst + 2] = positions[a + 2]
+        linePositions[dst + 3] = positions[b]
+        linePositions[dst + 4] = positions[b + 1]
+        linePositions[dst + 5] = positions[b + 2]
+      }
+      pointsGeometry.attributes.position.needsUpdate = true
+      pointsGeometry.attributes.color.needsUpdate = true
+      lineGeometry.attributes.position.needsUpdate = true
+    }
+
+    sampleFrameCountRef.current += 1
+    if (onBulgeSample && sampleFrameCountRef.current % 6 === 0 && Math.abs(maxOffset - lastSampledRef.current) > 0.015) {
+      lastSampledRef.current = maxOffset
+      onBulgeSample(Number(maxOffset.toFixed(3)))
     }
   })
 
   return (
-    <group ref={tiltGroupRef}>
+    <group ref={tiltGroupRef} position={position}>
       <group ref={globeGroupRef}>
-        <Points ref={silverPointsRef} positions={silverPositions} stride={3} frustumCulled={false}>
-          <PointMaterial
-            transparent
-            color={SILVER_COLOR}
-            size={0.032}
-            sizeAttenuation
-            depthWrite={false}
-            opacity={0.85}
-          />
-        </Points>
-
-        <Points ref={cobaltPointsRef} positions={cobaltPositions} stride={3} frustumCulled={false}>
-          <PointMaterial
-            transparent
-            color={COBALT_COLOR}
-            size={0.048}
-            sizeAttenuation
-            depthWrite={false}
-            opacity={0.95}
-          />
-        </Points>
-
-        <lineSegments geometry={lineGeometry} material={lineMaterial} />
+        <points ref={pointsRef} geometry={pointsGeometry} material={pointsMaterial} frustumCulled={false} />
+        <lineSegments ref={linesRef} geometry={lineGeometry} material={lineMaterial} frustumCulled={false} />
       </group>
-
-      {ORBITAL_RINGS.map((ring, index) => (
-        <mesh
-          key={ring.radius}
-          ref={(el) => {
-            ringRefs.current[index] = el
-          }}
-          geometry={ringGeometries[index]}
-          material={ringMaterials[index]}
-          rotation={ring.rotation}
-        />
-      ))}
     </group>
-  )
-}
-
-function StaticGlobeFallback() {
-  return (
-    <div className="hero-scene-static">
-      <img src="/images/zentaro-mark.webp" alt="ZENTARO Technologies brand mark" width="140" height="98" />
-    </div>
-  )
-}
-
-export default function ParticleGlobe({ paused = false, reducedMotion = false }: ParticleGlobeProps) {
-  const staticMode = paused || reducedMotion
-  const pointerRef = useRef<PointerState>({ x: 0, y: 0, active: false })
-
-  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (staticMode) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return
-
-    pointerRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
-    pointerRef.current.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1)
-    pointerRef.current.active = true
-  }
-
-  const handlePointerLeave = () => {
-    pointerRef.current.active = false
-  }
-
-  return (
-    <div
-      className="hero-scene"
-      role="img"
-      aria-label="Interactive three-dimensional ZENTARO particle globe with orbital rings"
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      onPointerCancel={handlePointerLeave}
-    >
-      <WebGLErrorBoundary fallback={<StaticGlobeFallback />}>
-        <Canvas
-          dpr={[1, 1.5]}
-          camera={{ position: [0, 0, 5.4], fov: 36 }}
-          frameloop={staticMode ? 'demand' : 'always'}
-          gl={{
-            alpha: true,
-            antialias: true,
-            toneMapping: THREE.ACESFilmicToneMapping,
-            powerPreference: 'high-performance',
-          }}
-          fallback={<StaticGlobeFallback />}
-        >
-          <GlobeScene paused={paused} reducedMotion={reducedMotion} pointerRef={pointerRef} />
-        </Canvas>
-      </WebGLErrorBoundary>
-    </div>
   )
 }
