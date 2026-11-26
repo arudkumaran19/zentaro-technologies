@@ -1,0 +1,69 @@
+import type { NextFunction, Request, Response } from 'express'
+import { db } from './db.ts'
+import { hashToken } from './security.ts'
+
+export interface AuthenticatedUser {
+  id: number
+  email: string
+  name: string
+  role: string
+}
+
+export interface AuthedRequest extends Request {
+  user?: AuthenticatedUser
+}
+
+export const SESSION_COOKIE_NAME = 'zentaro_session'
+
+export function resolveSessionUser(req: Request): AuthenticatedUser | null {
+  const rawToken = req.cookies?.[SESSION_COOKIE_NAME]
+  if (!rawToken || typeof rawToken !== 'string') return null
+
+  const tokenHash = hashToken(rawToken)
+  const row = db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.role, s.expires_at
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ?`,
+    )
+    .get(tokenHash) as (AuthenticatedUser & { expires_at: string }) | undefined
+
+  if (!row) return null
+  if (new Date(row.expires_at).getTime() <= Date.now()) {
+    db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash)
+    return null
+  }
+
+  return { id: row.id, email: row.email, name: row.name, role: row.role }
+}
+
+export function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  const user = resolveSessionUser(req)
+  if (!user || (user.role !== 'admin' && user.role !== 'editor')) {
+    res.status(401).json({ error: 'Authentication required' })
+    return
+  }
+  req.user = user
+  next()
+}
+
+export function createRateLimiter(maxHits: number, windowMs: number) {
+  const buckets = new Map<string, { count: number; resetAt: number }>()
+  return (req: Request, res: Response, next: NextFunction) => {
+    const key = req.ip || 'unknown'
+    const now = Date.now()
+    const current = buckets.get(key)
+    if (!current || current.resetAt <= now) {
+      buckets.set(key, { count: 1, resetAt: now + windowMs })
+      next()
+      return
+    }
+    if (current.count >= maxHits) {
+      res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' })
+      return
+    }
+    current.count += 1
+    next()
+  }
+}

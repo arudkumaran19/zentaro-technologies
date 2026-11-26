@@ -1,0 +1,80 @@
+:root {
+  color-scheme: light;
+
+  /* Brand Primary — Rich Cobalt */
+  --color-cobalt: #3457D5;
+  --color-cobalt-hover: #2345B8;
+  --color-cobalt-active: #1E3DA6;
+  --color-cobalt-light: #5B7AE8;
+  --color-cobalt-tint: #EDF1FB;
+
+  /* Light Neutrals — Warm Pearl (Primary Surface) */
+  --color-pearl: #FAF9F6;
+  --color-pearl-elevated: #FFFFFF;
+  --color-porcelain: #F5F2EA;
+  --color-porcelain-elevated: #FAF8F3;
+  --color-porcelain-rule: #E8E3D8;
+
+  /* Cool Neutrals — Soft Mist */
+  --color-mist: #E9EDF4;
+  --color-mist-surface: #F0F3F8;
+  --color-mist-elevated: #E3E7F0;
+  --color-mist-muted: #A0A8B8;
+
+  /* Dark Accent — Ink Blue (limited use) */
+  --color-ink: #202B40;
+  --color-ink-elevated: #2A3652;
+  --color-ink-deep: #161E30;
+
+  /* Secondary Accents — Champagne & Silver */
+  --color-champagne: #B89B72;
+  --color-champagne-text: #9A7F58;
+  --color-champagne-tint: #F8F0E2;
+  --color-silver: #C8CED8;
+
+  /* Semantic Text */
+  --text-primary: #202B40;
+  --text-secondary: #4A5568;
+  --text-muted: #718096;
+  --text-on-dark: #FAF9F6;
+  --text-on-dark-secondary: #C8CED8;
+  --text-on-dark-muted: #8A94A6;
+
+  /* Legacy aliases for backward compatibility */
+  --text-on-light: #202B40;
+  --text-on-light-secondary: #4A5568;
+  --text-on-light-muted: #718096;
+  --color-obsidian: #202B40;
+  --color-obsidian-deep: #161E30;
+  --color-obsidian-elevated: #2A3652;
+
+  /* Borders & Dividers */
+  --border-light: rgba(32, 43, 64, 0.10);
+  --border-light-strong: rgba(32, 43, 64, 0.18);
+  --border-dark: rgba(200, 206, 216, 0.22);
+  --border-dark-strong: rgba(200, 206, 216, 0.36);
+
+  /* Semantic Status States */
+  --color-success: #156947;
+  --color-success-tint: #E3F2EB;
+  --color-error: #B42318;
+  --color-error-tint: #FDECEB;
+  --color-warning: #8A5A14;
+  --color-warning-tint: #F8F0E2;
+  --color-info: #2345B8;
+  --color-info-tint: #EDF1FB;
+
+  /* Focus & Interactive */
+  --focus-ring-light: #2345B8;
+  --focus-ring-dark: #5B7AE8;
+
+  /* Typography */
+  --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  /* Shape & Radii */
+  --radius-card: 14px;
+  --radius-sm: 9px;
+  --radius-pill: 9999px;
+}
