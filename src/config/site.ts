@@ -1,7 +1,17 @@
 export const siteConfig = {
   companyName: 'Zentaro Technologies',
+  shortName: 'Zentaro',
   brandName: 'ZENTARO',
+  domain: 'zentarotechnologies.com',
+  primaryTagline: "Engineering Intelligence. Building What's Next.",
+  supportingTagline: 'Everything Digital. One Technology Partner.',
+  valueProposition: 'One technology partner connecting strategy, engineering, intelligence and digital execution.',
+  siteUrl: (import.meta.env.VITE_SITE_URL ?? '').replace(/\/+$/, ''),
   contactEndpoint: import.meta.env.VITE_CONTACT_ENDPOINT ?? '/api/enquiries',
+  analytics: {
+    plausibleDomain: import.meta.env.VITE_PLAUSIBLE_DOMAIN ?? '',
+    gaMeasurementId: import.meta.env.VITE_GA_MEASUREMENT_ID ?? '',
+  },
   // Verified public contact channels (keep unverified channels empty until supplied)
   contactEmail: 'arudkumaranv@gmail.com',
   whatsappNumber: '',
@@ -19,7 +29,9 @@ export const leadership = [
   {
     name: 'Arudkumaran Vengadeswaran',
     role: 'Co-Founder & Chief Executive Officer · CEO',
-    portrait: '/images/arudkumaran-vengadeswaran.jpg',
+    portrait: '/images/arudkumaran-vengadeswaran.webp',
+    portraitWidth: 720,
+    portraitHeight: 720,
     initials: 'AV',
     focus: 'Business strategy, company vision, leadership, partnerships and business development.',
     intro: 'Guiding Zentaro’s direction and connecting business goals with thoughtful technology decisions.',
@@ -28,7 +40,9 @@ export const leadership = [
   {
     name: 'Ravichandran Harini',
     role: 'Co-Founder & Chief Technology Officer · CTO',
-    portrait: '/images/ravichandran-harini.png',
+    portrait: '/images/ravichandran-harini.webp',
+    portraitWidth: 460,
+    portraitHeight: 325,
     initials: 'RH',
     focus: 'Technology strategy, AI engineering, software architecture, intelligent applications and technical innovation.',
     intro: 'Shaping the technical vision and engineering intelligent products with thoughtful architecture and applied AI.',
@@ -37,10 +51,18 @@ export const leadership = [
   {
     name: 'Shehani Lakshika Chandrakumar',
     role: 'Co-Founder & Chief Information Security Officer · CISO',
-    portrait: '/images/shehani-lakshika.png',
+    portrait: '/images/shehani-lakshika.webp',
+    portraitWidth: 585,
+    portraitHeight: 420,
     initials: 'SC',
     focus: 'Information security, cybersecurity strategy, data protection, risk management and secure technology development.',
     intro: 'Championing security-minded engineering, data protection and responsible technology practices.',
     linkedin: 'https://www.linkedin.com/in/shehani-lakshika-chandrakumar-a614a0341/',
   },
 ]
+
+export function findAuthorProfileUrl(authorName: string): string | null {
+  const normalized = authorName.trim().toLowerCase()
+  const founder = leadership.find((p) => p.name.toLowerCase() === normalized)
+  return founder?.linkedin || null
+}

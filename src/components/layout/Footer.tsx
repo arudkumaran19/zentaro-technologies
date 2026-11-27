@@ -1,90 +1,83 @@
-import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUp, ArrowUpRight, Facebook, Github, Instagram, Linkedin, Mail, Shield, X } from 'lucide-react'
-import { services } from '../../data/zentaroData'
-import { siteConfig } from '../../config/site'
+import { ArrowUp, ArrowUpRight, Facebook, Github, Instagram, Linkedin, Mail } from 'lucide-react'
+import { useReducedMotion } from 'framer-motion'
+import { extractLocaleFromPath } from '../../i18n/config'
+import { useI18n } from '../../i18n/I18nContext'
+import { useLocalizedData } from '../../i18n/useLocalizedData'
+import { trackEvent } from '../../lib/analytics'
+import { openConsentPreferences } from '../../lib/consent'
+import { scrollToSection, scrollToTop } from '../../lib/motion'
 
 interface FooterProps {
   onSelectCapability?: (index: number) => void
 }
 
-const socialItems = [
-  { key: 'linkedin', label: 'LinkedIn', Icon: Linkedin, url: siteConfig.social.linkedin },
-  { key: 'github', label: 'GitHub', Icon: Github, url: siteConfig.social.github },
-  { key: 'instagram', label: 'Instagram', Icon: Instagram, url: siteConfig.social.instagram },
-  { key: 'facebook', label: 'Facebook', Icon: Facebook, url: siteConfig.social.facebook },
-]
-
 export default function Footer({ onSelectCapability: _onSelectCapability }: FooterProps) {
-  const [cookieModalOpen, setCookieModalOpen] = useState(false)
-  const [analyticsEnabled, setAnalyticsEnabled] = useState(() => {
-    try {
-      return localStorage.getItem('zentaro_cookie_analytics') === 'true'
-    } catch {
-      return false
-    }
-  })
-  const [cookieSavedMsg, setCookieSavedMsg] = useState('')
+  const reducedMotion = Boolean(useReducedMotion())
   const location = useLocation()
   const navigate = useNavigate()
+  const { localizePath } = useI18n()
+  const { ui, site, services } = useLocalizedData()
+
+  const socialItems = [
+    { key: 'linkedin', label: 'LinkedIn', Icon: Linkedin, url: site.social.linkedin },
+    { key: 'github', label: 'GitHub', Icon: Github, url: site.social.github },
+    { key: 'instagram', label: 'Instagram', Icon: Instagram, url: site.social.instagram },
+    { key: 'facebook', label: 'Facebook', Icon: Facebook, url: site.social.facebook },
+  ]
+
+  const { basePath } = extractLocaleFromPath(location.pathname)
+  const isHomeRoute = basePath === '/'
 
   const navigateSection = (hash: string) => {
-    if (location.pathname !== '/') {
-      navigate(`/${hash}`)
+    trackEvent('nav_engagement', { label: `footer:${hash}`, category: 'footer' })
+    if (!isHomeRoute) {
+      navigate(`${localizePath('/')}${hash}`)
       return
     }
-    const target = document.querySelector(hash)
-    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  const saveCookiePreferences = () => {
-    try {
-      localStorage.setItem('zentaro_cookie_analytics', String(analyticsEnabled))
-    } catch {
-      // Storage unavailable
-    }
-    setCookieSavedMsg('Preferences saved.')
-    window.setTimeout(() => {
-      setCookieSavedMsg('')
-      setCookieModalOpen(false)
-    }, 900)
+    scrollToSection(hash)
   }
 
   const configuredSocials = socialItems.filter((item) => Boolean(item.url))
 
   return (
     <footer className="ent-footer">
-      {/* Restrained architectural brand-mark geometry */}
       <svg className="ent-footer-watermark" viewBox="0 0 420 280" fill="none" aria-hidden="true">
         <path
           d="M40 36 H380 V92 L154 188 H380 V244 H40 V188 L266 92 H40 Z"
-          stroke="rgba(216, 220, 229, 0.08)"
+          stroke="rgba(200, 206, 216, 0.08)"
           strokeWidth="1.25"
         />
-        <circle cx="330" cy="140" r="118" stroke="rgba(184, 155, 114, 0.08)" strokeDasharray="4 8" />
+        <circle cx="330" cy="140" r="118" stroke="rgba(184, 155, 114, 0.12)" strokeDasharray="4 8" />
       </svg>
 
       <div className="ent-container ent-footer-inner">
         <div className="ent-footer-lead">
           <div className="ent-footer-brand-block">
             <div className="ent-footer-mark-row">
-              <img src="/images/zentaro-mark.webp" alt="ZENTARO Technologies mark" width="60" height="42" />
+              <img
+                src="/images/zentaro-mark.webp"
+                alt={ui.brand.markAlt}
+                width="60"
+                height="41"
+                loading="lazy"
+                decoding="async"
+              />
               <div>
                 <strong className="ent-footer-name">ZENTARO TECHNOLOGIES</strong>
-                <span className="ent-footer-tagline">Engineering intelligence. Building what&apos;s next.</span>
+                <span className="ent-footer-tagline">{site.primaryTagline}</span>
               </div>
             </div>
             <p className="ent-footer-positioning">
-              Thoughtful digital engineering across AI systems, software platforms, data architecture, cloud delivery,
-              and cybersecurity—shaped around the people and processes they serve.
+              {site.supportingTagline} {site.valueProposition}
             </p>
-            <p className="ent-footer-promise">Build with curiosity. Lead with purpose. Evolve without limits.</p>
+            <p className="ent-footer-promise">{site.domain}</p>
 
             {configuredSocials.length > 0 && (
               <div className="ent-footer-social" aria-label="Verified social channels">
                 {configuredSocials.map(({ key, label, Icon, url }) => (
                   <a key={key} href={url} target="_blank" rel="noreferrer" aria-label={label}>
-                    <Icon size={16} />
+                    <Icon size={16} aria-hidden="true" />
                   </a>
                 ))}
               </div>
@@ -93,163 +86,120 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
 
           <div className="ent-footer-columns">
             <div className="ent-footer-col">
-              <h5>Services</h5>
+              <h5>{ui.footer.servicesHeading}</h5>
               <ul>
                 {services.map((service) => (
                   <li key={service.id}>
-                    <Link to={`/services/${service.id}`}>
-                      {service.title}
-                    </Link>
+                    <Link to={localizePath(`/services/${service.id}`)}>{service.title}</Link>
                   </li>
                 ))}
               </ul>
             </div>
 
             <div className="ent-footer-col">
-              <h5>Company</h5>
+              <h5>{ui.footer.companyHeading}</h5>
               <ul>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#about')}>About Zentaro</button>
+                  <button type="button" onClick={() => navigateSection('#about')}>
+                    {ui.footer.about}
+                  </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#leadership')}>Leadership</button>
+                  <button type="button" onClick={() => navigateSection('#leadership')}>
+                    {ui.footer.leadership}
+                  </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#principles')}>Our Philosophy</button>
+                  <button type="button" onClick={() => navigateSection('#principles')}>
+                    {ui.footer.philosophy}
+                  </button>
                 </li>
                 <li>
-                  <Link to="/careers">Careers</Link>
+                  <Link to={localizePath('/careers')}>{ui.footer.careers}</Link>
                 </li>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#contact')}>Contact</button>
+                  <button type="button" onClick={() => navigateSection('#contact')}>
+                    {ui.footer.contact}
+                  </button>
                 </li>
               </ul>
             </div>
 
             <div className="ent-footer-col">
-              <h5>Resources</h5>
+              <h5>{ui.footer.resourcesHeading}</h5>
               <ul>
                 <li>
-                  <Link to="/insights">Insights</Link>
+                  <Link to={localizePath('/insights')}>{ui.footer.insights}</Link>
                 </li>
                 <li>
-                  <Link to="/insights?filter=latest">Articles</Link>
+                  <Link to={localizePath('/insights?filter=latest')}>{ui.footer.articles}</Link>
                 </li>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#technology')}>Technology Perspectives</button>
+                  <button type="button" onClick={() => navigateSection('#technology')}>
+                    {ui.footer.techPerspectives}
+                  </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#work')}>Working Concepts</button>
-                </li>
-                <li>
-                  <Link to="/admin">Editorial CMS</Link>
+                  <Link to="/admin">{ui.footer.editorialCms}</Link>
                 </li>
               </ul>
             </div>
 
             <div className="ent-footer-col">
-              <h5>Get in Touch</h5>
+              <h5>{ui.footer.touchHeading}</h5>
               <ul>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#contact')}>Start a Project</button>
+                  <button type="button" onClick={() => navigateSection('#contact')}>
+                    {ui.footer.startProject}
+                  </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => navigateSection('#contact')}>Request a Consultation</button>
+                  <button type="button" onClick={() => navigateSection('#contact')}>
+                    {ui.footer.requestConsult}
+                  </button>
                 </li>
-                {siteConfig.contactEmail && (
+                {site.contactEmail && (
                   <li>
-                    <a href={`mailto:${siteConfig.contactEmail}`} className="ent-footer-email">
+                    <a
+                      href={`mailto:${site.contactEmail}`}
+                      className="ent-footer-email"
+                      onClick={() => trackEvent('contact_interaction', { label: 'footer_email', category: 'contact' })}
+                    >
                       <Mail size={14} aria-hidden="true" />
-                      <span>General Enquiries</span>
+                      <span>{site.contactEmail}</span>
                       <ArrowUpRight size={13} aria-hidden="true" />
                     </a>
                   </li>
                 )}
               </ul>
-              {siteConfig.contactEmail && (
-                <div className="ent-footer-direct-email">
-                  <span>DIRECT CONTACT</span>
-                  <a href={`mailto:${siteConfig.contactEmail}`}>{siteConfig.contactEmail}</a>
-                </div>
-              )}
             </div>
           </div>
         </div>
 
         <div className="ent-footer-bottom">
-          <div className="ent-footer-legal">
-            <span>© {new Date().getFullYear()} ZENTARO TECHNOLOGIES. ALL RIGHTS RESERVED.</span>
-            <Link to="/privacy">Privacy Policy</Link>
-            <Link to="/terms">Terms &amp; Conditions</Link>
-            <button type="button" onClick={() => setCookieModalOpen(true)}>
-              Cookie Preferences
-            </button>
+          <div>
+            <span>© {new Date().getFullYear()} {ui.footer.rights}</span>
+            <span> · {ui.footer.colomboLocation}</span>
           </div>
 
-          <div className="ent-footer-meta">
-            <span className="mono-text">ASIA / COLOMBO · UTC+05:30</span>
+          <div className="ent-footer-legal">
+            <Link to={localizePath('/privacy')}>{ui.footer.privacy}</Link>
+            <Link to={localizePath('/terms')}>{ui.footer.terms}</Link>
+            <button type="button" onClick={openConsentPreferences}>
+              {ui.footer.cookiePreferences}
+            </button>
+            <span className="mono-text">{ui.footer.timezoneChip}</span>
             <button
               type="button"
-              className="ent-footer-top-btn"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="ent-back-top"
+              onClick={() => scrollToTop(reducedMotion)}
+              aria-label={ui.common.backToTop}
             >
-              Back to top <ArrowUp size={14} />
+              <ArrowUp size={14} aria-hidden="true" /> {ui.common.backToTop}
             </button>
           </div>
         </div>
       </div>
-
-      {cookieModalOpen && (
-        <div className="ent-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cookie-title">
-          <div className="ent-modal-card">
-            <div className="ent-modal-head">
-              <div className="ent-modal-title-group">
-                <Shield size={18} />
-                <h3 id="cookie-title">Cookie &amp; Session Preferences</h3>
-              </div>
-              <button
-                type="button"
-                className="ent-modal-close"
-                onClick={() => setCookieModalOpen(false)}
-                aria-label="Close cookie preferences"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <p className="ent-modal-desc">
-              Zentaro uses strictly necessary cookies only when an authorised editor signs in to the Insights CMS.
-              Public visitors are not tracked by third-party advertising networks.
-            </p>
-            <div className="ent-cookie-row">
-              <div>
-                <strong>Strictly Necessary Session Cookies</strong>
-                <small>Required for secure CMS authentication and CSRF/session protection.</small>
-              </div>
-              <span className="mono-badge">ALWAYS ACTIVE</span>
-            </div>
-            <label className="ent-cookie-row clickable">
-              <div>
-                <strong>Operational Diagnostics (Optional)</strong>
-                <small>Remember local UI preferences across visits without third-party sharing.</small>
-              </div>
-              <input
-                type="checkbox"
-                checked={analyticsEnabled}
-                onChange={(e) => setAnalyticsEnabled(e.target.checked)}
-              />
-            </label>
-            <div className="ent-modal-actions">
-              {cookieSavedMsg && <span className="ent-cookie-saved">{cookieSavedMsg}</span>}
-              <button type="button" className="ent-pill-outline-dark" onClick={() => setCookieModalOpen(false)}>
-                Cancel
-              </button>
-              <button type="button" className="ent-pill-primary" onClick={saveCookiePreferences}>
-                Save Preferences
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </footer>
   )
 }

@@ -7,6 +7,7 @@ import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
 import {
   Bold,
+  Code,
   Code2,
   Heading2,
   Heading3,
@@ -54,6 +55,8 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [toolNotice, setToolNotice] = useState('')
+  const hasTableMarkup = /<table[\s>]/i.test(value)
+  const [sourceMode, setSourceMode] = useState(hasTableMarkup)
 
   const editor = useEditor({
     extensions: [
@@ -74,15 +77,21 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
     ],
     content: value,
     onUpdate: ({ editor: ed }) => {
-      onChange(ed.getHTML())
+      if (!sourceMode) {
+        onChange(ed.getHTML())
+      }
     },
   })
 
   useEffect(() => {
-    if (editor && value !== editor.getHTML()) {
+    if (/<table[\s>]/i.test(value)) {
+      setSourceMode(true)
+      return
+    }
+    if (!sourceMode && editor && value !== editor.getHTML()) {
       editor.commands.setContent(value || '', { emitUpdate: false })
     }
-  }, [value, editor])
+  }, [value, editor, sourceMode])
 
   if (!editor) return null
 
@@ -135,16 +144,18 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
           className={editor.isActive('heading', { level: 2 }) ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
           title="Heading 2"
+          aria-label="Heading 2"
         >
-          <Heading2 size={15} />
+          <Heading2 size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={editor.isActive('heading', { level: 3 }) ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
           title="Heading 3"
+          aria-label="Heading 3"
         >
-          <Heading3 size={15} />
+          <Heading3 size={15} aria-hidden="true" />
         </button>
         <span className="toolbar-sep" />
         <button
@@ -152,24 +163,27 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
           className={editor.isActive('bold') ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleBold().run()}
           title="Bold"
+          aria-label="Bold"
         >
-          <Bold size={15} />
+          <Bold size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={editor.isActive('italic') ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleItalic().run()}
           title="Italic"
+          aria-label="Italic"
         >
-          <Italic size={15} />
+          <Italic size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={editor.isActive('underline') ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleUnderline().run()}
           title="Underline"
+          aria-label="Underline"
         >
-          <UnderlineIcon size={15} />
+          <UnderlineIcon size={15} aria-hidden="true" />
         </button>
         <span className="toolbar-sep" />
         <button
@@ -177,32 +191,36 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
           className={editor.isActive('bulletList') ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           title="Bullet list"
+          aria-label="Bullet list"
         >
-          <List size={15} />
+          <List size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={editor.isActive('orderedList') ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           title="Numbered list"
+          aria-label="Numbered list"
         >
-          <ListOrdered size={15} />
+          <ListOrdered size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={editor.isActive('blockquote') ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
           title="Quotation"
+          aria-label="Blockquote"
         >
-          <Quote size={15} />
+          <Quote size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={editor.isActive('codeBlock') ? 'active' : ''}
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
           title="Code block"
+          aria-label="Code block"
         >
-          <Code2 size={15} />
+          <Code2 size={15} aria-hidden="true" />
         </button>
         <span className="toolbar-sep" />
         <button
@@ -210,19 +228,21 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
           className={editor.isActive('link') ? 'active' : ''}
           onClick={insertLink}
           title="Insert link"
+          aria-label="Insert link"
         >
-          <Link2 size={15} />
+          <Link2 size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           disabled={uploading}
           onClick={() => fileInputRef.current?.click()}
           title="Upload and insert image"
+          aria-label="Upload and insert image"
         >
-          <ImagePlus size={15} />
+          <ImagePlus size={15} aria-hidden="true" />
         </button>
-        <button type="button" onClick={insertVideoEmbed} title="Embed YouTube or Vimeo video">
-          <Video size={15} />
+        <button type="button" onClick={insertVideoEmbed} title="Embed YouTube or Vimeo video" aria-label="Embed video">
+          <Video size={15} aria-hidden="true" />
         </button>
         <span className="toolbar-sep" />
         <button
@@ -230,16 +250,34 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
           onClick={() => editor.chain().focus().undo().run()}
           disabled={!editor.can().undo()}
           title="Undo"
+          aria-label="Undo"
         >
-          <Undo2 size={15} />
+          <Undo2 size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={() => editor.chain().focus().redo().run()}
-          disabled={!editor.can().redo()}
+          disabled={!editor.can().redo() || sourceMode}
           title="Redo"
+          aria-label="Redo"
         >
-          <Redo2 size={15} />
+          <Redo2 size={15} aria-hidden="true" />
+        </button>
+        <span className="toolbar-sep" />
+        <button
+          type="button"
+          className={sourceMode ? 'active toolbar-html-btn' : 'toolbar-html-btn'}
+          onClick={() => {
+            if (sourceMode && hasTableMarkup) {
+              setToolNotice('HTML source mode keeps structured <table> elements intact.')
+            }
+            setSourceMode((prev) => !prev)
+          }}
+          title="Toggle HTML source mode"
+          aria-label="Toggle HTML source mode"
+        >
+          <Code size={14} aria-hidden="true" />
+          <span>HTML</span>
         </button>
       </div>
 
@@ -257,7 +295,17 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
 
       {toolNotice && <div className="tiptap-notice">{toolNotice}</div>}
 
-      <EditorContent editor={editor} className="tiptap-surface" />
+      {sourceMode ? (
+        <textarea
+          className="tiptap-source-textarea mono-text"
+          rows={18}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label="Article HTML source editor"
+        />
+      ) : (
+        <EditorContent editor={editor} className="tiptap-surface" />
+      )}
     </div>
   )
 }

@@ -40,10 +40,11 @@ router.post('/login', loginLimiter, (req, res) => {
     expiresAt,
   )
 
+  const isHttps = req.secure || req.get('x-forwarded-proto') === 'https'
   res.cookie(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: serverConfig.isProduction,
+    secure: serverConfig.forceHttps || isHttps,
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/',
   })

@@ -53,6 +53,14 @@ export function sanitizeRichText(dirtyHtml: string): string {
       'li',
       'pre',
       'code',
+      'table',
+      'thead',
+      'tbody',
+      'tfoot',
+      'tr',
+      'th',
+      'td',
+      'caption',
       'a',
       'img',
       'figure',
@@ -61,12 +69,17 @@ export function sanitizeRichText(dirtyHtml: string): string {
       'span',
     ],
     allowedAttributes: {
+      h2: ['id'],
+      h3: ['id'],
+      h4: ['id'],
       a: ['href', 'target', 'rel'],
       img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
       iframe: ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen', 'frameborder'],
       code: ['class'],
       pre: ['class'],
       figure: ['class'],
+      th: ['colspan', 'rowspan', 'scope'],
+      td: ['colspan', 'rowspan'],
     },
     allowedSchemes: ['http', 'https', 'mailto'],
     allowedSchemesAppliedToAttributes: ['href', 'src'],
@@ -117,9 +130,13 @@ export function slugify(input: string): string {
     .slice(0, 90)
 }
 
-export function estimateReadingTimeMinutes(html: string): number {
+export function countWords(html: string): number {
   const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-  const words = plain ? plain.split(' ').length : 0
+  return plain ? plain.split(' ').length : 0
+}
+
+export function estimateReadingTimeMinutes(html: string): number {
+  const words = countWords(html)
   return Math.max(1, Math.ceil(words / 210))
 }
 

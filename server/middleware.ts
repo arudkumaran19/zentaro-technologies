@@ -60,6 +60,8 @@ export function createRateLimiter(maxHits: number, windowMs: number) {
       return
     }
     if (current.count >= maxHits) {
+      const retryAfterSec = Math.max(1, Math.ceil((current.resetAt - now) / 1000))
+      res.setHeader('Retry-After', String(retryAfterSec))
       res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' })
       return
     }

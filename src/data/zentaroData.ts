@@ -39,8 +39,15 @@ export interface ServiceCapability {
   line: string
   detail: string
   capabilities: string[]
+  offerings: string[]
+  applications: string[]
   value: string
   diagramKind: 'ai' | 'software' | 'data' | 'security' | 'cloud' | 'growth' | 'consulting'
+  image: string
+  imageSrcSet: string
+  imageAlt: string
+  imageCaption: string
+  imagePosition?: string
 }
 
 export interface IndustrySector {
@@ -50,6 +57,10 @@ export interface IndustrySector {
   title: string
   summary: string
   detail: string
+  challenges: string
+  relevantCapabilities: Array<{ id: string; label: string }>
+  applications: string[]
+  outcome: string
   focusAreas: string[]
 }
 
@@ -57,19 +68,19 @@ export interface PrincipleItem {
   number: string
   name: string
   japaneseTerm: string
+  howItShapes: string
   symbol: 'kaizen' | 'kodawari' | 'kizuna' | 'gaman'
   title: string
   description: string
 }
 
-export interface ConceptProject {
+export interface ConceptHighlightItem {
   id: string
-  type: string
+  tag: string
   title: string
-  desc: string
-  label: string
-  serviceMatch: string
-  kind: 'rag' | 'workflow' | 'analytics'
+  summary: string
+  href: string
+  ctaLabel: string
   image: string
   imageAlt: string
 }
@@ -83,37 +94,42 @@ export interface InsightTheme {
   kind: 'ai' | 'engineering' | 'security' | 'data'
 }
 
+export interface FaqItem {
+  question: string
+  answer: string
+}
+
 export const heroSlides: HeroSlide[] = [
   {
     id: 'intelligence',
     headlineTop: 'Engineering Intelligence.',
     headlineBottom: "Building What's Next.",
     summary:
-      'From intelligent software and human-reviewed automation to secure digital platforms, we turn complex business challenges into dependable systems.',
+      'Everything Digital. One Technology Partner. We bring together AI systems, software engineering, data, cybersecurity, cloud, and digital solutions to help businesses build, modernise, and scale.',
     primaryLabel: 'Explore Capabilities',
     primaryHref: '#capabilities',
     secondaryLabel: 'Discuss a Project',
     secondaryHref: '#contact',
-    sceneTag: 'Zentaro Core · Interconnected Systems',
+    sceneTag: 'Zentaro Core · Integrated Technology Partner',
   },
   {
     id: 'applied-ai',
     headlineTop: 'Applied AI Built Around',
     headlineBottom: 'Human Judgement.',
     summary:
-      'We design knowledge assistants and workflow automation grounded in real operational context—keeping people in control wherever decisions matter.',
+      'From RAG knowledge assistants and multi-agent systems to intelligent workflow automation, we integrate practical AI around real operational context with people in control.',
     primaryLabel: 'View AI Systems',
     primaryHref: '#capabilities',
-    secondaryLabel: 'See Working Concepts',
-    secondaryHref: '#work',
-    sceneTag: 'Applied AI · Context-Aware Architecture',
+    secondaryLabel: 'Read AI Perspectives',
+    secondaryHref: '/insights/where-ai-removes-friction-and-where-people-stay-in-control',
+    sceneTag: 'Applied AI · Retrieval & Workflow Automation',
   },
   {
     id: 'security-first',
     headlineTop: 'Security-Minded Systems.',
     headlineBottom: 'Engineered to Evolve.',
     summary:
-      'Software architecture, data engineering, cloud delivery, and identity-first security designed together before a product ever goes live.',
+      'Custom software, API architecture, cloud infrastructure, and identity-first security designed together by one integrated partner from discovery through ongoing improvement.',
     primaryLabel: 'Explore Our Approach',
     primaryHref: '#approach',
     secondaryLabel: 'Meet Leadership',
@@ -129,17 +145,45 @@ export const services: ServiceCapability[] = [
     icon: BrainCircuit,
     title: 'AI & Intelligent Systems',
     shortTitle: 'AI & Systems',
-    line: 'Turn knowledge and repetitive work into useful intelligence',
+    line: 'Automate work, extract insights and improve decision-making',
     detail:
-      'When teams spend too much time searching for information or repeating the same steps, AI can help in carefully chosen places. We shape AI-enabled product features and workflows around real business context, with human review wherever judgement matters.',
+      'Developing intelligent solutions that help organisations automate repetitive tasks, extract verified insights from scattered information, and integrate AI responsibly into existing business systems.',
     capabilities: [
-      'LLM-powered product features and knowledge assistants',
-      'AI agents and human-reviewed workflow automation',
-      'Machine learning and computer vision applications',
+      'Machine Learning, Generative AI & Large Language Model (LLM) integrations',
+      'AI agents, multi-agent systems & Retrieval-Augmented Generation (RAG)',
+      'AI assistants, computer vision, predictive analytics & intelligent workflows',
+    ],
+    offerings: [
+      'Artificial Intelligence solutions',
+      'Machine Learning development',
+      'Generative AI applications',
+      'Large Language Model (LLM) integrations',
+      'AI agents and multi-agent systems',
+      'Retrieval-Augmented Generation (RAG)',
+      'AI-powered chatbots and virtual assistants',
+      'Computer vision applications',
+      'Predictive analytics',
+      'Intelligent workflow automation',
+      'AI integration into existing business systems',
+    ],
+    applications: [
+      'Customer support automation',
+      'Knowledge management assistants',
+      'Document processing',
+      'Business process automation',
+      'Intelligent search',
+      'Predictive business insights',
+      'Automated reporting',
+      'AI-enabled enterprise applications',
     ],
     value:
-      'Help people find relevant information, reduce avoidable manual steps and make more consistent decisions—without treating automation as a substitute for human judgement.',
+      'Reduce manual effort across document processing, customer support, and search, while keeping verifiable sources and human oversight in place.',
     diagramKind: 'ai',
+    image: '/images/capabilities/ai-systems.webp',
+    imageSrcSet: '/images/capabilities/ai-systems-640w.webp 640w, /images/capabilities/ai-systems.webp 1200w',
+    imageAlt: 'Applied AI systems engineer reviewing retrieval pipelines and model evaluation metrics at dual studio displays',
+    imageCaption: 'AI & Intelligent Systems',
+    imagePosition: '58% 28%',
   },
   {
     id: 'software-engineering',
@@ -147,17 +191,46 @@ export const services: ServiceCapability[] = [
     icon: Code2,
     title: 'Software Engineering',
     shortTitle: 'Software',
-    line: 'Build digital products around the way people work',
+    line: 'Software products built around your operational workflows',
     detail:
-      'Off-the-shelf tools do not always fit the way a business operates. We design and engineer web, mobile and backend applications around the users, workflows and integrations that matter to the product.',
+      'Designing and developing custom software products, web and mobile applications, backend APIs, SaaS platforms, and modernised systems tailored to specific operational and business requirements.',
     capabilities: [
-      'Web and mobile application development',
-      'Backend services, APIs and system integrations',
-      'Application architecture, testing and modernisation',
+      'Custom software, web, mobile, and enterprise application development',
+      'Backend & API engineering, database architecture, and system integration',
+      'SaaS product engineering, legacy modernisation, and ongoing maintenance',
+    ],
+    offerings: [
+      'Custom software development',
+      'Web application development',
+      'Mobile application development',
+      'Enterprise application development',
+      'Backend and API engineering',
+      'Frontend development',
+      'Database architecture',
+      'System integration',
+      'SaaS product development',
+      'Legacy system modernisation',
+      'Software maintenance and optimisation',
+    ],
+    applications: [
+      'Business management platforms',
+      'Enterprise portals',
+      'Customer relationship management systems',
+      'Inventory and operational management',
+      'Point-of-sale (POS) systems',
+      'Booking and reservation platforms',
+      'Workflow management systems',
+      'Custom business applications',
     ],
     value:
-      'Create software that is easier to use, maintain and extend as the organisation and its requirements change.',
+      'Deliver reliable, scalable business software, from POS and booking platforms to enterprise portals, that stays maintainable as requirements evolve.',
     diagramKind: 'software',
+    image: '/images/capabilities/software-engineering.webp',
+    imageSrcSet:
+      '/images/capabilities/software-engineering-640w.webp 640w, /images/capabilities/software-engineering.webp 1200w',
+    imageAlt: 'Two software engineers pair-programming application architecture at a studio workstation',
+    imageCaption: 'Software & Platform Engineering',
+    imagePosition: '52% 24%',
   },
   {
     id: 'data-analytics',
@@ -165,17 +238,44 @@ export const services: ServiceCapability[] = [
     icon: Database,
     title: 'Data & Analytics',
     shortTitle: 'Data',
-    line: 'Make operational data easier to understand and use',
+    line: 'Turn organisational data into structured decision support',
     detail:
-      'Useful information often sits across disconnected systems, spreadsheets and databases. We help organise data, create clear reporting foundations and present information in ways people can act on.',
+      'Transforming disconnected operational data into clean pipelines, data warehouses, visualisations, and predictive models so teams can monitor performance and act with clarity.',
     capabilities: [
-      'Data preparation, modelling and engineering',
-      'Business intelligence dashboards and reporting',
-      'Exploratory analysis and decision-support views',
+      'Data engineering, data pipelines, data integration & data warehousing',
+      'Business intelligence, interactive dashboards & data visualisation',
+      'Predictive modelling, reporting automation & data strategy consulting',
+    ],
+    offerings: [
+      'Data engineering',
+      'Data analytics',
+      'Business intelligence',
+      'Data visualisation',
+      'Dashboard development',
+      'Data integration',
+      'Data pipeline development',
+      'Data warehousing',
+      'Predictive modelling',
+      'Reporting automation',
+      'Data strategy and consulting',
+    ],
+    applications: [
+      'Performance dashboards',
+      'Sales analytics',
+      'Operational reporting',
+      'Customer behaviour analysis',
+      'Business performance monitoring',
+      'Demand forecasting',
+      'Data-driven decision support',
     ],
     value:
-      'Give teams a clearer picture of what is happening, where attention is needed and which questions to investigate next.',
+      'Replace fragmented spreadsheet exports with structured reporting, forecasting, and unified operational visibility.',
     diagramKind: 'data',
+    image: '/images/capabilities/data-analytics.webp',
+    imageSrcSet:
+      '/images/capabilities/data-analytics-640w.webp 640w, /images/capabilities/data-analytics.webp 1200w',
+    imageAlt: 'Precision brushed-steel optical fiber patch bay with structured cobalt and silver conduits',
+    imageCaption: 'Data Pipelines & Warehousing',
   },
   {
     id: 'cybersecurity',
@@ -183,17 +283,42 @@ export const services: ServiceCapability[] = [
     icon: ShieldCheck,
     title: 'Cybersecurity',
     shortTitle: 'Security',
-    line: 'Build security into the product from the beginning',
+    line: 'Protect systems, applications, infrastructure and information',
     detail:
-      'Security is most useful when it is considered before a system goes live—not added as an afterthought. We bring security-minded practices into application design, integrations, access and data handling.',
+      'Embedding security-conscious engineering into software development, identity and access controls, vulnerability reviews, and data protection practices before systems go live.',
     capabilities: [
-      'Secure application and API design practices',
-      'Identity, access and data-protection foundations',
-      'Risk-aware development and security reviews',
+      'Application security, secure software development & security architecture',
+      'Identity and access management, authentication & authorisation design',
+      'Security assessments, vulnerability reviews, monitoring & data protection',
+    ],
+    offerings: [
+      'Security assessment and consulting',
+      'Application security',
+      'Secure software development',
+      'Vulnerability assessment',
+      'Security architecture',
+      'Identity and access management',
+      'Authentication and authorisation implementation',
+      'Security monitoring integration',
+      'Data protection',
+      'Security awareness support',
+    ],
+    applications: [
+      'Secure business applications',
+      'Identity management systems',
+      'Access control',
+      'Security-focused infrastructure',
+      'Risk reduction',
+      'Secure cloud environments',
     ],
     value:
-      'Make security considerations visible throughout delivery and reduce avoidable weaknesses in digital systems.',
+      'Reduce avoidable weaknesses across APIs, identity boundaries, and cloud environments through disciplined security practices.',
     diagramKind: 'security',
+    image: '/images/capabilities/cybersecurity.webp',
+    imageSrcSet:
+      '/images/capabilities/cybersecurity-640w.webp 640w, /images/capabilities/cybersecurity.webp 1200w',
+    imageAlt: 'Physical enterprise hardware security enclosure behind smoked glass and brushed titanium',
+    imageCaption: 'Application & Identity Security',
   },
   {
     id: 'cloud-devops',
@@ -201,17 +326,42 @@ export const services: ServiceCapability[] = [
     icon: Layers3,
     title: 'Cloud & DevOps',
     shortTitle: 'Cloud',
-    line: 'Make software delivery more repeatable and dependable',
+    line: 'Build, deploy and maintain scalable technology infrastructure',
     detail:
-      'Manual releases and unclear environments make software harder to operate. We help teams establish cloud-ready foundations and delivery workflows that support consistent deployment and ongoing improvement.',
+      'Establishing cloud architecture, containerised workloads, CI/CD release automation, monitoring, and backup planning for repeatable and dependable software operations.',
     capabilities: [
-      'Cloud-ready application and infrastructure design',
-      'Containers, CI/CD and deployment automation',
-      'Monitoring, environment management and operational practices',
+      'Cloud architecture consulting, migration & application deployment',
+      'Docker and Kubernetes containerisation, CI/CD pipelines & automation',
+      'Infrastructure monitoring, performance optimisation & backup planning',
+    ],
+    offerings: [
+      'Cloud architecture and consulting',
+      'Cloud migration',
+      'Cloud application deployment',
+      'Infrastructure automation',
+      'CI/CD pipeline implementation',
+      'Containerisation',
+      'Docker and Kubernetes solutions',
+      'Infrastructure monitoring',
+      'DevOps implementation',
+      'Performance optimisation',
+      'Backup and recovery planning',
+    ],
+    applications: [
+      'Scalable application hosting',
+      'Automated deployment',
+      'Cloud infrastructure management',
+      'Development environment standardisation',
+      'Application availability monitoring',
+      'Infrastructure cost optimisation',
     ],
     value:
-      'Improve release consistency and make applications easier to deploy, observe and maintain.',
+      'Standardise development environments, automate deployments, and improve application availability and infrastructure efficiency.',
     diagramKind: 'cloud',
+    image: '/images/capabilities/cloud-devops.webp',
+    imageSrcSet: '/images/capabilities/cloud-devops-640w.webp 640w, /images/capabilities/cloud-devops.webp 1200w',
+    imageAlt: 'Symmetrical enterprise cloud data center corridor with matte midnight-navy enclosures and silver busbars',
+    imageCaption: 'Cloud Infrastructure & CI/CD',
   },
   {
     id: 'digital-growth',
@@ -219,17 +369,41 @@ export const services: ServiceCapability[] = [
     icon: Globe2,
     title: 'Digital Growth',
     shortTitle: 'Growth',
-    line: 'Make your digital presence easier to find and use',
+    line: 'Strengthen online presence and digital customer experience',
     detail:
-      'A digital presence should help the right people understand what a business offers and take a meaningful next step. We connect useful content, discoverability and experience improvements to clear business goals.',
+      'Connecting search engine optimisation, digital marketing strategy, content clarity, and performance analytics to grow qualified visibility and customer engagement.',
     capabilities: [
-      'Search visibility and SEO foundations',
-      'Content structure and digital channel planning',
-      'Analytics, usability and conversion improvements',
+      'Search Engine Optimisation (SEO), search marketing & online positioning',
+      'Digital marketing strategy, content marketing & campaign management',
+      'Website optimisation, digital performance analytics & conversion UX',
+    ],
+    offerings: [
+      'Digital marketing strategy',
+      'Search Engine Optimisation (SEO)',
+      'Search engine marketing',
+      'Social media strategy',
+      'Content marketing',
+      'Digital campaign management',
+      'Website optimisation',
+      'Online brand positioning',
+      'Digital performance analytics',
+    ],
+    applications: [
+      'Website traffic growth',
+      'Online visibility',
+      'Lead generation',
+      'Customer acquisition',
+      'Digital campaign performance',
+      'Online business growth',
     ],
     value:
-      'Build a stronger foundation for discovery and make digital channels easier to evaluate and improve over time.',
+      'Make your digital channels easier to discover, evaluate, and measure against clear lead and customer-acquisition outcomes.',
     diagramKind: 'growth',
+    image: '/images/capabilities/digital-growth.webp',
+    imageSrcSet:
+      '/images/capabilities/digital-growth-640w.webp 640w, /images/capabilities/digital-growth.webp 1200w',
+    imageAlt: 'Commercial studio setup of unbranded aluminum devices on dark slate against a cobalt architectural backdrop',
+    imageCaption: 'Digital Presence & Search Visibility',
   },
   {
     id: 'design-consulting',
@@ -237,17 +411,43 @@ export const services: ServiceCapability[] = [
     icon: Sparkles,
     title: 'Design & Consulting',
     shortTitle: 'Consulting',
-    line: 'Turn an early idea into a clear direction',
+    line: 'Connect business understanding, strategy and user-centred design',
     detail:
-      'Before choosing a technology or writing code, teams need a shared understanding of the problem. We help clarify user needs, product priorities and technical options so the next step is grounded in context.',
+      'Aligning UI/UX design, product planning, technical feasibility assessment, and IT strategy so teams select the right architecture before writing production code.',
     capabilities: [
-      'Product discovery and requirements definition',
-      'User experience and interface design',
-      'Technology roadmaps and transformation planning',
+      'UI/UX design, product design, digital experience & brand identity',
+      'Technology consulting, IT strategy & digital transformation planning',
+      'Product discovery, technical feasibility & system architecture roadmaps',
+    ],
+    offerings: [
+      'UI/UX design',
+      'Product design',
+      'Brand identity development',
+      'Digital experience design',
+      'Technology consulting',
+      'IT strategy',
+      'Digital transformation consulting',
+      'Product planning',
+      'Technical feasibility assessment',
+      'System architecture planning',
+      'Technology recommendations',
+    ],
+    applications: [
+      'New digital product planning',
+      'Existing system improvement',
+      'User experience optimisation',
+      'Technology selection',
+      'Business process improvement',
+      'Digital transformation roadmaps',
     ],
     value:
-      'Reduce uncertainty, align stakeholders and move forward with a solution that is useful, feasible and clearly scoped.',
+      'Clarify requirements, validate feasibility early, and establish an actionable technology roadmap grounded in real workflows.',
     diagramKind: 'consulting',
+    image: '/images/capabilities/design-consulting.webp',
+    imageSrcSet:
+      '/images/capabilities/design-consulting-640w.webp 640w, /images/capabilities/design-consulting.webp 1200w',
+    imageAlt: 'Engineering consultation desk with steel calipers, architectural scale blocks, and slate workspace',
+    imageCaption: 'UI/UX Design & Technology Strategy',
   },
 ]
 
@@ -256,139 +456,207 @@ export const industries: IndustrySector[] = [
     n: '01',
     id: 'banking',
     icon: Landmark,
-    title: 'Banking & financial services',
-    summary: 'Customer portals, internal workflows, secure integrations and reporting.',
+    title: 'Banking & Financial Services',
+    summary: 'Financial platforms, secure integrations, reporting, and workflow automation.',
     detail:
-      'Financial organisations rely on clarity, auditability, and resilient access control. We shape customer-facing portals, internal approval workflows, and reporting foundations built with security-minded architecture.',
-    focusAreas: ['Customer portals', 'Secure integrations', 'Operational reporting'],
+      'Financial teams require auditable workflows, protected access boundaries, and reliable reporting across internal and customer-facing systems.',
+    challenges: 'Fragmented legacy workflows, strict access-control demands, and slow manual reconciliation.',
+    relevantCapabilities: [
+      { id: 'software-engineering', label: 'Software Engineering' },
+      { id: 'cybersecurity', label: 'Cybersecurity' },
+      { id: 'data-analytics', label: 'Data & Analytics' },
+    ],
+    applications: ['Financial platforms', 'Secure integrations', 'Operational reporting', 'Workflow automation'],
+    outcome: 'Stronger data integrity, clearer audit trails, and streamlined internal and customer operations.',
+    focusAreas: ['Financial platforms', 'Secure integrations', 'Reporting & automation'],
   },
   {
     n: '02',
     id: 'healthcare',
     icon: HeartPulse,
-    title: 'Healthcare & life sciences',
-    summary: 'Patient-facing experiences, appointment workflows and carefully managed information.',
+    title: 'Healthcare & Life Sciences',
+    summary: 'Healthcare applications, appointment platforms, and structured data management.',
     detail:
-      'Care teams and patients need intuitive tools that respect privacy and reduce administrative friction. We design structured intake journeys, scheduling workflows, and carefully governed information systems.',
-    focusAreas: ['Patient experiences', 'Appointment workflows', 'Data stewardship'],
+      'Clinical and administrative staff depend on responsive digital tools that simplify scheduling while protecting sensitive records.',
+    challenges: 'Administrative scheduling bottlenecks, disconnected patient records, and strict privacy obligations.',
+    relevantCapabilities: [
+      { id: 'software-engineering', label: 'Software Engineering' },
+      { id: 'data-analytics', label: 'Data & Analytics' },
+      { id: 'cybersecurity', label: 'Cybersecurity' },
+    ],
+    applications: ['Healthcare applications', 'Appointment platforms', 'Structured data management'],
+    outcome: 'Smoother patient coordination, reduced intake friction, and disciplined information stewardship.',
+    focusAreas: ['Healthcare apps', 'Appointment platforms', 'Data management'],
   },
   {
     n: '03',
     id: 'education',
     icon: GraduationCap,
     title: 'Education & EdTech',
-    summary: 'Learning platforms, student portals, digital assessments and administration tools.',
+    summary: 'Learning platforms, student management, and AI learning assistants.',
     detail:
-      'Modern learning environments depend on accessible portals and dependable administration. We engineer digital assessment tools, student portals, and structured academic workflows.',
-    focusAreas: ['Learning platforms', 'Digital assessments', 'Administration tools'],
+      'Educational institutions and EdTech providers benefit from unified learning portals, student administration tools, and guided study support.',
+    challenges: 'Manual student administration, fragmented course materials, and high educator support overhead.',
+    relevantCapabilities: [
+      { id: 'ai-systems', label: 'AI & Intelligent Systems' },
+      { id: 'software-engineering', label: 'Software Engineering' },
+      { id: 'design-consulting', label: 'Design & Consulting' },
+    ],
+    applications: ['Learning platforms', 'Student management systems', 'AI learning assistants'],
+    outcome: 'More accessible digital learning experiences and cleaner academic administration workflows.',
+    focusAreas: ['Learning platforms', 'Student management', 'AI learning assistants'],
   },
   {
     n: '04',
     id: 'retail',
     icon: ShoppingBag,
-    title: 'Retail & e-commerce',
-    summary: 'Online shopping journeys, inventory visibility and customer-facing services.',
+    title: 'Retail & E-commerce',
+    summary: 'POS systems, inventory management, e-commerce, and customer analytics.',
     detail:
-      'Digital commerce succeeds when discovery, inventory visibility, and fulfilment connect cleanly. We build responsive storefronts, stock visibility layers, and service integrations.',
-    focusAreas: ['Shopping journeys', 'Inventory visibility', 'Customer services'],
+      'Retail operators need in-store point-of-sale tools, inventory visibility, and online storefronts working off the same data.',
+    challenges: 'Out-of-sync store and online inventory, manual stock tracking, and limited customer insight.',
+    relevantCapabilities: [
+      { id: 'software-engineering', label: 'Software Engineering' },
+      { id: 'data-analytics', label: 'Data & Analytics' },
+      { id: 'digital-growth', label: 'Digital Growth' },
+    ],
+    applications: ['POS systems', 'Inventory management', 'E-commerce platforms', 'Customer analytics'],
+    outcome: 'Accurate real-time stock visibility, cohesive checkout journeys, and measurable digital growth.',
+    focusAreas: ['POS systems', 'Inventory management', 'E-commerce & analytics'],
   },
   {
     n: '05',
     id: 'manufacturing',
     icon: Factory,
     title: 'Manufacturing',
-    summary: 'Production workflows, operational dashboards and connected business data.',
+    summary: 'Production monitoring, operational automation, and connected analytics.',
     detail:
-      'Production environments generate critical operational signals across disconnected tools. We unify production tracking, exception reporting, and connected operational dashboards.',
-    focusAreas: ['Production workflows', 'Operational dashboards', 'Connected data'],
+      'Industrial teams generate continuous operational records that become far more actionable when unified into clear monitoring views.',
+    challenges: 'Siloed floor reporting, delayed exception detection, and manual production handoffs.',
+    relevantCapabilities: [
+      { id: 'data-analytics', label: 'Data & Analytics' },
+      { id: 'ai-systems', label: 'AI & Intelligent Systems' },
+      { id: 'cloud-devops', label: 'Cloud & DevOps' },
+    ],
+    applications: ['Production monitoring', 'Operational automation', 'Performance analytics'],
+    outcome: 'Earlier visibility into workflow bottlenecks and cleaner operational coordination.',
+    focusAreas: ['Production monitoring', 'Operational automation', 'Analytics'],
   },
   {
     n: '06',
     id: 'agriculture',
     icon: Sprout,
-    title: 'Agriculture & food technology',
-    summary: 'Farm and supply-chain applications, monitoring workflows and traceability tools.',
+    title: 'Agriculture & Food Technology',
+    summary: 'Agricultural data systems, supply-chain platforms, and production management.',
     detail:
-      'Supply-chain transparency requires practical field tools and reliable traceability records. We design monitoring workflows and supply-chain applications shaped around field realities.',
-    focusAreas: ['Supply-chain apps', 'Monitoring workflows', 'Traceability tools'],
+      'Food producers and agribusinesses require dependable field data collection, supply-chain tracking, and production oversight.',
+    challenges: 'Disconnected field logs, manual supply-chain reconciliation, and limited batch traceability.',
+    relevantCapabilities: [
+      { id: 'software-engineering', label: 'Software Engineering' },
+      { id: 'data-analytics', label: 'Data & Analytics' },
+      { id: 'cloud-devops', label: 'Cloud & DevOps' },
+    ],
+    applications: ['Agricultural data systems', 'Supply-chain platforms', 'Production management'],
+    outcome: 'Clearer field-to-supply visibility and dependable record-keeping across operations.',
+    focusAreas: ['Agricultural data systems', 'Supply-chain platforms', 'Production management'],
   },
   {
     n: '07',
     id: 'professional-services',
     icon: Building2,
-    title: 'Professional services',
-    summary: 'Client portals, service websites, document workflows and business automation.',
+    title: 'Professional Services',
+    summary: 'Client portals, workflow automation, and structured document management.',
     detail:
-      'Advisory and service firms depend on trust and smooth client collaboration. We build client portals, structured document workflows, and targeted process automation.',
-    focusAreas: ['Client portals', 'Document workflows', 'Process automation'],
+      'Advisory and service firms rely on smooth client communication, searchable internal knowledge, and reliable document workflows.',
+    challenges: 'Repetitive client onboarding steps, scattered project files, and manual document approvals.',
+    relevantCapabilities: [
+      { id: 'ai-systems', label: 'AI & Intelligent Systems' },
+      { id: 'software-engineering', label: 'Software Engineering' },
+      { id: 'cybersecurity', label: 'Cybersecurity' },
+    ],
+    applications: ['Client portals', 'Workflow automation', 'Document management'],
+    outcome: 'Faster knowledge retrieval, structured client collaboration, and dependable access governance.',
+    focusAreas: ['Client portals', 'Workflow automation', 'Document management'],
   },
   {
     n: '08',
     id: 'startups',
     icon: Rocket,
     title: 'Startups & SMEs',
-    summary: 'MVPs, product foundations, integrations and practical technology roadmaps.',
+    summary: 'MVP development, SaaS platforms, business automation, and digital transformation.',
     detail:
-      'Growing teams need focused product foundations without unnecessary complexity. We help scope MVPs, architect core integrations, and establish pragmatic roadmaps built to scale.',
-    focusAreas: ['Focused MVPs', 'Product foundations', 'Technology roadmaps'],
+      'Growing teams need focused product foundations, practical automation, and scalable SaaS architecture without unnecessary complexity.',
+    challenges: 'Translating early product concepts into dependable software within disciplined budgets and timelines.',
+    relevantCapabilities: [
+      { id: 'design-consulting', label: 'Design & Consulting' },
+      { id: 'software-engineering', label: 'Software Engineering' },
+      { id: 'cloud-devops', label: 'Cloud & DevOps' },
+    ],
+    applications: ['MVP development', 'SaaS platforms', 'Business automation', 'Digital transformation'],
+    outcome: 'Faster validated product launches on clean architectural foundations ready to grow.',
+    focusAreas: ['MVP development', 'SaaS platforms', 'Business automation'],
   },
 ]
 
 export const principles: PrincipleItem[] = [
   {
     number: '01',
-    name: 'CURIOSITY',
-    japaneseTerm: 'Kaizen · Continuous Exploration',
+    name: 'KAIZEN (改善)',
+    japaneseTerm: 'Kaizen · Continuous Improvement',
+    howItShapes: 'How we improve',
     symbol: 'kaizen',
-    title: 'Think Beyond the Obvious.',
+    title: 'Continuous Improvement.',
     description:
-      'We question assumptions, explore new perspectives and remain curious about what technology can make possible.',
+      'We believe progress comes from consistently improving how we think, work and build. We value learning, refinement and meaningful progress over standing still.',
   },
   {
     number: '02',
-    name: 'PURPOSE',
-    japaneseTerm: 'Kodawari · Intentional Craft',
+    name: 'KODAWARI (こだわり)',
+    japaneseTerm: 'Kodawari · Dedication to Excellence',
+    howItShapes: 'How we build',
     symbol: 'kodawari',
-    title: 'Create With Intention.',
+    title: 'Dedication to Excellence.',
     description:
-      'We believe every solution should address a meaningful need. We focus on understanding problems before engineering the answers.',
+      'We believe quality is found in the details. We approach every challenge with care, precision and a commitment to building solutions that are purposeful and dependable.',
   },
   {
     number: '03',
-    name: 'INTEGRITY',
-    japaneseTerm: 'Kizuna · Enduring Trust',
+    name: 'KIZUNA (絆)',
+    japaneseTerm: 'Kizuna · Connection and Trust',
+    howItShapes: 'How we connect',
     symbol: 'kizuna',
-    title: 'Trust Is Part of Every Solution.',
+    title: 'Connection and Trust.',
     description:
-      'We value transparency, responsibility and thoughtful engineering. The way technology is built matters just as much as what it achieves.',
+      'Strong outcomes are built through strong relationships. We value transparency, collaboration, accountability and lasting connections with clients and partners.',
   },
   {
     number: '04',
-    name: 'EVOLUTION',
-    japaneseTerm: 'Gaman · Steadfast Progress',
+    name: 'GAMAN (我慢)',
+    japaneseTerm: 'Gaman · Resilience and Perseverance',
+    howItShapes: 'How we persevere',
     symbol: 'gaman',
-    title: 'Progress Never Stands Still.',
+    title: 'Resilience and Perseverance.',
     description:
-      'We embrace change, learn from experience and continuously improve. Every challenge is an opportunity to develop better thinking and stronger solutions.',
+      'Meaningful engineering requires patience and determination. We approach difficult challenges with discipline, adaptability and the willingness to keep improving.',
   },
 ]
 
 export const technologyGroups = [
   {
     category: 'AI & intelligent systems',
-    tools: ['Python', 'Scikit-learn', 'LLM integration', 'Computer vision'],
+    tools: ['AI agents & human-in-the-loop', 'Retrieval-Augmented Generation (RAG)', 'LLM integrations', 'Machine learning & automation'],
   },
   {
-    category: 'Application engineering',
-    tools: ['React', 'TypeScript', 'Node.js', 'ASP.NET Core', 'REST APIs', 'Flutter'],
+    category: 'Software & API architecture',
+    tools: ['API-first development', 'Microservices & modular backends', 'Scalable SaaS platforms', 'Web & mobile apps'],
   },
   {
-    category: 'Data & analytics',
-    tools: ['PostgreSQL', 'MongoDB', 'Power BI', 'ETL pipelines'],
+    category: 'Data engineering & analytics',
+    tools: ['Data pipelines & ETL', 'Data warehousing', 'Business intelligence dashboards', 'Predictive modelling'],
   },
   {
-    category: 'Security & delivery',
-    tools: ['API security', 'Docker', 'GitHub Actions', 'CI/CD', 'Cloud services', 'Monitoring'],
+    category: 'Security & cloud delivery',
+    tools: ['Secure application architecture', 'Identity & access control', 'Docker & Kubernetes', 'DevOps & CI/CD'],
   },
 ]
 
@@ -396,104 +664,227 @@ export const approachSteps = [
   {
     n: '01',
     title: 'Discover',
-    desc: 'Listen to users, understand the workflow and define the real need.',
+    desc: 'Understand the client’s business, objectives, existing systems, challenges and requirements.',
   },
   {
     n: '02',
     title: 'Define',
-    desc: 'Agree on priorities, constraints and a suitable technical approach.',
+    desc: 'Identify the problem, establish priorities, evaluate feasibility and define the appropriate solution.',
   },
   {
     n: '03',
-    title: 'Engineer',
-    desc: 'Develop, connect and test the parts that make the product work.',
+    title: 'Design',
+    desc: 'Plan the architecture, user experience, technical structure and implementation strategy.',
   },
   {
     n: '04',
+    title: 'Develop',
+    desc: 'Engineer the solution, integrate the required technologies and implement the agreed functionality.',
+  },
+  {
+    n: '05',
+    title: 'Deliver',
+    desc: 'Test, validate, deploy and hand over the solution with appropriate documentation.',
+  },
+  {
+    n: '06',
     title: 'Evolve',
-    desc: 'Review what is working and identify the next useful improvement.',
+    desc: 'Monitor, maintain, optimise and improve the solution as business requirements change.',
   },
 ]
 
-export const projects: ConceptProject[] = [
+export const whoWeServe = [
+  'Startups & entrepreneurs',
+  'Small & medium-sized enterprises',
+  'Growing businesses',
+  'Established organisations',
+  'Enterprise teams',
+  'Digital transformation initiatives',
+  'External technology partners',
+]
+
+export const companyObjectives = [
+  'Make advanced technology more accessible to businesses.',
+  'Build reliable and scalable digital products.',
+  'Help organisations improve operational efficiency.',
+  'Apply AI to meaningful real-world challenges.',
+  'Encourage responsible and practical technology adoption.',
+  'Build long-term relationships with clients.',
+  'Continuously improve the quality of our solutions.',
+]
+
+export const engagementTypes = [
+  'Custom software development',
+  'AI solution development',
+  'Enterprise application development',
+  'Technology consulting',
+  'Digital transformation projects',
+  'Cloud infrastructure projects',
+  'Ongoing development & maintenance',
+  'Technical partnerships',
+]
+
+export const whyChooseZentaro = [
   {
-    id: 'knowledge-assistant',
-    type: 'AI & KNOWLEDGE',
-    title: 'A context-aware knowledge assistant',
-    desc: 'Connect selected information sources so people can find relevant answers, trace where information came from and keep human review in the loop.',
-    label: 'Concept demonstration',
-    serviceMatch: 'AI & Intelligent Systems',
-    kind: 'rag',
-    image: '/images/art/concept-knowledge.webp',
-    imageAlt: 'Conceptual studio render of layered obsidian glass knowledge cards connected by cobalt filaments',
+    title: 'Integrated capabilities',
+    desc: 'Multiple technology disciplines connected through one technology partner.',
   },
   {
-    id: 'human-workflow',
-    type: 'WORKFLOW AUTOMATION',
-    title: 'A human-reviewed workflow',
-    desc: 'Guide repeatable tasks through clear stages, surface exceptions early and keep important decisions visible to the people responsible.',
-    label: 'Concept demonstration',
-    serviceMatch: 'Software Engineering',
-    kind: 'workflow',
-    image: '/images/art/concept-workflow.webp',
-    imageAlt: 'Conceptual studio render of sequential titanium and porcelain workflow stages on a cobalt track',
+    title: 'Business-oriented engineering',
+    desc: 'Solutions begin with understanding the actual business challenge.',
   },
   {
-    id: 'insight-dashboard',
-    type: 'DATA & ANALYTICS',
-    title: 'An operational insight dashboard',
-    desc: 'Bring selected operational measures into one view, make patterns easier to spot and let teams investigate the context behind the numbers.',
-    label: 'Concept demonstration',
-    serviceMatch: 'Data & Analytics',
-    kind: 'analytics',
-    image: '/images/art/concept-analytics.webp',
-    imageAlt: 'Conceptual studio render of sculpted mist-glass telemetry planes with cobalt trajectory ribbon',
+    title: 'Practical innovation',
+    desc: 'Technology is selected and implemented to solve meaningful problems.',
+  },
+  {
+    title: 'Scalable foundations',
+    desc: 'Solutions are developed with maintainability, growth and future requirements in mind.',
+  },
+  {
+    title: 'Security-conscious development',
+    desc: 'Security and responsible engineering are considered throughout implementation.',
+  },
+  {
+    title: 'Continuous improvement',
+    desc: 'Solutions can evolve as organisations, processes and technology change.',
+  },
+]
+
+export const conceptHighlights: ConceptHighlightItem[] = [
+  {
+    id: 'highlight-ai-governance',
+    tag: 'APPLIED AI & RAG',
+    title: 'Retrieval & human-in-the-loop AI',
+    summary: 'Ground LLM workflows and AI agents in verified business data while keeping people in control of decisions.',
+    href: '/insights/where-ai-removes-friction-and-where-people-stay-in-control',
+    ctaLabel: 'Read essay',
+    image: '/images/art/insight-ai.webp',
+    imageAlt: 'Obsidian and porcelain monoliths connected by a cobalt optical prism',
+  },
+  {
+    id: 'highlight-modular-systems',
+    tag: 'API-FIRST & SAAS',
+    title: 'Modular software & enterprise systems',
+    summary: 'API-first services, SaaS foundations, and system integrations built to stay understandable as teams grow.',
+    href: '/services/software-engineering',
+    ctaLabel: 'Explore software',
+    image: '/images/capabilities/software-engineering-640w.webp',
+    imageAlt: 'Software engineering studio with anodized workstations',
+  },
+  {
+    id: 'highlight-security-delivery',
+    tag: 'SECURITY & CLOUD',
+    title: 'Secure architecture & CI/CD delivery',
+    summary: 'Identity boundaries, vulnerability reviews, containerised cloud hosting, and automated release pipelines.',
+    href: '/services/cybersecurity',
+    ctaLabel: 'Explore security',
+    image: '/images/capabilities/cybersecurity-640w.webp',
+    imageAlt: 'Enterprise hardware security enclosure behind smoked glass',
   },
 ]
 
 export const insights: InsightTheme[] = [
   {
     id: 'ai-friction',
-    category: 'AI & INTELLIGENT SYSTEMS',
-    title: 'Where AI removes friction—and where people stay in control',
-    desc: 'Exploring useful assistants, structured agents, machine learning and responsible human-in-the-loop automation.',
+    category: 'AI & AUTOMATION',
+    title: 'Where AI removes operational friction, and where people must stay in control',
+    desc: 'AI agents, LLMs, Retrieval-Augmented Generation (RAG), and business workflow automation.',
     status: 'Perspective theme · Articles added after editorial review',
     kind: 'ai',
   },
   {
     id: 'understandable-systems',
     category: 'SOFTWARE ENGINEERING',
-    title: 'Building software systems that remain clear as they grow',
-    desc: 'Examining modular architecture, clean APIs, automated testing, system integrations and long-term maintainability.',
+    title: 'Designing software systems that remain understandable as organisations grow',
+    desc: 'API-first architecture, clean modular boundaries, system integrations, and scalable SaaS delivery.',
     status: 'Perspective theme · Articles added after editorial review',
     kind: 'engineering',
   },
   {
     id: 'dependable-cloud',
-    category: 'SECURITY & CLOUD',
-    title: 'What makes a digital platform dependable in production',
-    desc: 'Looking at secure-by-design development, identity and access foundations, cloud delivery and operational resilience.',
+    category: 'CYBERSECURITY & CLOUD',
+    title: 'Building secure and scalable cloud applications from day one',
+    desc: 'Application security, identity and access management, containerisation, CI/CD, and resilience.',
     status: 'Perspective theme · Articles added after editorial review',
     kind: 'security',
   },
   {
     id: 'decision-data',
-    category: 'DATA & DIGITAL GROWTH',
-    title: 'Turning operational data and digital channels into clarity',
-    desc: 'Exploring practical analytics, search discoverability, user journeys and grounded digital transformation.',
+    category: 'DATA & DIGITAL TRANSFORMATION',
+    title: 'Turning business data and digital channels into actionable insights',
+    desc: 'Data engineering, business intelligence, search visibility, and practical technology adoption.',
     status: 'Perspective theme · Articles added after editorial review',
     kind: 'data',
   },
 ]
 
+export const faqs: FaqItem[] = [
+  {
+    question: 'What does Zentaro Technologies do?',
+    answer:
+      'Zentaro Technologies provides integrated digital engineering and technology solutions across AI & intelligent systems, custom software development, data & analytics, cybersecurity, cloud & DevOps, digital growth, and design & consulting.',
+  },
+  {
+    question: 'Does Zentaro develop custom software and SaaS platforms?',
+    answer:
+      'Yes. Our software engineering offering covers custom web and mobile applications, enterprise portals, backend APIs, POS systems, booking platforms, workflow tools, legacy modernisation, and scalable SaaS products.',
+  },
+  {
+    question: 'Can Zentaro integrate AI into existing business systems?',
+    answer:
+      'AI integration is a core service area. Applications include RAG knowledge assistants, document processing, intelligent search, AI-powered workflows, and LLM integrations connected cleanly with human review.',
+  },
+  {
+    question: 'Does Zentaro work with startups and SMEs?',
+    answer:
+      'Startups, entrepreneurs, and SMEs are key intended customer segments alongside growing businesses, established organisations, and enterprise teams.',
+  },
+  {
+    question: 'Can I request a customised solution?',
+    answer:
+      'Yes. Project enquiries can be submitted with details about your business requirements, operational constraints, and expected outcomes so we can tailor a practical architecture.',
+  },
+  {
+    question: 'Does Zentaro provide ongoing support after launch?',
+    answer:
+      'Ongoing maintenance, monitoring, optimisation, and continuous improvement are part of our delivery framework, with exact support scopes defined in each project agreement.',
+  },
+  {
+    question: 'How do I start a project?',
+    answer:
+      'Submit a project enquiry through the website with your contact details and a brief description of the challenge you want to solve, and our team will respond to arrange a discovery discussion.',
+  },
+]
+
+export const careersPotentialAreas = [
+  'AI & Machine Learning',
+  'Software Engineering',
+  'Web & Mobile Development',
+  'Data Engineering & Analytics',
+  'Cloud & DevOps',
+  'Cybersecurity',
+  'UI/UX & Product Design',
+  'Digital Marketing',
+]
+
+export const partnershipCategories = [
+  'Technology partnerships',
+  'Software development partnerships',
+  'Business solution partnerships',
+  'Implementation partnerships',
+  'Strategic collaborations',
+  'Client and delivery partnerships',
+]
+
 export const stickyAnchors = [
-  { label: 'Industries', href: '#industries' },
-  { label: 'Capabilities', href: '#capabilities' },
+  { label: 'Overview', href: '#about' },
   { label: 'Philosophy', href: '#principles' },
+  { label: 'Why Zentaro', href: '#why-zentaro' },
   { label: 'Approach', href: '#approach' },
-  { label: 'Working Concepts', href: '#work' },
+  { label: 'Expertise', href: '#technology' },
   { label: 'Leadership', href: '#leadership' },
-  { label: 'Insights', href: '#insights' },
+  { label: 'FAQ', href: '#faq' },
 ]
 
 export interface SearchCatalogItem {
@@ -520,14 +911,14 @@ export const searchCatalog: SearchCatalogItem[] = [
     href: '#industries',
     industryIndex: idx,
   })),
-  ...projects.map((p) => ({
-    title: p.title,
-    group: 'Concept',
-    detail: p.desc,
-    href: '#work',
+  ...conceptHighlights.map((h) => ({
+    title: h.title,
+    group: 'Highlight',
+    detail: h.summary,
+    href: h.href,
   })),
   ...principles.map((pr) => ({
-    title: `${pr.name} — ${pr.title}`,
+    title: `${pr.name} | ${pr.title}`,
     group: 'Philosophy',
     detail: pr.description,
     href: '#principles',
@@ -535,20 +926,32 @@ export const searchCatalog: SearchCatalogItem[] = [
   {
     title: 'Founding Leadership',
     group: 'Company',
-    detail: 'Arudkumaran Vengadeswaran (CEO), Ravichandran Harini (CTO), Shehani Lakshika Chandrakumar (CISO)',
+    detail: 'Leadership team, responsibilities, and confirmed profiles',
     href: '#leadership',
   },
   {
-    title: 'Insights & Editorial Articles',
+    title: 'Insights & Engineering Perspectives',
     group: 'Editorial',
-    detail: 'Read published engineering perspectives across AI, software, security, and data',
+    detail: 'Read published engineering perspectives across AI, software, security, cloud, and data',
     href: '/insights',
   },
   {
-    title: 'Technology Landscape',
-    group: 'Stack',
-    detail: 'Python, React, TypeScript, Node.js, ASP.NET Core, PostgreSQL, Docker, CI/CD',
+    title: 'Technical Expertise & Stack',
+    group: 'Expertise',
+    detail: 'AI agents, RAG, API-first architecture, microservices, SaaS, Docker & Kubernetes, CI/CD',
     href: '#technology',
+  },
+  {
+    title: 'Why Choose Zentaro & Objectives',
+    group: 'Company',
+    detail: 'Integrated capabilities, business-oriented engineering, company objectives, and audience fit',
+    href: '#why-zentaro',
+  },
+  {
+    title: 'Frequently Asked Questions',
+    group: 'Support',
+    detail: 'Common questions on custom software, AI integration, startup fit, ongoing support, and onboarding',
+    href: '#faq',
   },
 ]
 

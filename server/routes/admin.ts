@@ -8,12 +8,13 @@ import { serverConfig } from '../config.ts'
 import { db } from '../db.ts'
 import { requireAdmin, type AuthedRequest } from '../middleware.ts'
 import {
+  countWords,
   estimateReadingTimeMinutes,
   sanitizeRichText,
   slugify,
   verifyImageMagicBytes,
 } from '../security.ts'
-import { attachTags, type ArticleRow } from './public.ts'
+import { ARTICLE_SELECT_SQL, attachTags, type ArticleRow, type AuthorRecord } from './public.ts'
 
 const router = Router()
 router.use(requireAdmin)
@@ -43,6 +44,22 @@ const galleryItemSchema = z.object({
   caption: z.string().trim().max(300).optional().default(''),
 })
 
+const IMAGE_POSITION_RE = /^(center|left|right|[0-9]{1,3}%)(\s+(center|top|bottom|[0-9]{1,3}%))?$/
+
+function sanitizeOptionalUrl(raw: string): string {
+  const val = raw.trim()
+  if (!val) return ''
+  try {
+    const parsed = new URL(val)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString()
+    }
+  } catch {
+    // Reject non-http URLs safely
+  }
+  return ''
+}
+
 const articleInputSchema = z.object({
   title: z.string().trim().min(3).max(200),
   slug: z.string().trim().max(120).optional().default(''),
@@ -53,9 +70,16 @@ const articleInputSchema = z.object({
   featured_image_url: z.string().trim().max(500).optional().default(''),
   featured_image_alt: z.string().trim().max(240).optional().default(''),
   featured_image_caption: z.string().trim().max(300).optional().default(''),
+  featured_image_position: z
+    .string()
+    .trim()
+    .regex(IMAGE_POSITION_RE, 'Invalid image focal position')
+    .optional()
+    .default('center center'),
   gallery: z.array(galleryItemSchema).max(12).optional().default([]),
   category_id: z.number().int().positive().nullable().optional().default(null),
   tags: z.array(z.string().trim().min(1).max(60)).max(15).optional().default([]),
+  author_id: z.number().int().positive().nullable().optional().default(null),
   author_name: z.string().trim().min(2).max(120),
   author_role: z.string().trim().max(140).optional().default(''),
   author_avatar: z.string().trim().max(500).optional().default(''),
@@ -65,6 +89,31 @@ const articleInputSchema = z.object({
   published_at: z.string().trim().max(60).nullable().optional().default(null),
   scheduled_for: z.string().trim().max(60).nullable().optional().default(null),
 })
+
+function resolveArticleAuthor(authorId: number | null, authorName: string, authorRole: string, authorAvatar: string) {
+  let row: AuthorRecord | undefined
+  if (authorId) {
+    row = db.prepare('SELECT * FROM authors WHERE id = ?').get(authorId) as AuthorRecord | undefined
+  } else if (authorName) {
+    row = db.prepare('SELECT * FROM authors WHERE LOWER(name) = LOWER(?)').get(authorName.trim()) as
+      | AuthorRecord
+      | undefined
+  }
+  if (row) {
+    return {
+      author_id: row.id,
+      author_name: row.name,
+      author_role: authorRole || row.designation,
+      author_avatar: authorAvatar || row.avatar_url,
+    }
+  }
+  return {
+    author_id: null,
+    author_name: authorName,
+    author_role: authorRole,
+    author_avatar: authorAvatar,
+  }
+}
 
 function ensureUniqueSlug(desired: string, excludeId?: number): string {
   const base = slugify(desired) || `article-${Date.now()}`
@@ -120,9 +169,7 @@ router.get('/articles', (req, res) => {
 
   const rows = db
     .prepare(
-      `SELECT a.*, c.name as category_name, c.slug as category_slug
-       FROM articles a
-       LEFT JOIN categories c ON c.id = a.category_id
+      `${ARTICLE_SELECT_SQL}
        WHERE ${conditions.join(' AND ')}
        ORDER BY a.updated_at DESC, a.id DESC`,
     )
@@ -135,9 +182,7 @@ router.get('/articles/:id', (req, res) => {
   const id = Number(req.params.id)
   const row = db
     .prepare(
-      `SELECT a.*, c.name as category_name, c.slug as category_slug
-       FROM articles a
-       LEFT JOIN categories c ON c.id = a.category_id
+      `${ARTICLE_SELECT_SQL}
        WHERE a.id = ?`,
     )
     .get(id) as unknown as ArticleRow | undefined
@@ -164,7 +209,9 @@ router.post('/articles', (req: AuthedRequest, res) => {
   const data = parsed.data
   const cleanHtml = sanitizeRichText(data.content_html)
   const slug = ensureUniqueSlug(data.slug || data.title)
+  const wordCount = countWords(cleanHtml)
   const readTime = estimateReadingTimeMinutes(cleanHtml)
+  const resolvedAuthor = resolveArticleAuthor(data.author_id, data.author_name, data.author_role, data.author_avatar)
   const publishedAt =
     data.status === 'published' ? data.published_at || new Date().toISOString() : data.published_at || null
 
@@ -176,10 +223,10 @@ router.post('/articles', (req: AuthedRequest, res) => {
     .prepare(
       `INSERT INTO articles (
         title, slug, excerpt, content_html, status, featured,
-        featured_image_url, featured_image_alt, featured_image_caption, gallery_json,
-        category_id, author_name, author_role, author_avatar, reading_time_minutes,
+        featured_image_url, featured_image_alt, featured_image_caption, featured_image_position, gallery_json,
+        category_id, author_id, author_name, author_role, author_avatar, word_count, reading_time_minutes,
         seo_title, seo_description, canonical_url, published_at, scheduled_for
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       data.title,
@@ -191,11 +238,14 @@ router.post('/articles', (req: AuthedRequest, res) => {
       data.featured_image_url,
       data.featured_image_alt,
       data.featured_image_caption,
+      data.featured_image_position,
       JSON.stringify(data.gallery),
       data.category_id,
-      data.author_name,
-      data.author_role,
-      data.author_avatar,
+      resolvedAuthor.author_id,
+      resolvedAuthor.author_name,
+      resolvedAuthor.author_role,
+      resolvedAuthor.author_avatar,
+      wordCount,
       readTime,
       data.seo_title || data.title,
       data.seo_description || data.excerpt,
@@ -212,10 +262,7 @@ router.post('/articles', (req: AuthedRequest, res) => {
   ).run(articleId, data.title, cleanHtml, data.status, req.user?.email ?? 'admin')
 
   const created = db
-    .prepare(
-      `SELECT a.*, c.name as category_name, c.slug as category_slug
-       FROM articles a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?`,
-    )
+    .prepare(`${ARTICLE_SELECT_SQL} WHERE a.id = ?`)
     .get(articleId) as unknown as ArticleRow
 
   res.status(201).json({ article: attachTags([created])[0] })
@@ -240,7 +287,9 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
   const data = parsed.data
   const cleanHtml = sanitizeRichText(data.content_html)
   const slug = ensureUniqueSlug(data.slug || data.title, id)
+  const wordCount = countWords(cleanHtml)
   const readTime = estimateReadingTimeMinutes(cleanHtml)
+  const resolvedAuthor = resolveArticleAuthor(data.author_id, data.author_name, data.author_role, data.author_avatar)
   const publishedAt =
     data.status === 'published'
       ? data.published_at || existing.published_at || new Date().toISOString()
@@ -253,8 +302,8 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
   db.prepare(
     `UPDATE articles SET
       title = ?, slug = ?, excerpt = ?, content_html = ?, status = ?, featured = ?,
-      featured_image_url = ?, featured_image_alt = ?, featured_image_caption = ?, gallery_json = ?,
-      category_id = ?, author_name = ?, author_role = ?, author_avatar = ?, reading_time_minutes = ?,
+      featured_image_url = ?, featured_image_alt = ?, featured_image_caption = ?, featured_image_position = ?, gallery_json = ?,
+      category_id = ?, author_id = ?, author_name = ?, author_role = ?, author_avatar = ?, word_count = ?, reading_time_minutes = ?,
       seo_title = ?, seo_description = ?, canonical_url = ?, published_at = ?, scheduled_for = ?,
       updated_at = datetime('now')
      WHERE id = ?`,
@@ -268,11 +317,14 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
     data.featured_image_url,
     data.featured_image_alt,
     data.featured_image_caption,
+    data.featured_image_position,
     JSON.stringify(data.gallery),
     data.category_id,
-    data.author_name,
-    data.author_role,
-    data.author_avatar,
+    resolvedAuthor.author_id,
+    resolvedAuthor.author_name,
+    resolvedAuthor.author_role,
+    resolvedAuthor.author_avatar,
+    wordCount,
     readTime,
     data.seo_title || data.title,
     data.seo_description || data.excerpt,
@@ -289,10 +341,7 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
   ).run(id, data.title, cleanHtml, data.status, req.user?.email ?? 'admin')
 
   const updated = db
-    .prepare(
-      `SELECT a.*, c.name as category_name, c.slug as category_slug
-       FROM articles a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?`,
-    )
+    .prepare(`${ARTICLE_SELECT_SQL} WHERE a.id = ?`)
     .get(id) as unknown as ArticleRow
 
   res.json({ article: attachTags([updated])[0] })
@@ -331,6 +380,140 @@ router.delete('/articles/:id', (req, res) => {
   const info = db.prepare('DELETE FROM articles WHERE id = ?').run(id)
   if (info.changes === 0) {
     res.status(404).json({ error: 'Article not found' })
+    return
+  }
+  res.json({ ok: true })
+})
+
+// Authors
+const authorInputSchema = z.object({
+  name: z.string().trim().min(2, 'Enter the author full name').max(120),
+  designation: z.string().trim().max(160).optional().default(''),
+  avatar_url: z.string().trim().max(500).optional().default(''),
+  biography: z.string().trim().max(2500).optional().default(''),
+  expertise: z.string().trim().max(500).optional().default(''),
+  background: z.string().trim().max(1500).optional().default(''),
+  linkedin_url: z.string().trim().max(500).optional().default(''),
+  website_url: z.string().trim().max(500).optional().default(''),
+})
+
+function ensureUniqueAuthorSlug(name: string, excludeId?: number): string {
+  const base = slugify(name) || `author-${Date.now()}`
+  let candidate = base
+  let counter = 2
+  while (true) {
+    const existing = db
+      .prepare('SELECT id FROM authors WHERE slug = ? AND id != ?')
+      .get(candidate, excludeId ?? -1) as { id: number } | undefined
+    if (!existing) return candidate
+    candidate = `${base}-${counter}`
+    counter += 1
+  }
+}
+
+router.get('/authors', (_req, res) => {
+  const authors = db.prepare('SELECT * FROM authors ORDER BY id ASC').all() as unknown as AuthorRecord[]
+  const articles = db
+    .prepare('SELECT id, author_id, title, slug, status FROM articles WHERE author_id IS NOT NULL ORDER BY updated_at DESC')
+    .all() as Array<{ id: number; author_id: number; title: string; slug: string; status: string }>
+
+  const byAuthor = new Map<number, Array<{ id: number; title: string; slug: string; status: string }>>()
+  for (const a of articles) {
+    const list = byAuthor.get(a.author_id) ?? []
+    list.push({ id: a.id, title: a.title, slug: a.slug, status: a.status })
+    byAuthor.set(a.author_id, list)
+  }
+
+  res.json({
+    authors: authors.map((au) => ({
+      ...au,
+      articles: byAuthor.get(au.id) ?? [],
+    })),
+  })
+})
+
+router.post('/authors', (req, res) => {
+  const parsed = authorInputSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid author details' })
+    return
+  }
+  const d = parsed.data
+  const slug = ensureUniqueAuthorSlug(d.name)
+  try {
+    const result = db
+      .prepare(
+        `INSERT INTO authors (name, slug, designation, avatar_url, biography, expertise, background, linkedin_url, website_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        d.name,
+        slug,
+        d.designation,
+        d.avatar_url,
+        d.biography,
+        d.expertise,
+        d.background,
+        sanitizeOptionalUrl(d.linkedin_url),
+        sanitizeOptionalUrl(d.website_url),
+      )
+    const author = db.prepare('SELECT * FROM authors WHERE id = ?').get(Number(result.lastInsertRowid))
+    res.status(201).json({ author })
+  } catch {
+    res.status(409).json({ error: 'An author with that name already exists.' })
+  }
+})
+
+router.put('/authors/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const existing = db.prepare('SELECT * FROM authors WHERE id = ?').get(id) as AuthorRecord | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Author not found' })
+    return
+  }
+  const parsed = authorInputSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid author details' })
+    return
+  }
+  const d = parsed.data
+  const slug = ensureUniqueAuthorSlug(d.name, id)
+  try {
+    db.prepare(
+      `UPDATE authors SET
+         name = ?, slug = ?, designation = ?, avatar_url = ?, biography = ?,
+         expertise = ?, background = ?, linkedin_url = ?, website_url = ?,
+         updated_at = datetime('now')
+       WHERE id = ?`,
+    ).run(
+      d.name,
+      slug,
+      d.designation,
+      d.avatar_url,
+      d.biography,
+      d.expertise,
+      d.background,
+      sanitizeOptionalUrl(d.linkedin_url),
+      sanitizeOptionalUrl(d.website_url),
+      id,
+    )
+    // Sync linked articles so updated designation/avatar/name propagate consistently
+    db.prepare(
+      `UPDATE articles SET author_name = ?, author_role = ?, author_avatar = ? WHERE author_id = ?`,
+    ).run(d.name, d.designation, d.avatar_url, id)
+
+    const updated = db.prepare('SELECT * FROM authors WHERE id = ?').get(id)
+    res.json({ author: updated })
+  } catch {
+    res.status(409).json({ error: 'An author with that name already exists.' })
+  }
+})
+
+router.delete('/authors/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const info = db.prepare('DELETE FROM authors WHERE id = ?').run(id)
+  if (info.changes === 0) {
+    res.status(404).json({ error: 'Author not found' })
     return
   }
   res.json({ ok: true })
@@ -442,8 +625,49 @@ router.delete('/media/:id', (req, res) => {
 })
 
 router.get('/enquiries', (_req, res) => {
-  const enquiries = db.prepare('SELECT * FROM enquiries ORDER BY id DESC LIMIT 100').all()
+  const enquiries = db
+    .prepare(
+      'SELECT id, name, email, company, company_website, industry, service, budget, timeline, preferred_contact, description, created_at FROM enquiries ORDER BY id DESC LIMIT 100',
+    )
+    .all()
   res.json({ enquiries })
+})
+
+router.get('/analytics', (_req, res) => {
+  const totalEvents = (db.prepare('SELECT COUNT(*) as c FROM analytics_events').get() as { c: number }).c
+  const last30DaysEvents = (
+    db
+      .prepare(`SELECT COUNT(*) as c FROM analytics_events WHERE created_at >= datetime('now', '-30 days')`)
+      .get() as { c: number }
+  ).c
+  const enquiryCount = (db.prepare('SELECT COUNT(*) as c FROM enquiries').get() as { c: number }).c
+  const byEvent = db
+    .prepare(
+      `SELECT event, COUNT(*) as count
+       FROM analytics_events
+       WHERE created_at >= datetime('now', '-30 days')
+       GROUP BY event
+       ORDER BY count DESC`,
+    )
+    .all()
+  const topPaths = db
+    .prepare(
+      `SELECT path, COUNT(*) as count
+       FROM analytics_events
+       WHERE event = 'page_view' AND created_at >= datetime('now', '-30 days')
+       GROUP BY path
+       ORDER BY count DESC
+       LIMIT 10`,
+    )
+    .all()
+
+  res.json({
+    totalEvents,
+    last30DaysEvents,
+    enquiryCount,
+    byEvent,
+    topPaths,
+  })
 })
 
 export default router
