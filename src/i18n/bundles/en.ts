@@ -144,7 +144,7 @@ export const enBundle: TranslationBundle = {
     capabilitiesSection: {
       heading: 'Solve the right problem. Build what fits.',
       subheading:
-        'Seven engineering disciplines connected under one architectural standard — built to turn operational bottlenecks into maintainable systems.',
+        'Seven engineering disciplines connected under one architectural standard, built to turn operational bottlenecks into maintainable systems.',
       tablistAria: 'Capabilities selector',
       outcomePrefix: 'Outcome:',
       discussCta: 'Discuss this capability',
@@ -198,7 +198,7 @@ export const enBundle: TranslationBundle = {
       photoCaption: 'Discover · Define · Design · Develop · Deliver · Evolve',
       techTitle: 'Technical expertise & engineering areas',
       techDisclaimer:
-        'Core disciplines and engineering practices Zentaro works with — representing areas of technical focus, not a claim of commercially deployed client work for every item.',
+        'Core disciplines and engineering practices Zentaro works with (representing areas of technical focus, not a claim of commercially deployed client work for every item).',
     },
     leadershipSection: {
       heading: 'The people behind Zentaro',
@@ -277,7 +277,7 @@ export const enBundle: TranslationBundle = {
         fixFields: 'Please review the highlighted fields before sending.',
         duplicateError: 'A similar enquiry was already submitted from this session.',
         submitErrorFallback: 'Unable to send your enquiry right now. Please try again shortly.',
-        submitSuccessFallback: 'Thank you — your project enquiry has been received.',
+        submitSuccessFallback: 'Thank you. Your project enquiry has been received.',
       },
     },
     footer: {
@@ -347,7 +347,7 @@ export const enBundle: TranslationBundle = {
       unavailableTitle: 'Article unavailable',
       backToInsights: 'Back to Insights',
       previewBannerPrefix: 'Preview mode (',
-      previewBannerMiddle: ') — visible only to authenticated editors.',
+      previewBannerMiddle: ') (visible only to authenticated editors).',
       previewBannerSuffix: '',
       returnToStudio: 'Return to CMS Studio',
       allInsights: 'All Insights',
@@ -505,7 +505,7 @@ export const enBundle: TranslationBundle = {
       practiceHeading: 'Potential Practice & Internship Areas',
       partnersHeading: 'Partnerships & Collaborations',
       partnersIntro:
-        'Zentaro welcomes structured collaboration with complementary organisations — listing named partner entities only with explicit authorisation:',
+        'Zentaro welcomes structured collaboration with complementary organisations, listing named partner entities only with explicit authorisation:',
       cta: 'Introduce Yourself',
     },
     notFound: {
@@ -546,25 +546,25 @@ export const enBundle: TranslationBundle = {
       savedNotice: 'Preferences saved.',
     },
     seo: {
-      homeTitle: 'Zentaro Technologies — Engineering Intelligence',
+      homeTitle: 'Zentaro Technologies | Engineering Intelligence',
       homeDescription:
         'Zentaro Technologies designs and engineers dependable digital products across applied AI, software platforms, data analytics, cybersecurity, cloud delivery, and digital experience.',
-      servicesTitle: 'Enterprise Engineering Capabilities — Zentaro Technologies',
+      servicesTitle: 'Enterprise Engineering Capabilities | Zentaro Technologies',
       servicesDescription:
         'Explore Zentaro Technologies engineering divisions across applied AI, software engineering, data, cybersecurity, cloud delivery, digital growth, and consulting.',
-      insightsTitle: 'Insights & Engineering Perspectives — Zentaro Technologies',
+      insightsTitle: 'Insights & Engineering Perspectives | Zentaro Technologies',
       insightsDescription:
         'Grounded essays and technical guides from Zentaro Technologies on applied AI, software architecture, cybersecurity, and operational data systems.',
-      privacyTitle: 'Privacy Policy — Zentaro Technologies',
+      privacyTitle: 'Privacy Policy | Zentaro Technologies',
       privacyDescription:
         'How Zentaro Technologies handles project enquiry submissions, strictly necessary cookies, optional engagement analytics, and user privacy rights.',
-      termsTitle: 'Terms & Conditions — Zentaro Technologies',
+      termsTitle: 'Terms & Conditions | Zentaro Technologies',
       termsDescription:
         'Website terms of use, intellectual property notice, working concept disclaimers, enquiry terms, and liability limitations for Zentaro Technologies.',
-      careersTitle: 'Careers & Collaboration — Zentaro Technologies',
+      careersTitle: 'Careers & Collaboration | Zentaro Technologies',
       careersDescription:
         'Practice areas, general applications, and technology partnership opportunities at Zentaro Technologies.',
-      notFoundTitle: 'Page Not Found (404) — Zentaro Technologies',
+      notFoundTitle: 'Page Not Found (404) | Zentaro Technologies',
       notFoundDescription: 'The requested page could not be found on Zentaro Technologies.',
     },
   },
@@ -642,7 +642,7 @@ export const enBundle: TranslationBundle = {
           'AI-enabled enterprise applications',
         ],
         value:
-          'Reduce manual effort across document processing, customer support, and search — while keeping verifiable sources and human oversight in place.',
+          'Reduce manual effort across document processing, customer support, and search, while keeping verifiable sources and human oversight in place.',
         imageAlt: 'Applied AI systems engineer reviewing retrieval pipelines and model evaluation metrics at dual studio displays',
         imageCaption: 'AI & Intelligent Systems',
       },
@@ -682,7 +682,7 @@ export const enBundle: TranslationBundle = {
           'Custom business applications',
         ],
         value:
-          'Deliver reliable, scalable business software — from POS and booking platforms to enterprise portals — that stays maintainable as requirements evolve.',
+          'Deliver reliable, scalable business software, from POS and booking platforms to enterprise portals, that stays maintainable as requirements evolve.',
         imageAlt: 'Two software engineers pair-programming application architecture at a studio workstation',
         imageCaption: 'Software & Platform Engineering',
       },
@@ -1144,7 +1144,7 @@ export const enBundle: TranslationBundle = {
       {
         id: 'ai-friction',
         category: 'AI & AUTOMATION',
-        title: 'Where AI removes operational friction — and where people must stay in control',
+        title: 'Where AI removes operational friction, and where people must stay in control',
         desc: 'AI agents, LLMs, Retrieval-Augmented Generation (RAG), and business workflow automation.',
         status: 'Perspective theme · Articles added after editorial review',
       },

@@ -111,7 +111,7 @@ function emptyDraft(): ArticlePayload {
 
 export default function AdminPage() {
   useSeoMeta({
-    title: 'Editorial CMS Studio — Zentaro Technologies',
+    title: 'Editorial CMS Studio | Zentaro Technologies',
     description: 'Authorised editorial management studio for Zentaro Technologies.',
     canonicalPath: '/admin',
     noindex: true,
@@ -897,7 +897,7 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <label>
-                      Alt text (descriptive summary — never filename)
+                      Alt text (descriptive summary, never filename)
                       <input
                         type="text"
                         value={form.featured_image_alt}

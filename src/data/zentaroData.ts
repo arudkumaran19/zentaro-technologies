@@ -177,7 +177,7 @@ export const services: ServiceCapability[] = [
       'AI-enabled enterprise applications',
     ],
     value:
-      'Reduce manual effort across document processing, customer support, and search—while keeping verifiable sources and human oversight in place.',
+      'Reduce manual effort across document processing, customer support, and search, while keeping verifiable sources and human oversight in place.',
     diagramKind: 'ai',
     image: '/images/capabilities/ai-systems.webp',
     imageSrcSet: '/images/capabilities/ai-systems-640w.webp 640w, /images/capabilities/ai-systems.webp 1200w',
@@ -223,7 +223,7 @@ export const services: ServiceCapability[] = [
       'Custom business applications',
     ],
     value:
-      'Deliver reliable, scalable business software—from POS and booking platforms to enterprise portals—that stays maintainable as requirements evolve.',
+      'Deliver reliable, scalable business software, from POS and booking platforms to enterprise portals, that stays maintainable as requirements evolve.',
     diagramKind: 'software',
     image: '/images/capabilities/software-engineering.webp',
     imageSrcSet:
@@ -788,7 +788,7 @@ export const insights: InsightTheme[] = [
   {
     id: 'ai-friction',
     category: 'AI & AUTOMATION',
-    title: 'Where AI removes operational friction—and where people must stay in control',
+    title: 'Where AI removes operational friction, and where people must stay in control',
     desc: 'AI agents, LLMs, Retrieval-Augmented Generation (RAG), and business workflow automation.',
     status: 'Perspective theme · Articles added after editorial review',
     kind: 'ai',
@@ -918,7 +918,7 @@ export const searchCatalog: SearchCatalogItem[] = [
     href: h.href,
   })),
   ...principles.map((pr) => ({
-    title: `${pr.name} — ${pr.title}`,
+    title: `${pr.name} | ${pr.title}`,
     group: 'Philosophy',
     detail: pr.description,
     href: '#principles',

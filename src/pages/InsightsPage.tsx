@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Clock, Globe, Search, Tag, X } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
@@ -9,11 +9,12 @@ import { findAuthorProfileUrl } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle, type CmsCategory, type CmsTag } from '../lib/api'
-import { SPRING_PILL } from '../lib/motion'
+import { EASE_EDITORIAL, scrollToTop, setupScrollReveal, SPRING_PILL } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 
 export default function InsightsPage() {
   const reducedMotion = Boolean(useReducedMotion())
+  const pageRef = useRef<HTMLDivElement>(null)
   const { locale, localizePath } = useI18n()
   const { ui } = useLocalizedData()
 
@@ -46,7 +47,7 @@ export default function InsightsPage() {
   }, [searchParams])
 
   useEffect(() => {
-    window.scrollTo({ top: 0 })
+    scrollToTop(true)
     Promise.all([cmsApi.getCategories(), cmsApi.getTags()])
       .then(([catRes, tagRes]) => {
         setCategories(catRes.categories)
@@ -121,17 +122,24 @@ export default function InsightsPage() {
     return articles.filter((a) => a.id !== featuredArticle.id)
   }, [articles, featuredArticle])
 
+  useEffect(
+    () => setupScrollReveal(pageRef.current, reducedMotion),
+    [reducedMotion, loading, selectedCategory, selectedTag, selectedAuthor, articles.length],
+  )
+
   return (
-    <div className="ent-shell">
+    <div className="ent-shell" ref={pageRef}>
       <Navbar />
 
       <main className="insights-hub">
         <section className="insights-hero surface-navy has-atmosphere">
           <SectionAtmosphere variant="navy-grid" />
           <div className="ent-container">
-            <span className="mono-badge">{ui.insightsPage.badge}</span>
-            <h1>{ui.insightsPage.heading}</h1>
-            <p className="insights-hero-sub">{ui.insightsPage.subheading}</p>
+            <div className="gsap-reveal-head">
+              <span className="mono-badge">{ui.insightsPage.badge}</span>
+              <h1>{ui.insightsPage.heading}</h1>
+              <p className="insights-hero-sub">{ui.insightsPage.subheading}</p>
+            </div>
 
             {locale !== 'en' && (
               <div className="insights-lang-notice" role="status">
@@ -217,187 +225,197 @@ export default function InsightsPage() {
             {loading && <div className="insights-state-box">{ui.insightsPage.loading}</div>}
             {error && <div className="insights-state-box error">{error}</div>}
 
-            {!loading &&
-              !error &&
-              featuredArticle &&
-              (() => {
-                const featuredAuthorUrl = findAuthorProfileUrl(featuredArticle.author_name)
-                return (
-                  <article className="featured-article-card">
-                    <Link
-                      className="featured-article-media"
-                      to={localizePath(`/insights/${featuredArticle.slug}`)}
-                      aria-label={`${ui.common.readArticle}: ${featuredArticle.title}`}
-                    >
-                      {featuredArticle.featured_image_url ? (
-                        <img
-                          src={featuredArticle.featured_image_url}
-                          alt={featuredArticle.featured_image_alt || featuredArticle.title}
-                          style={{ objectPosition: featuredArticle.featured_image_position || 'center center' }}
-                          width="1280"
-                          height="720"
-                          decoding="async"
-                        />
-                      ) : (
-                        <div className="featured-article-cover">
-                          <span className="mono-badge">{ui.insightsPage.featuredBadge}</span>
-                          <strong>{featuredArticle.category_name || ui.insightsPage.featuredTitleDefault}</strong>
-                        </div>
-                      )}
-                    </Link>
-                    <div className="featured-article-content">
-                      <div className="featured-article-meta">
-                        <span className="mono-badge">
-                          {featuredArticle.category_name || ui.insightsPage.defaultCategory}
-                        </span>
-                        <span className="mono-text">
-                          <Clock size={13} aria-hidden="true" /> {featuredArticle.reading_time_minutes}{' '}
-                          {ui.common.minRead}
-                        </span>
-                      </div>
-                      <h2>
-                        <Link to={localizePath(`/insights/${featuredArticle.slug}`)} className="ent-cms-title-link">
-                          {featuredArticle.title}
-                        </Link>
-                      </h2>
-                      <p>{featuredArticle.excerpt}</p>
-                      <div className="featured-article-author">
-                        <img
-                          src={featuredArticle.author_avatar || '/images/zentaro-mark.webp'}
-                          alt={featuredArticle.author_name}
-                          width="40"
-                          height="40"
-                          decoding="async"
-                        />
-                        <div>
-                          {featuredArticle.author?.slug ? (
-                            <button
-                              type="button"
-                              className="author-profile-link author-filter-link"
-                              onClick={() => updateAuthorFilter(featuredArticle.author!.slug)}
-                            >
-                              <strong>{featuredArticle.author_name}</strong>
-                            </button>
-                          ) : featuredAuthorUrl ? (
-                            <a
-                              href={featuredAuthorUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="author-profile-link"
-                            >
-                              <strong>{featuredArticle.author_name}</strong>
-                            </a>
-                          ) : (
-                            <Link to={`${localizePath('/')}#leadership`} className="author-profile-link">
-                              <strong>{featuredArticle.author_name}</strong>
-                            </Link>
-                          )}
-                          {featuredArticle.author_role && <small>{featuredArticle.author_role}</small>}
-                        </div>
-                      </div>
-                      <Link className="ent-pill-primary" to={localizePath(`/insights/${featuredArticle.slug}`)}>
-                        {ui.insightsPage.readArticle} <ArrowRight size={15} aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </article>
-                )
-              })()}
-
-            {!loading && !error && remainingArticles.length > 0 && (
-              <>
-                {featuredArticle && <h2 className="insights-grid-heading">{ui.insightsPage.morePerspectives}</h2>}
-                <div className="insights-archive-grid">
-                  {remainingArticles.map((article) => {
-                    const authorUrl = findAuthorProfileUrl(article.author_name)
-                    return (
-                      <article className="archive-article-card" key={article.id}>
-                        {article.featured_image_url && (
+            {!loading && !error && (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`${selectedCategory}:${selectedTag}:${selectedAuthor}:${searchQuery.trim()}:${isLatestFilter}`}
+                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_EDITORIAL }}
+                >
+                  {featuredArticle &&
+                    (() => {
+                      const featuredAuthorUrl = findAuthorProfileUrl(featuredArticle.author_name)
+                      return (
+                        <article className="featured-article-card gsap-reveal-head">
                           <Link
-                            className="archive-card-thumb"
-                            to={localizePath(`/insights/${article.slug}`)}
-                            aria-label={`${ui.common.readArticle}: ${article.title}`}
+                            className="featured-article-media gsap-reveal-media"
+                            to={localizePath(`/insights/${featuredArticle.slug}`)}
+                            aria-label={`${ui.common.readArticle}: ${featuredArticle.title}`}
                           >
-                            <img
-                              src={article.featured_image_url}
-                              alt={article.featured_image_alt || article.title}
-                              style={{ objectPosition: article.featured_image_position || 'center center' }}
-                              width="1280"
-                              height="720"
-                              loading="lazy"
-                              decoding="async"
-                            />
-                          </Link>
-                        )}
-                        <div className="archive-card-inner">
-                          <div className="archive-card-meta">
-                            <span className="mono-badge">{article.category_name || ui.insightsPage.defaultCategory}</span>
-                            <span className="mono-text">
-                              {article.reading_time_minutes} {ui.common.minRead}
-                            </span>
-                          </div>
-                          <h3>
-                            <Link to={localizePath(`/insights/${article.slug}`)} className="ent-cms-title-link">
-                              {article.title}
-                            </Link>
-                          </h3>
-                          <p>{article.excerpt}</p>
-                          <div className="archive-card-footer">
-                            <div className="ent-author-chip compact">
+                            {featuredArticle.featured_image_url ? (
                               <img
-                                src={article.author_avatar || '/images/zentaro-mark.webp'}
-                                alt={article.author_name}
-                                width="24"
-                                height="24"
-                                loading="lazy"
+                                src={featuredArticle.featured_image_url}
+                                alt={featuredArticle.featured_image_alt || featuredArticle.title}
+                                style={{ objectPosition: featuredArticle.featured_image_position || 'center center' }}
+                                width="1280"
+                                height="720"
                                 decoding="async"
                               />
-                              <div className="ent-author-meta">
-                                {article.author?.slug ? (
+                            ) : (
+                              <div className="featured-article-cover">
+                                <span className="mono-badge">{ui.insightsPage.featuredBadge}</span>
+                                <strong>{featuredArticle.category_name || ui.insightsPage.featuredTitleDefault}</strong>
+                              </div>
+                            )}
+                          </Link>
+                          <div className="featured-article-content">
+                            <div className="featured-article-meta">
+                              <span className="mono-badge">
+                                {featuredArticle.category_name || ui.insightsPage.defaultCategory}
+                              </span>
+                              <span className="mono-text">
+                                <Clock size={13} aria-hidden="true" /> {featuredArticle.reading_time_minutes}{' '}
+                                {ui.common.minRead}
+                              </span>
+                            </div>
+                            <h2>
+                              <Link to={localizePath(`/insights/${featuredArticle.slug}`)} className="ent-cms-title-link">
+                                {featuredArticle.title}
+                              </Link>
+                            </h2>
+                            <p>{featuredArticle.excerpt}</p>
+                            <div className="featured-article-author">
+                              <img
+                                src={featuredArticle.author_avatar || '/images/zentaro-mark.webp'}
+                                alt={featuredArticle.author_name}
+                                width="40"
+                                height="40"
+                                decoding="async"
+                              />
+                              <div>
+                                {featuredArticle.author?.slug ? (
                                   <button
                                     type="button"
-                                    className="author-filter-link"
-                                    onClick={() => updateAuthorFilter(article.author!.slug)}
+                                    className="author-profile-link author-filter-link"
+                                    onClick={() => updateAuthorFilter(featuredArticle.author!.slug)}
                                   >
-                                    {article.author_name}
+                                    <strong>{featuredArticle.author_name}</strong>
                                   </button>
-                                ) : authorUrl ? (
-                                  <a href={authorUrl} target="_blank" rel="noopener noreferrer">
-                                    {article.author_name}
+                                ) : featuredAuthorUrl ? (
+                                  <a
+                                    href={featuredAuthorUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="author-profile-link"
+                                  >
+                                    <strong>{featuredArticle.author_name}</strong>
                                   </a>
                                 ) : (
-                                  <Link to={`${localizePath('/')}#leadership`}>{article.author_name}</Link>
+                                  <Link to={`${localizePath('/')}#leadership`} className="author-profile-link">
+                                    <strong>{featuredArticle.author_name}</strong>
+                                  </Link>
                                 )}
+                                {featuredArticle.author_role && <small>{featuredArticle.author_role}</small>}
                               </div>
                             </div>
-                            <Link className="archive-read-cta" to={localizePath(`/insights/${article.slug}`)}>
-                              {ui.insightsPage.readArrow} <ArrowRight size={14} aria-hidden="true" />
+                            <Link className="ent-pill-primary" to={localizePath(`/insights/${featuredArticle.slug}`)}>
+                              {ui.insightsPage.readArticle} <ArrowRight size={15} aria-hidden="true" />
                             </Link>
                           </div>
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              </>
-            )}
+                        </article>
+                      )
+                    })()}
 
-            {!loading && !error && articles.length === 0 && (
-              <div className="insights-state-box">
-                <h3>{ui.insightsPage.noMatchTitle}</h3>
-                <p>{ui.insightsPage.noMatchDesc}</p>
-                <button
-                  type="button"
-                  className="ent-pill-outline-dark"
-                  onClick={() => {
-                    setSearchQuery('')
-                    updateAuthorFilter('')
-                    updateCategoryFilter('all')
-                    updateTagFilter('')
-                  }}
-                >
-                  {ui.insightsPage.resetFilters}
-                </button>
-              </div>
+                  {remainingArticles.length > 0 && (
+                    <>
+                      {featuredArticle && <h2 className="insights-grid-heading gsap-reveal-head">{ui.insightsPage.morePerspectives}</h2>}
+                      <div className="insights-archive-grid gsap-reveal-group">
+                        {remainingArticles.map((article) => {
+                          const authorUrl = findAuthorProfileUrl(article.author_name)
+                          return (
+                            <article className="archive-article-card" key={article.id}>
+                              {article.featured_image_url && (
+                                <Link
+                                  className="archive-card-thumb"
+                                  to={localizePath(`/insights/${article.slug}`)}
+                                  aria-label={`${ui.common.readArticle}: ${article.title}`}
+                                >
+                                  <img
+                                    src={article.featured_image_url}
+                                    alt={article.featured_image_alt || article.title}
+                                    style={{ objectPosition: article.featured_image_position || 'center center' }}
+                                    width="1280"
+                                    height="720"
+                                    loading="lazy"
+                                    decoding="async"
+                                  />
+                                </Link>
+                              )}
+                              <div className="archive-card-inner">
+                                <div className="archive-card-meta">
+                                  <span className="mono-badge">{article.category_name || ui.insightsPage.defaultCategory}</span>
+                                  <span className="mono-text">
+                                    {article.reading_time_minutes} {ui.common.minRead}
+                                  </span>
+                                </div>
+                                <h3>
+                                  <Link to={localizePath(`/insights/${article.slug}`)} className="ent-cms-title-link">
+                                    {article.title}
+                                  </Link>
+                                </h3>
+                                <p>{article.excerpt}</p>
+                                <div className="archive-card-footer">
+                                  <div className="ent-author-chip compact">
+                                    <img
+                                      src={article.author_avatar || '/images/zentaro-mark.webp'}
+                                      alt={article.author_name}
+                                      width="24"
+                                      height="24"
+                                      loading="lazy"
+                                      decoding="async"
+                                    />
+                                    <div className="ent-author-meta">
+                                      {article.author?.slug ? (
+                                        <button
+                                          type="button"
+                                          className="author-filter-link"
+                                          onClick={() => updateAuthorFilter(article.author!.slug)}
+                                        >
+                                          {article.author_name}
+                                        </button>
+                                      ) : authorUrl ? (
+                                        <a href={authorUrl} target="_blank" rel="noopener noreferrer">
+                                          {article.author_name}
+                                        </a>
+                                      ) : (
+                                        <Link to={`${localizePath('/')}#leadership`}>{article.author_name}</Link>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <Link className="archive-read-cta" to={localizePath(`/insights/${article.slug}`)}>
+                                    {ui.insightsPage.readArrow} <ArrowRight size={14} aria-hidden="true" />
+                                  </Link>
+                                </div>
+                              </div>
+                            </article>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )}
+
+                  {articles.length === 0 && (
+                    <div className="insights-state-box">
+                      <h3>{ui.insightsPage.noMatchTitle}</h3>
+                      <p>{ui.insightsPage.noMatchDesc}</p>
+                      <button
+                        type="button"
+                        className="ent-pill-outline-dark"
+                        onClick={() => {
+                          setSearchQuery('')
+                          updateAuthorFilter('')
+                          updateCategoryFilter('all')
+                          updateTagFilter('')
+                        }}
+                      >
+                        {ui.insightsPage.resetFilters}
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
             )}
           </div>
         </section>

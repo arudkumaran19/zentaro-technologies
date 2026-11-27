@@ -91,6 +91,7 @@ export default function HomePage({
   const [heroPaused, setHeroPaused] = useState(false)
   const [capabilityPaused, setCapabilityPaused] = useState(true)
   const [activeAnchor, setActiveAnchor] = useState('#about')
+  const [activeFaq, setActiveFaq] = useState<number | null>(null)
 
   const [cmsArticles, setCmsArticles] = useState<CmsArticle[]>([])
   const [articlesLoaded, setArticlesLoaded] = useState(false)
@@ -147,8 +148,8 @@ export default function HomePage({
     return () => window.clearInterval(timer)
   }, [capabilityPaused, reducedMotion, setActiveCapability, services.length])
 
-  // Restrained GSAP scroll entrance choreography
-  useEffect(() => setupScrollReveal(pageRef.current, reducedMotion), [reducedMotion])
+  // Restrained GSAP + IntersectionObserver scroll entrance choreography
+  useEffect(() => setupScrollReveal(pageRef.current, reducedMotion), [reducedMotion, articlesLoaded])
 
   // Sticky sub-nav deterministic active section tracker (syncs with distinct in-page anchors)
   useEffect(() => {
@@ -346,21 +347,38 @@ export default function HomePage({
 
           <div className="ent-hero-inner">
             <div className="ent-hero-copy">
-              <AnimatePresence mode="wait">
+              <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={currentHero.id}
                   initial={reducedMotion ? false : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-                  transition={{ duration: 0.4, ease: EASE_EDITORIAL }}
+                  transition={{ duration: 0.36, ease: EASE_EDITORIAL }}
                 >
-                  <h1 className="ent-hero-title">
+                  <motion.h1
+                    className="ent-hero-title"
+                    initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.38, ease: EASE_EDITORIAL }}
+                  >
                     {currentHero.headlineTop}
                     <br />
                     <span>{currentHero.headlineBottom}</span>
-                  </h1>
-                  <p className="ent-hero-summary">{currentHero.summary}</p>
-                  <div className="ent-hero-actions">
+                  </motion.h1>
+                  <motion.p
+                    className="ent-hero-summary"
+                    initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.38, delay: 0.05, ease: EASE_EDITORIAL }}
+                  >
+                    {currentHero.summary}
+                  </motion.p>
+                  <motion.div
+                    className="ent-hero-actions"
+                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.38, delay: 0.09, ease: EASE_EDITORIAL }}
+                  >
                     <a
                       className="ent-pill-primary hero-primary-cta"
                       href={currentHero.primaryHref}
@@ -397,7 +415,7 @@ export default function HomePage({
                         {currentHero.secondaryLabel}
                       </Link>
                     )}
-                  </div>
+                  </motion.div>
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -504,10 +522,10 @@ export default function HomePage({
           {/* 2. PORCELAIN CENTERED THESIS + WHO ZENTARO SERVES + CONCEPT HIGHLIGHTS */}
           <section className="ent-thesis-section surface-porcelain has-atmosphere" id="about">
             <SectionAtmosphere variant="porcelain-grid" />
-            <div className="ent-container ent-thesis-center">
+            <div className="ent-container ent-thesis-center gsap-reveal-head">
               <h2>{site.supportingTagline}</h2>
               <p className="ent-thesis-lead">{site.valueProposition}</p>
-              <p className="ent-thesis-body">{site.extendedIntro}</p>
+              <p className="ent-thesis-body gsap-reveal-text">{site.extendedIntro}</p>
               <a
                 className="ent-pill-primary"
                 href="#capabilities"
@@ -594,7 +612,7 @@ export default function HomePage({
                 <p className="ent-footnote">{ui.industriesSection.imageCaption}</p>
               </div>
 
-              <div className="ent-industries-accordion">
+              <div className="ent-industries-accordion gsap-reveal-group">
                 {industries.map((item, idx) => {
                   const Icon = item.icon
                   const isOpen = activeIndustry === idx
@@ -669,7 +687,7 @@ export default function HomePage({
           <section className="ent-section ent-chapter-stage surface-mist has-atmosphere" id="capabilities">
             <SectionAtmosphere variant="cobalt-horizon" />
             <div className="ent-container">
-              <div className="ent-center-head">
+              <div className="ent-center-head gsap-reveal-head">
                 <h2>{ui.capabilitiesSection.heading}</h2>
                 <p>{ui.capabilitiesSection.subheading}</p>
               </div>
@@ -826,7 +844,7 @@ export default function HomePage({
           <section className="ent-section ent-chapter-stage surface-porcelain has-atmosphere" id="principles">
             <SectionAtmosphere variant="porcelain-grid" />
             <div className="ent-container">
-              <div className="ent-center-head">
+              <div className="ent-center-head gsap-reveal-head">
                 <h2>{ui.principlesSection.heading}</h2>
                 <p>{ui.principlesSection.subheading}</p>
               </div>
@@ -849,7 +867,7 @@ export default function HomePage({
                 ))}
               </div>
 
-              <blockquote className="ent-philosophy-statement gsap-reveal-head">
+              <blockquote className="ent-philosophy-statement gsap-reveal-text">
                 <p>{ui.principlesSection.quote}</p>
               </blockquote>
 
@@ -897,7 +915,7 @@ export default function HomePage({
                 <article className="ent-diff-column">
                   <span className="ent-box-tag mono-text">{ui.principlesSection.diffTag}</span>
                   <h3>{ui.principlesSection.diffTitle}</h3>
-                  <ul className="ent-diff-list">
+                  <ul className="ent-diff-list gsap-reveal-list">
                     {ui.principlesSection.diffPoints.map((point) => (
                       <li key={point}>
                         <CheckCircle2 size={16} aria-hidden="true" />
@@ -910,7 +928,7 @@ export default function HomePage({
                 <article className="ent-objectives-column">
                   <span className="ent-box-tag mono-text">{ui.principlesSection.objectivesTag}</span>
                   <h3>{ui.principlesSection.objectivesTitle}</h3>
-                  <ol className="ent-objectives-list">
+                  <ol className="ent-objectives-list gsap-reveal-list">
                     {companyObjectives.map((goal) => (
                       <li key={goal}>{goal}</li>
                     ))}
@@ -925,10 +943,10 @@ export default function HomePage({
             <SectionAtmosphere variant="navy-beam" />
             <div className="ent-container ent-spotlight-grid">
               <div className="ent-spotlight-copy">
-                <h2>{ui.approachSection.heading}</h2>
-                <p className="ent-spotlight-lead">{ui.approachSection.lead}</p>
+                <h2 className="gsap-reveal-head">{ui.approachSection.heading}</h2>
+                <p className="ent-spotlight-lead gsap-reveal-text">{ui.approachSection.lead}</p>
 
-                <div className="ent-process-steps">
+                <div className="ent-process-steps gsap-reveal-group">
                   {approachSteps.map((step) => (
                     <div className="ent-process-row" key={step.n}>
                       <span className="ent-step-num mono-text">{step.n}</span>
@@ -938,7 +956,7 @@ export default function HomePage({
                   ))}
                 </div>
 
-                <div className="ent-commitments">
+                <div className="ent-commitments gsap-reveal-group">
                   <div>
                     <ShieldCheck size={18} aria-hidden="true" />
                     <span>{ui.approachSection.commitments[0]}</span>
@@ -965,7 +983,7 @@ export default function HomePage({
                 </a>
               </div>
 
-              <div className="ent-approach-media gsap-reveal-media">
+              <div className="ent-approach-media gsap-reveal-media gsap-parallax-media">
                 <figure className="ent-approach-photo-frame">
                   <img
                     src="/images/approach-engineering.webp"
@@ -983,7 +1001,7 @@ export default function HomePage({
             </div>
 
             <div className="ent-container ent-tech-wrap" id="technology">
-              <div className="ent-tech-header">
+              <div className="ent-tech-header gsap-reveal-head">
                 <h3>{ui.approachSection.techTitle}</h3>
                 <p>{ui.approachSection.techDisclaimer}</p>
               </div>
@@ -1019,7 +1037,7 @@ export default function HomePage({
                       <img
                         className={`ent-leader-photo ent-leader-photo-${index + 1}`}
                         src={person.portrait}
-                        alt={`${person.name} — ${person.role}`}
+                        alt={`${person.name} (${person.role})`}
                         width={person.portraitWidth}
                         height={person.portraitHeight}
                         loading="lazy"
@@ -1059,7 +1077,7 @@ export default function HomePage({
             <SectionAtmosphere variant="pearl-grid" />
             <section className="ent-chapter-section" id="insights">
               <div className="ent-container">
-                <div className="ent-insights-section-head">
+                <div className="ent-insights-section-head gsap-reveal-head">
                   <div>
                     <h2>{ui.insightsHome.heading}</h2>
                     <p>{ui.insightsHome.subheading}</p>
@@ -1143,7 +1161,7 @@ export default function HomePage({
                     })}
                   </div>
                 ) : (
-                  <div className="ent-insights-grid">
+                  <div className="ent-insights-grid gsap-reveal-group">
                     {fallbackInsights.map((item) => (
                       <article className="ent-insight-card" key={item.id}>
                         <span className="mono-badge">{item.category}</span>
@@ -1162,8 +1180,10 @@ export default function HomePage({
             <section className="ent-chapter-section" id="contact">
               <div className="ent-container ent-contact-grid">
                 <div className="ent-contact-copy">
-                  <h2>{ui.contactSection.heading}</h2>
-                  <p>{ui.contactSection.intro}</p>
+                  <div className="gsap-reveal-head">
+                    <h2>{ui.contactSection.heading}</h2>
+                    <p>{ui.contactSection.intro}</p>
+                  </div>
 
                   <div className="ent-contact-channels">
                     {site.contactEmail && (
@@ -1216,12 +1236,46 @@ export default function HomePage({
                   <div className="ent-faq-block" id="faq" aria-label={ui.contactSection.faqKicker}>
                     <span className="mono-text ent-faq-kicker">{ui.contactSection.faqKicker}</span>
                     <div className="ent-faq-list">
-                      {faqs.map((faq) => (
-                        <details key={faq.question} className="ent-faq-item">
-                          <summary>{faq.question}</summary>
-                          <p>{faq.answer}</p>
-                        </details>
-                      ))}
+                      {faqs.map((faq, idx) => {
+                        const isFaqOpen = activeFaq === idx
+                        const faqTriggerId = `faq-trigger-${idx}`
+                        const faqPanelId = `faq-panel-${idx}`
+                        return (
+                          <div key={faq.question} className={isFaqOpen ? 'ent-faq-item open' : 'ent-faq-item'}>
+                            <button
+                              type="button"
+                              id={faqTriggerId}
+                              className="ent-faq-trigger"
+                              aria-expanded={isFaqOpen}
+                              aria-controls={faqPanelId}
+                              onClick={() => setActiveFaq((prev) => (prev === idx ? null : idx))}
+                            >
+                              <span>{faq.question}</span>
+                              <ChevronDown
+                                size={16}
+                                className={isFaqOpen ? 'ent-faq-chevron open' : 'ent-faq-chevron'}
+                                aria-hidden="true"
+                              />
+                            </button>
+                            <AnimatePresence initial={false}>
+                              {isFaqOpen && (
+                                <motion.div
+                                  id={faqPanelId}
+                                  className="ent-faq-panel"
+                                  role="region"
+                                  aria-labelledby={faqTriggerId}
+                                  initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: 'auto' }}
+                                  exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                                  transition={{ duration: 0.22, ease: EASE_EDITORIAL }}
+                                >
+                                  <p>{faq.answer}</p>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 </div>

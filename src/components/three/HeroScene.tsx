@@ -99,10 +99,12 @@ function ZentaroCenterSculpture({
   paused,
   reducedMotion,
   pointerRef,
+  scrollOffsetRef,
 }: {
   paused: boolean
   reducedMotion: boolean
   pointerRef: React.RefObject<GlobePointerState>
+  scrollOffsetRef: React.RefObject<number>
 }) {
   const rootRef = useRef<THREE.Group>(null)
   const pointer = useRef({ x: 0.14, y: -0.34, posX: 0, posY: 0 })
@@ -198,12 +200,13 @@ function ZentaroCenterSculpture({
     pointer.current.posY = THREE.MathUtils.damp(pointer.current.posY, targetPosY, 3.2, dt)
 
     const t = paused || reducedMotion ? 0 : state.clock.elapsedTime
+    const scrollShift = reducedMotion ? 0 : scrollOffsetRef.current * 0.1
     rootRef.current.rotation.x = pointer.current.x + Math.sin(t * 0.22) * 0.018
     rootRef.current.rotation.y = pointer.current.y + Math.sin(t * 0.17) * 0.055
     rootRef.current.rotation.z = 0.015
     rootRef.current.position.x = pointer.current.posX
-    rootRef.current.position.y = pointer.current.posY + Math.sin(t * 0.42) * 0.012 + 0.02
-    rootRef.current.position.z = 0.26
+    rootRef.current.position.y = pointer.current.posY + Math.sin(t * 0.42) * 0.012 + 0.02 - scrollShift
+    rootRef.current.position.z = 0.26 - scrollShift * 0.6
   })
 
   return (
@@ -218,14 +221,41 @@ function ZentaroCenterSculpture({
   )
 }
 
+function DynamicCursorLight({
+  pointerRef,
+  reducedMotion,
+}: {
+  pointerRef: React.RefObject<GlobePointerState>
+  reducedMotion: boolean
+}) {
+  const lightRef = useRef<THREE.PointLight>(null)
+  const posRef = useRef({ x: 2.2, y: 1.4 })
+
+  useFrame((_state, delta) => {
+    const dt = Math.min(delta, 0.05)
+    const ptr = pointerRef.current
+    const targetX = !reducedMotion && ptr.active ? ptr.x * 3.8 : 2.2
+    const targetY = !reducedMotion && ptr.active ? ptr.y * 2.6 + 0.8 : 1.4
+    posRef.current.x = THREE.MathUtils.damp(posRef.current.x, targetX, 3.8, dt)
+    posRef.current.y = THREE.MathUtils.damp(posRef.current.y, targetY, 3.8, dt)
+    if (lightRef.current) {
+      lightRef.current.position.set(posRef.current.x, posRef.current.y, 4.4)
+    }
+  })
+
+  return <pointLight ref={lightRef} intensity={2.2} distance={14} decay={1.6} color="#8BA9FF" />
+}
+
 function OrbitalRingsLayer({
   paused,
   reducedMotion,
   pointerRef,
+  scrollOffsetRef,
 }: {
   paused: boolean
   reducedMotion: boolean
   pointerRef: React.RefObject<GlobePointerState>
+  scrollOffsetRef: React.RefObject<number>
 }) {
   const clusterRef = useRef<THREE.Group>(null)
   const silverRingRef = useRef<THREE.Group>(null)
@@ -301,8 +331,10 @@ function OrbitalRingsLayer({
     tiltRef.current.y = THREE.MathUtils.damp(tiltRef.current.y, targetY, 3.0, dt)
 
     if (clusterRef.current) {
+      const scrollShift = reducedMotion ? 0 : scrollOffsetRef.current * 0.12
       clusterRef.current.rotation.x = tiltRef.current.x
       clusterRef.current.rotation.y = tiltRef.current.y
+      clusterRef.current.position.y = -scrollShift
     }
 
     if (!paused && !reducedMotion) {
@@ -380,9 +412,10 @@ export default function HeroScene({
   )
   const stageRef = useRef<HTMLDivElement>(null)
   const pointerRef = useRef<GlobePointerState>({ x: 0, y: 0, active: false })
+  const scrollOffsetRef = useRef(0)
+  const [stageVisible, setStageVisible] = useState(true)
   const effectiveReducedMotion = reducedMotion || systemReducedMotion
-  const staticMode = paused || effectiveReducedMotion
-  const [scrollOffset, setScrollOffset] = useState(0)
+  const staticMode = paused || effectiveReducedMotion || !stageVisible
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   )
@@ -402,17 +435,35 @@ export default function HeroScene({
   }, [])
 
   useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          setStageVisible(entry.isIntersecting)
+        }
+      },
+      { rootMargin: '120px 0px', threshold: 0.01 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
     const onResize = () => setIsMobileViewport(window.innerWidth < 768)
     window.addEventListener('resize', onResize, { passive: true })
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
   useEffect(() => {
-    if (effectiveReducedMotion) return
-    const onScroll = () => {
-      const y = Math.min(window.scrollY, 640)
-      setScrollOffset(y / 640)
+    if (effectiveReducedMotion) {
+      scrollOffsetRef.current = 0
+      return
     }
+    const onScroll = () => {
+      scrollOffsetRef.current = Math.min(window.scrollY, 640) / 640
+    }
+    onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [effectiveReducedMotion])
@@ -478,6 +529,7 @@ export default function HeroScene({
           <directionalLight position={[-2.2, 1.4, 5.5]} intensity={1.1} color="#F4F7FF" />
           <directionalLight position={[-4.8, 1.8, -1.6]} intensity={1.75} color="#4B72FF" />
           <directionalLight position={[3.8, -2.5, -2.4]} intensity={0.95} color="#D4B483" />
+          <DynamicCursorLight pointerRef={pointerRef} reducedMotion={effectiveReducedMotion} />
 
           <Environment resolution={256}>
             <group rotation={[-Math.PI / 6, 0.2, 0.18]}>
@@ -491,10 +543,10 @@ export default function HeroScene({
 
           {/* Layer 2: Interactive 3D connectivity particle globe positioned around/behind Z */}
           <ParticleGlobeLayer
-            paused={paused}
+            paused={paused || !stageVisible}
             reducedMotion={effectiveReducedMotion}
             pointerRef={pointerRef}
-            scrollOffset={scrollOffset}
+            scrollOffsetRef={scrollOffsetRef}
             radius={1.74}
             particleCount={isMobileViewport ? 480 : 760}
             position={[0, 0, -0.18]}
@@ -502,10 +554,20 @@ export default function HeroScene({
           />
 
           {/* Metallic brushed silver, warm champagne & cobalt elliptical orbital rings */}
-          <OrbitalRingsLayer paused={paused} reducedMotion={effectiveReducedMotion} pointerRef={pointerRef} />
+          <OrbitalRingsLayer
+            paused={paused || !stageVisible}
+            reducedMotion={effectiveReducedMotion}
+            pointerRef={pointerRef}
+            scrollOffsetRef={scrollOffsetRef}
+          />
 
           {/* Layer 3: Multi-layered Cobalt ceramic & brushed silver Zentaro Z sculpture */}
-          <ZentaroCenterSculpture paused={paused} reducedMotion={effectiveReducedMotion} pointerRef={pointerRef} />
+          <ZentaroCenterSculpture
+            paused={paused || !stageVisible}
+            reducedMotion={effectiveReducedMotion}
+            pointerRef={pointerRef}
+            scrollOffsetRef={scrollOffsetRef}
+          />
 
           <ContactShadows
             position={[0, -2.18, 0]}

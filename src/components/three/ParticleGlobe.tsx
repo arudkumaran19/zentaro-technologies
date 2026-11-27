@@ -12,7 +12,7 @@ export interface ParticleGlobeLayerProps {
   paused?: boolean
   reducedMotion?: boolean
   pointerRef: React.RefObject<GlobePointerState>
-  scrollOffset?: number
+  scrollOffsetRef?: React.RefObject<number>
   radius?: number
   particleCount?: number
   position?: [number, number, number]
@@ -79,7 +79,7 @@ function buildGlobeBuffers(particleCount: number, globeRadius: number) {
     colors[idx + 2] = c.b
   }
 
-  // Sparse neighbor chord topology (max 2 links per vertex — visible sphere, never a heavy cage)
+  // Sparse neighbor chord topology (max 2 links per vertex: visible sphere, never a heavy cage)
   const pairIndices: number[] = []
   const maxDistSq = (NEIGHBOR_THRESHOLD / globeRadius) * (NEIGHBOR_THRESHOLD / globeRadius) * (globeRadius * globeRadius)
 
@@ -133,7 +133,7 @@ export function ParticleGlobeLayer({
   paused = false,
   reducedMotion = false,
   pointerRef,
-  scrollOffset = 0,
+  scrollOffsetRef,
   radius = DEFAULT_GLOBE_RADIUS,
   particleCount = DEFAULT_PARTICLE_COUNT,
   position = [0, 0, 0],
@@ -226,18 +226,20 @@ export function ParticleGlobeLayer({
     tiltRef.current.posY = THREE.MathUtils.damp(tiltRef.current.posY, targetPosY, 3.2, dt)
 
     if (tiltGroupRef.current) {
+      const currentScroll = scrollOffsetRef?.current ?? 0
       tiltGroupRef.current.rotation.x = tiltRef.current.x
       tiltGroupRef.current.rotation.y = tiltRef.current.y
       tiltGroupRef.current.position.set(
         position[0] + tiltRef.current.posX,
-        position[1] + tiltRef.current.posY,
+        position[1] + tiltRef.current.posY - (reducedMotion ? 0 : currentScroll * 0.14),
         position[2],
       )
       tiltGroupRef.current.updateMatrixWorld()
     }
 
     if (globeGroupRef.current) {
-      globeGroupRef.current.rotation.y = spinYRef.current + (reducedMotion ? 0 : scrollOffset * 0.25)
+      const currentScroll = scrollOffsetRef?.current ?? 0
+      globeGroupRef.current.rotation.y = spinYRef.current + (reducedMotion ? 0 : currentScroll * 0.25)
       globeGroupRef.current.updateMatrixWorld()
     }
 

@@ -1,17 +1,19 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp, ArrowUpRight, Facebook, Github, Instagram, Linkedin, Mail } from 'lucide-react'
+import { useReducedMotion } from 'framer-motion'
 import { extractLocaleFromPath } from '../../i18n/config'
 import { useI18n } from '../../i18n/I18nContext'
 import { useLocalizedData } from '../../i18n/useLocalizedData'
 import { trackEvent } from '../../lib/analytics'
 import { openConsentPreferences } from '../../lib/consent'
-import { scrollToSection } from '../../lib/motion'
+import { scrollToSection, scrollToTop } from '../../lib/motion'
 
 interface FooterProps {
   onSelectCapability?: (index: number) => void
 }
 
 export default function Footer({ onSelectCapability: _onSelectCapability }: FooterProps) {
+  const reducedMotion = Boolean(useReducedMotion())
   const location = useLocation()
   const navigate = useNavigate()
   const { localizePath } = useI18n()
@@ -190,7 +192,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
             <button
               type="button"
               className="ent-back-top"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              onClick={() => scrollToTop(reducedMotion)}
               aria-label={ui.common.backToTop}
             >
               <ArrowUp size={14} aria-hidden="true" /> {ui.common.backToTop}

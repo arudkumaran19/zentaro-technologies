@@ -19,49 +19,49 @@ interface ServiceMetaEntry {
 const SERVICE_META: ServiceMetaEntry[] = [
   {
     slug: 'ai-systems',
-    title: 'AI & Intelligent Systems — Zentaro Technologies',
+    title: 'AI & Intelligent Systems | Zentaro Technologies',
     description:
       'LLM-powered product features, knowledge assistants, and human-reviewed workflow automation grounded in real operational context.',
     image: '/images/capabilities/ai-systems.webp',
   },
   {
     slug: 'software-engineering',
-    title: 'Software Engineering — Zentaro Technologies',
+    title: 'Software Engineering | Zentaro Technologies',
     description:
       'Custom web, mobile, and backend application engineering with clean API contracts, testing, and maintainable modular architecture.',
     image: '/images/capabilities/software-engineering.webp',
   },
   {
     slug: 'data-analytics',
-    title: 'Data & Analytics — Zentaro Technologies',
+    title: 'Data & Analytics | Zentaro Technologies',
     description:
       'Data preparation, modelling, business intelligence reporting, and decision-support analytics built for operational clarity.',
     image: '/images/capabilities/data-analytics.webp',
   },
   {
     slug: 'cybersecurity',
-    title: 'Cybersecurity — Zentaro Technologies',
+    title: 'Cybersecurity | Zentaro Technologies',
     description:
       'Security-minded application and API architecture, identity and access foundations, and pre-production risk reviews.',
     image: '/images/capabilities/cybersecurity.webp',
   },
   {
     slug: 'cloud-devops',
-    title: 'Cloud & DevOps — Zentaro Technologies',
+    title: 'Cloud & DevOps | Zentaro Technologies',
     description:
       'Cloud-ready infrastructure design, containerisation, automated CI/CD release workflows, and operational observability.',
     image: '/images/capabilities/cloud-devops.webp',
   },
   {
     slug: 'digital-growth',
-    title: 'Digital Growth — Zentaro Technologies',
+    title: 'Digital Growth | Zentaro Technologies',
     description:
       'Search visibility, technical SEO foundations, digital channel structure, and conversion-focused user journeys.',
     image: '/images/capabilities/digital-growth.webp',
   },
   {
     slug: 'design-consulting',
-    title: 'Design & Consulting — Zentaro Technologies',
+    title: 'Design & Consulting | Zentaro Technologies',
     description:
       'Product discovery, UX/UI architecture, requirements clarity, and pragmatic technology transformation roadmaps.',
     image: '/images/capabilities/design-consulting.webp',
@@ -72,37 +72,37 @@ const SERVICE_META_MAP = new Map(SERVICE_META.map((s) => [s.slug, s]))
 
 const STATIC_ROUTE_META: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/': {
-    title: 'Zentaro Technologies — Engineering Intelligence',
+    title: 'Zentaro Technologies | Engineering Intelligence',
     description:
       'Zentaro Technologies designs and engineers dependable digital products across applied AI, software engineering, data analytics, cybersecurity, cloud delivery, and digital experience.',
   },
   '/services': {
-    title: 'Enterprise Engineering Capabilities — Zentaro Technologies',
+    title: 'Enterprise Engineering Capabilities | Zentaro Technologies',
     description:
       'Explore Zentaro Technologies engineering divisions across applied AI, software, data, cybersecurity, cloud, digital growth, and consulting.',
   },
   '/insights': {
-    title: 'Insights & Engineering Perspectives — Zentaro Technologies',
+    title: 'Insights & Engineering Perspectives | Zentaro Technologies',
     description:
       'Grounded essays and technical guides from Zentaro Technologies on applied AI, software architecture, cybersecurity, and operational data systems.',
   },
   '/privacy': {
-    title: 'Privacy Policy — Zentaro Technologies',
+    title: 'Privacy Policy | Zentaro Technologies',
     description:
       'How Zentaro Technologies handles project enquiry submissions, strictly necessary cookies, optional engagement analytics, and privacy rights.',
   },
   '/terms': {
-    title: 'Terms & Conditions — Zentaro Technologies',
+    title: 'Terms & Conditions | Zentaro Technologies',
     description:
       'Website terms of use, intellectual property notice, working concept disclaimers, enquiry terms, and liability limitations for Zentaro Technologies.',
   },
   '/careers': {
-    title: 'Careers & Collaboration — Zentaro Technologies',
+    title: 'Careers & Collaboration | Zentaro Technologies',
     description:
       'Founder-led engineering practice in applied AI, software engineering, cybersecurity, and cloud delivery.',
   },
   '/admin': {
-    title: 'Editorial CMS Studio — Zentaro Technologies',
+    title: 'Editorial CMS Studio | Zentaro Technologies',
     description: 'Authorised content management studio.',
     noindex: true,
   },
@@ -230,7 +230,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
         status: 200,
         locale,
         basePath,
-        title: `${article.seo_title || article.title} — Zentaro Insights`,
+        title: `${article.seo_title || article.title} | Zentaro Insights`,
         description: article.seo_description || article.excerpt,
         canonicalUrl: article.canonical_url || `${baseUrl}/${locale}/insights/${encodeURIComponent(slug)}`,
         ogType: 'article',
@@ -244,7 +244,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     status: 404,
     locale,
     basePath,
-    title: 'Page Not Found (404) — Zentaro Technologies',
+    title: 'Page Not Found (404) | Zentaro Technologies',
     description: 'The requested page could not be found on Zentaro Technologies.',
     canonicalUrl: `${baseUrl}${req.path}`,
     ogType: 'website',

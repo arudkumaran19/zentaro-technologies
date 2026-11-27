@@ -24,6 +24,7 @@ import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
 import { trackEvent } from '../lib/analytics'
+import { scrollToElement, scrollToTop, setupScrollReveal } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 
 interface TocHeading {
@@ -77,6 +78,7 @@ export default function ArticleDetailPage() {
   const { locale, localizePath } = useI18n()
   const { ui } = useLocalizedData()
 
+  const pageRef = useRef<HTMLDivElement>(null)
   const articleShellRef = useRef<HTMLElement>(null)
   const [article, setArticle] = useState<CmsArticle | null>(null)
   const [related, setRelated] = useState<CmsArticle[]>([])
@@ -88,7 +90,7 @@ export default function ArticleDetailPage() {
   const [activeHeadingId, setActiveHeadingId] = useState('')
 
   useSeoMeta({
-    title: article ? `${article.seo_title || article.title} — Zentaro Insights` : ui.seo.insightsTitle,
+    title: article ? `${article.seo_title || article.title} | Zentaro Insights` : ui.seo.insightsTitle,
     description: article?.seo_description || article?.excerpt || ui.seo.insightsDescription,
     canonicalPath: `/insights/${slug}`,
     canonicalUrl: article?.canonical_url || undefined,
@@ -101,7 +103,7 @@ export default function ArticleDetailPage() {
   })
 
   useEffect(() => {
-    window.scrollTo({ top: 0 })
+    scrollToTop(true)
     setLoading(true)
     setError('')
     setReadProgress(0)
@@ -170,10 +172,15 @@ export default function ArticleDetailPage() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [article, headings])
 
+  useEffect(() => {
+    if (!article) return
+    return setupScrollReveal(pageRef.current, reducedMotion)
+  }, [article, reducedMotion])
+
   const jumpToHeading = (id: string) => {
     const el = document.getElementById(id)
     if (!el) return
-    el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+    scrollToElement(el, 24, reducedMotion)
     setActiveHeadingId(id)
   }
 
@@ -200,7 +207,7 @@ export default function ArticleDetailPage() {
   const hasLongToc = headings.length >= 2
 
   return (
-    <div className="ent-shell">
+    <div className="ent-shell" ref={pageRef}>
       <Navbar />
 
       {!loading && article && (
@@ -212,7 +219,7 @@ export default function ArticleDetailPage() {
           aria-valuemax={100}
           aria-label="Reading progress"
         >
-          <div className="article-progress-fill" style={{ width: `${readProgress}%` }} />
+          <div className="article-progress-fill" style={{ transform: `scaleX(${readProgress / 100})` }} />
         </div>
       )}
 
@@ -250,7 +257,7 @@ export default function ArticleDetailPage() {
 
             <article className="article-shell" ref={articleShellRef}>
               <header className="article-header">
-                <div className="ent-container article-header-inner">
+                <div className="ent-container article-header-inner gsap-reveal-head">
                   <Link className="article-back-link" to={localizePath('/insights')}>
                     <ArrowLeft size={15} aria-hidden="true" /> {ui.articlePage.allInsights}
                   </Link>
@@ -326,7 +333,7 @@ export default function ArticleDetailPage() {
 
               {article.featured_image_url && (
                 <figure className="ent-container article-hero-figure">
-                  <div className="article-hero-media-frame">
+                  <div className="article-hero-media-frame gsap-reveal-media">
                     <img
                       src={article.featured_image_url}
                       alt={article.featured_image_alt || article.title}
@@ -414,7 +421,7 @@ export default function ArticleDetailPage() {
 
                   {/* DEDICATED END-OF-ARTICLE AUTHOR BIOGRAPHY & ATTRIBUTION */}
                   <section
-                    className="article-author-profile"
+                    className="article-author-profile gsap-reveal-head"
                     aria-label={ui.articlePage.aboutAuthorTitle || 'About the author'}
                   >
                     <div className="article-author-profile-top">
@@ -503,8 +510,8 @@ export default function ArticleDetailPage() {
             {related.length > 0 && (
               <section className="article-related surface-mist">
                 <div className="ent-container">
-                  <h2>{ui.articlePage.continueReading}</h2>
-                  <div className="insights-archive-grid">
+                  <h2 className="gsap-reveal-head">{ui.articlePage.continueReading}</h2>
+                  <div className="insights-archive-grid gsap-reveal-group">
                     {related.map((item) => (
                       <article className="archive-article-card" key={item.id}>
                         {item.featured_image_url && (

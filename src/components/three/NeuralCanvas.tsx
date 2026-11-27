@@ -30,6 +30,7 @@ export default function NeuralCanvas({ paused = false, reducedMotion = false }: 
     let frameCount = 0
     let width = 0
     let height = 0
+    let isVisible = true
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     const palette = ['#3457D5', '#6E94FF', '#D8DCE5', '#C4A57B']
 
@@ -220,10 +221,45 @@ export default function NeuralCanvas({ paused = false, reducedMotion = false }: 
       draw(0)
     } else {
       const tick = (t: number) => {
+        if (!isVisible) {
+          frameId = 0
+          return
+        }
         draw(t)
         frameId = window.requestAnimationFrame(tick)
       }
-      frameId = window.requestAnimationFrame(tick)
+
+      const startLoop = () => {
+        if (!frameId && isVisible && !paused && !reducedMotion && !systemReduced) {
+          frameId = window.requestAnimationFrame(tick)
+        }
+      }
+
+      const observer =
+        typeof IntersectionObserver !== 'undefined'
+          ? new IntersectionObserver(
+              (entries) => {
+                for (const entry of entries) {
+                  isVisible = entry.isIntersecting
+                  if (isVisible) startLoop()
+                }
+              },
+              { rootMargin: '120px 0px', threshold: 0.01 },
+            )
+          : null
+
+      observer?.observe(canvas)
+      startLoop()
+
+      return () => {
+        observer?.disconnect()
+        window.removeEventListener('resize', resize)
+        window.removeEventListener('pointermove', onPointerMove)
+        window.removeEventListener('pointerleave', onPointerLeave)
+        window.removeEventListener('scroll', onScroll)
+        mq?.removeEventListener?.('change', onMediaChange)
+        if (frameId) window.cancelAnimationFrame(frameId)
+      }
     }
 
     return () => {

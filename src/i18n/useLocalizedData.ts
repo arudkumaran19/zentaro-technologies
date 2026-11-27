@@ -138,7 +138,7 @@ export function useLocalizedData() {
         industryIndex: undefined,
       })),
       ...localizedPrinciples.map((pr) => ({
-        title: `${pr.name} — ${pr.title}`,
+        title: `${pr.name} | ${pr.title}`,
         group: ui.nav.searchGroups.philosophy,
         detail: pr.description,
         href: '#principles',

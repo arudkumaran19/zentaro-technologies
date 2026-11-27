@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Shield, SlidersHorizontal, X } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
 import {
@@ -8,8 +9,10 @@ import {
   subscribeConsent,
   subscribeConsentModal,
 } from '../../lib/consent'
+import { EASE_UI } from '../../lib/motion'
 
 export default function CookieConsentBanner() {
+  const reducedMotion = Boolean(useReducedMotion())
   const { bundle, localizePath } = useI18n()
   const c = bundle.ui.cookie
 
@@ -56,8 +59,17 @@ export default function CookieConsentBanner() {
 
   return (
     <>
-      {!consent.decided && !modalOpen && (
-        <aside className="ent-consent-banner" role="region" aria-label={c.regionAria}>
+      <AnimatePresence>
+        {!consent.decided && !modalOpen && (
+          <motion.aside
+            className="ent-consent-banner"
+            role="region"
+            aria-label={c.regionAria}
+            initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: 10, scale: 0.98 }}
+            transition={{ duration: 0.24, ease: EASE_UI }}
+          >
           <div className="ent-consent-copy">
             <div className="ent-consent-title">
               <Shield size={16} aria-hidden="true" />
@@ -85,12 +97,29 @@ export default function CookieConsentBanner() {
               {c.acceptAll}
             </button>
           </div>
-        </aside>
-      )}
+          </motion.aside>
+        )}
+      </AnimatePresence>
 
-      {modalOpen && (
-        <div className="ent-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cookie-title">
-          <div className="ent-modal-card">
+      <AnimatePresence>
+        {modalOpen && (
+          <motion.div
+            className="ent-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cookie-title"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.18, ease: EASE_UI }}
+          >
+            <motion.div
+              className="ent-modal-card"
+              initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: EASE_UI }}
+            >
             <div className="ent-modal-head">
               <div className="ent-modal-title-group">
                 <Shield size={18} aria-hidden="true" />
@@ -128,9 +157,10 @@ export default function CookieConsentBanner() {
                 {c.savePreferences}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   )
 }

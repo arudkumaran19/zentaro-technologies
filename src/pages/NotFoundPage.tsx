@@ -1,14 +1,18 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Compass, FileText, Home, Layers3 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import { SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
+import { scrollToTop, setupScrollReveal } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 
 export default function NotFoundPage() {
+  const reducedMotion = Boolean(useReducedMotion())
+  const pageRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const { localizePath } = useI18n()
@@ -23,17 +27,19 @@ export default function NotFoundPage() {
   })
 
   useEffect(() => {
-    window.scrollTo({ top: 0 })
+    scrollToTop(true)
   }, [location.pathname])
 
+  useEffect(() => setupScrollReveal(pageRef.current, reducedMotion), [reducedMotion])
+
   return (
-    <div className="ent-shell">
+    <div className="ent-shell" ref={pageRef}>
       <Navbar />
 
       <main className="notfound-page surface-navy has-atmosphere" id="main">
         <SectionAtmosphere variant="navy-grid" />
         <div className="ent-container notfound-inner">
-          <div className="notfound-card">
+          <div className="notfound-card gsap-reveal-head">
             <span className="mono-badge">{nf.badge}</span>
             <h1>{nf.heading}</h1>
             <p className="notfound-lead">
@@ -58,7 +64,7 @@ export default function NotFoundPage() {
               </Link>
             </div>
 
-            <nav className="notfound-links-grid" aria-label={ui.nav.primaryAria}>
+            <nav className="notfound-links-grid gsap-reveal-group" aria-label={ui.nav.primaryAria}>
               <Link className="notfound-dest" to={localizePath('/services/ai-systems')}>
                 <Layers3 size={18} aria-hidden="true" />
                 <div>

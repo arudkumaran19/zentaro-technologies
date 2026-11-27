@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
@@ -9,11 +10,14 @@ import NotFoundPage from './NotFoundPage'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { trackEvent } from '../lib/analytics'
+import { scrollToTop, setupScrollReveal } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 
 export default function ServiceDetailPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
+  const reducedMotion = Boolean(useReducedMotion())
+  const pageRef = useRef<HTMLDivElement>(null)
   const { localizePath } = useI18n()
   const { ui, services } = useLocalizedData()
 
@@ -22,7 +26,7 @@ export default function ServiceDetailPage() {
   const Icon = service.icon
 
   useSeoMeta({
-    title: matched ? `${service.title} — Zentaro Technologies` : ui.seo.notFoundTitle,
+    title: matched ? `${service.title} | Zentaro Technologies` : ui.seo.notFoundTitle,
     description: matched ? `${service.line}. ${service.detail}` : ui.seo.notFoundDescription,
     canonicalPath: matched ? `/services/${service.id}` : `/services/${slug ?? ''}`,
     ogImage: service.image,
@@ -31,16 +35,18 @@ export default function ServiceDetailPage() {
 
   useEffect(() => {
     if (!matched) return
-    window.scrollTo({ top: 0 })
+    scrollToTop(true)
     trackEvent('service_explore', { path: `/services/${service.id}`, label: service.id, category: 'service' })
   }, [matched, service.id])
+
+  useEffect(() => setupScrollReveal(pageRef.current, reducedMotion), [reducedMotion, service.id])
 
   if (slug && !matched) {
     return <NotFoundPage />
   }
 
   return (
-    <div className="ent-shell">
+    <div className="ent-shell" ref={pageRef}>
       <Navbar />
 
       <main id="main">
@@ -52,7 +58,7 @@ export default function ServiceDetailPage() {
             </Link>
 
             <div className="service-hero-grid">
-              <div>
+              <div className="gsap-reveal-head">
                 <span className="mono-badge">
                   {service.n} · {ui.servicePage.divisionBadge}
                 </span>
@@ -77,12 +83,12 @@ export default function ServiceDetailPage() {
                 </div>
               </div>
 
-              <div className="service-summary-card">
+              <div className="service-summary-card gsap-reveal-head">
                 <div className="service-summary-icon">
                   <Icon size={24} aria-hidden="true" />
                 </div>
                 <h3>{ui.servicePage.coreTitle}</h3>
-                <ul>
+                <ul className="gsap-reveal-list">
                   {service.capabilities.map((item) => (
                     <li key={item}>
                       <CheckCircle2 size={16} aria-hidden="true" />
@@ -101,14 +107,14 @@ export default function ServiceDetailPage() {
 
         <section className="ent-section surface-porcelain has-atmosphere">
           <SectionAtmosphere variant="porcelain-grid" />
-          <div className="ent-container service-catalog-grid">
+          <div className="ent-container service-catalog-grid gsap-reveal-group">
             <article className="service-catalog-card">
               <span className="mono-badge">{ui.servicePage.servicesBadge}</span>
               <h2>
                 {ui.servicePage.servicesHeadingPrefix}
                 {service.title}
               </h2>
-              <ul className="service-chip-list">
+              <ul className="service-chip-list gsap-reveal-list">
                 {service.offerings.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -117,7 +123,7 @@ export default function ServiceDetailPage() {
             <article className="service-catalog-card">
               <span className="mono-badge">{ui.servicePage.appsBadge}</span>
               <h2>{ui.servicePage.appsHeading}</h2>
-              <ul className="service-chip-list">
+              <ul className="service-chip-list gsap-reveal-list">
                 {service.applications.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -129,7 +135,7 @@ export default function ServiceDetailPage() {
         <section className="ent-section surface-mist service-arch-section">
           <SectionAtmosphere variant="mist-matrix" />
           <div className="ent-container">
-            <div className="ent-center-head">
+            <div className="ent-center-head gsap-reveal-head">
               <h2>{ui.servicePage.archHeading}</h2>
               <p>
                 {ui.servicePage.archSubPrefix}
@@ -138,7 +144,7 @@ export default function ServiceDetailPage() {
               </p>
             </div>
 
-            <div className="service-flow-card">
+            <div className="service-flow-card gsap-reveal-media">
               <EnterpriseFlowDiagram kind={service.diagramKind} />
             </div>
 

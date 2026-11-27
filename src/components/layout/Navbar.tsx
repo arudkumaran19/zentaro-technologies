@@ -5,7 +5,7 @@ import { ArrowRight, Check, ChevronDown, Globe, Menu, Search, X } from 'lucide-r
 import { extractLocaleFromPath } from '../../i18n/config'
 import { useI18n } from '../../i18n/I18nContext'
 import { useLocalizedData } from '../../i18n/useLocalizedData'
-import { EASE_EDITORIAL, scrollToSection } from '../../lib/motion'
+import { EASE_EDITORIAL, EASE_UI, scrollToSection, scrollToTop } from '../../lib/motion'
 
 type MenuKey = 'capabilities' | 'industries' | 'company' | 'language' | null
 
@@ -123,7 +123,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
             aria-label={ui.brand.ariaHome}
             onClick={() => {
               setOpenMenu(null)
-              if (isHomeRoute) window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+              if (isHomeRoute) scrollToTop(reducedMotion)
             }}
           >
             <img
@@ -292,7 +292,13 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
             aria-label={openMenu === 'language' ? ui.nav.languagePanel.ariaLabel : `${openMenu} menu`}
             {...panelMotion}
           >
-            <div className="ent-megamenu-inner">
+            <motion.div
+              key={openMenu}
+              className="ent-megamenu-inner"
+              initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: EASE_UI }}
+            >
               {openMenu === 'capabilities' && (
                 <>
                   <div className="ent-mega-columns-area">
@@ -532,13 +538,22 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   </div>
                 </div>
               )}
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {mobileOpen && (
-        <div className="ent-mobile-drawer" role="dialog" aria-label={ui.nav.mobileAria}>
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            className="ent-mobile-drawer"
+            role="dialog"
+            aria-label={ui.nav.mobileAria}
+            initial={reducedMotion ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: EASE_UI }}
+          >
           <div className="ent-mobile-lang-block">
             <span className="mono-text ent-mobile-lang-kicker">{ui.nav.languagePanel.kicker}</span>
             <div className="ent-mobile-lang-grid">
@@ -577,8 +592,9 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
           <button type="button" className="ent-cta-pill ent-mobile-cta" onClick={() => jumpTo('#contact')}>
             {ui.nav.letsTalk} <ArrowRight size={16} aria-hidden="true" />
           </button>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   )
 }
