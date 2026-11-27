@@ -140,6 +140,30 @@ CREATE TABLE IF NOT EXISTS analytics_events (
   category TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS privacy_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  company TEXT NOT NULL DEFAULT '',
+  jurisdiction TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'received',
+  submission_hash TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS consent_audits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  consent_id TEXT NOT NULL,
+  policy_version TEXT NOT NULL,
+  functional INTEGER NOT NULL DEFAULT 0,
+  analytics INTEGER NOT NULL DEFAULT 0,
+  advertising INTEGER NOT NULL DEFAULT 0,
+  action TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `)
 
 for (const alterSql of [

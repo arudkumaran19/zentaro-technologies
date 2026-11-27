@@ -300,6 +300,7 @@ export const enBundle: TranslationBundle = {
       rights: 'ZENTARO TECHNOLOGIES. All rights reserved.',
       colomboLocation: 'Colombo, Sri Lanka',
       privacy: 'Privacy Policy',
+      cookies: 'Cookie Policy',
       terms: 'Terms & Conditions',
       cookiePreferences: 'Cookie Preferences',
       timezoneChip: 'LK · UTC+5:30',
@@ -526,24 +527,40 @@ export const enBundle: TranslationBundle = {
     cookie: {
       regionAria: 'Cookie consent notice',
       title: 'Privacy & Cookie Preferences',
+      renewalTitle: 'Updated Cookie & Privacy Notice',
       bannerDesc:
-        'We use strictly necessary session cookies for CMS security. Optional first-party engagement analytics remain off unless you choose to allow them.',
+        'We use strictly necessary storage for security and consent records. Optional functional preferences and privacy-focused analytics remain off until you choose to enable them.',
+      renewalDesc:
+        'Our cookie categories and privacy controls have been updated (Policy Version 2026-11-27). Please confirm or update your preferences below.',
       privacyPolicy: 'Privacy Policy',
+      cookiePolicy: 'Cookie Policy',
       customise: 'Customise',
       rejectNonEssential: 'Reject Non-Essential',
       acceptAll: 'Accept All',
-      modalTitle: 'Cookie & Privacy Preferences',
+      modalTitle: 'Cookie Preference Centre',
       closeAria: 'Close cookie preferences',
       modalDesc:
-        'Strictly necessary cookies support protected CMS sessions and security controls. Optional analytics are disabled by default and activated only with your explicit consent.',
+        'Manage how Zentaro Technologies uses cookies and browser storage. Strictly necessary mechanisms stay active for security and consent recording, while optional categories stay off unless enabled by you.',
       strictTitle: 'Strictly Necessary Cookies',
-      strictDesc: 'Required for CMS authentication sessions, CSRF defence, language choice, and consent storage.',
+      strictDesc:
+        'Essential for recording your consent status (zentaro_consent_v1) and authenticating authorised CMS editors via HttpOnly sessions (zentaro_session). Cannot be switched off.',
       alwaysActive: 'ALWAYS ACTIVE',
-      analyticsTitle: 'Engagement Analytics (Optional)',
+      functionalTitle: 'Functional Cookies & Preferences',
+      functionalDesc:
+        'Remembers your chosen interface language (zentaro_locale_v1) across visits on non-prefixed URLs. Turning this off clears stored language preferences while URL language routes keep working.',
+      analyticsTitle: 'Analytics & Performance Cookies',
       analyticsDesc:
-        'Privacy-focused, non-PII page view, capability exploration, and navigation diagnostics. No form contents or personal identifiers are ever recorded.',
-      savePreferences: 'Save Preferences',
+        'Allows privacy-focused, non-PII first-party engagement events (/api/analytics) and, when configured, Consent-Mode-gated Google Analytics 4 or cookieless Plausible measurement.',
+      advertisingTitle: 'Advertising & Targeting Cookies',
+      advertisingDesc:
+        'Reserved for advertising measurement or remarketing only if future marketing campaigns are introduced.',
+      advertisingNoneNote:
+        'Currently unused: zero advertising, remarketing, Meta Pixel, or ad-targeting tags exist in this website.',
+      savePreferences: 'Save My Preferences',
       savedNotice: 'Preferences saved.',
+      statusEnabled: 'Enabled',
+      statusDisabled: 'Disabled',
+      policyVersionLabel: 'Policy Version',
     },
     seo: {
       homeTitle: 'Zentaro Technologies | Engineering Intelligence',
@@ -557,7 +574,10 @@ export const enBundle: TranslationBundle = {
         'Grounded essays and technical guides from Zentaro Technologies on applied AI, software architecture, cybersecurity, and operational data systems.',
       privacyTitle: 'Privacy Policy | Zentaro Technologies',
       privacyDescription:
-        'How Zentaro Technologies handles project enquiry submissions, strictly necessary cookies, optional engagement analytics, and user privacy rights.',
+        'Comprehensive 23-section Privacy Policy, data subject rights intake, third-party processor audit, and international framework guidance for Zentaro Technologies.',
+      cookiesTitle: 'Cookie Policy | Zentaro Technologies',
+      cookiesDescription:
+        'Complete cookie and local storage inventory, category explanations, Google Consent Mode v2 details, and preference management for Zentaro Technologies.',
       termsTitle: 'Terms & Conditions | Zentaro Technologies',
       termsDescription:
         'Website terms of use, intellectual property notice, working concept disclaimers, enquiry terms, and liability limitations for Zentaro Technologies.',

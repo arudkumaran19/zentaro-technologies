@@ -326,3 +326,84 @@ test('author CRUD persists and links cleanly to published articles', async () =>
   })
   assert.equal(delRes.status, 200)
 })
+
+test('Privacy requests and minimal non-PII consent audit endpoints work securely', async () => {
+  const hpRes = await fetch(`${baseUrl}/api/privacy-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      requestType: 'access',
+      name: 'Spam Bot',
+      email: 'bot@example.com',
+      details: 'Automated bot probe payload.',
+      hp_reference: 'filled-honeypot',
+      submittedAfterMs: 2500,
+    }),
+  })
+  assert.equal(hpRes.status, 400)
+
+  const reqRes = await fetch(`${baseUrl}/api/privacy-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      requestType: 'access',
+      name: 'Dinesh Perera',
+      email: 'dinesh@example.com',
+      company: 'Lanka Ops Ltd',
+      jurisdiction: 'Sri Lanka',
+      details: 'Please confirm whether any enquiry records exist for my email address.',
+      submittedAfterMs: 3200,
+    }),
+  })
+  assert.equal(reqRes.status, 201)
+  const reqBody = (await reqRes.json()) as { id: number; reference: string; message: string }
+  assert.ok(reqBody.reference.startsWith('ZPR-'))
+
+  const dupRes = await fetch(`${baseUrl}/api/privacy-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      requestType: 'access',
+      name: 'Dinesh Perera',
+      email: 'dinesh@example.com',
+      company: 'Lanka Ops Ltd',
+      jurisdiction: 'Sri Lanka',
+      details: 'Please confirm whether any enquiry records exist for my email address.',
+      submittedAfterMs: 3200,
+    }),
+  })
+  assert.equal(dupRes.status, 409)
+
+  // Public access to admin privacy requests is strictly forbidden without admin session
+  const unauthRes = await fetch(`${baseUrl}/api/admin/privacy-requests`)
+  assert.equal(unauthRes.status, 401)
+
+  const authedRes = await fetch(`${baseUrl}/api/admin/privacy-requests`, {
+    headers: { Cookie: adminCookie },
+  })
+  assert.equal(authedRes.status, 200)
+  const authedBody = (await authedRes.json()) as { privacyRequests: Array<{ email: string }> }
+  assert.ok(authedBody.privacyRequests.some((r) => r.email === 'dinesh@example.com'))
+
+  // Consent audit logs non-identifying preference records cleanly
+  const auditRes = await fetch(`${baseUrl}/api/consent-audit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      consentId: '11111111-2222-4333-8444-555555555555',
+      policyVersion: '2026-11-27',
+      functional: true,
+      analytics: false,
+      advertising: false,
+      action: 'save_custom',
+    }),
+  })
+  assert.equal(auditRes.status, 202)
+
+  // Sitemap lists /cookies and /privacy
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`)
+  assert.equal(sitemapRes.status, 200)
+  const sitemapXml = await sitemapRes.text()
+  assert.ok(sitemapXml.includes('/cookies'))
+  assert.ok(sitemapXml.includes('/privacy'))
+})

@@ -302,4 +302,21 @@ export const cmsApi = {
   adminGetAnalytics() {
     return requestJson<AnalyticsSummary>('/api/admin/analytics')
   },
+
+  submitPrivacyRequest(payload: {
+    requestType: 'access' | 'correction' | 'deletion' | 'consent_withdrawal' | 'complaint' | 'general_enquiry'
+    name: string
+    email: string
+    company?: string
+    jurisdiction?: string
+    details: string
+    hp_reference?: string
+    website?: string
+    submittedAfterMs: number
+  }) {
+    return requestJson<{ id: number; reference: string; message: string }>('/api/privacy-requests', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
 }

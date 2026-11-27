@@ -13,6 +13,7 @@ import {
 } from './config'
 import { enBundle } from './bundles/en'
 import type { TranslationBundle } from './types'
+import { hasFunctionalConsent, subscribeConsent } from '../lib/consent'
 
 const BUNDLE_CACHE = new Map<LocaleCode, TranslationBundle>([['en', enBundle]])
 
@@ -29,6 +30,7 @@ const BUNDLE_LOADERS: Record<LocaleCode, () => Promise<TranslationBundle>> = {
 
 function readStoredLocale(): LocaleCode {
   if (typeof window === 'undefined') return DEFAULT_LOCALE
+  if (!hasFunctionalConsent()) return DEFAULT_LOCALE
   try {
     const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY)
     if (isSupportedLocale(saved)) return saved
@@ -38,8 +40,21 @@ function readStoredLocale(): LocaleCode {
   return DEFAULT_LOCALE
 }
 
+function clearStoredLocale() {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(LOCALE_STORAGE_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function saveStoredLocale(locale: LocaleCode) {
   if (typeof window === 'undefined') return
+  if (!hasFunctionalConsent()) {
+    clearStoredLocale()
+    return
+  }
   try {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
   } catch {
@@ -77,6 +92,17 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<LocaleCode>(initialLocale)
   const [bundle, setBundle] = useState<TranslationBundle>(() => BUNDLE_CACHE.get(initialLocale) ?? enBundle)
   const [isReady, setIsReady] = useState<boolean>(() => BUNDLE_CACHE.has(initialLocale))
+
+  // Sync functional locale storage with consent state (clear immediately on withdrawal, persist if granted)
+  useEffect(() => {
+    return subscribeConsent((nextState) => {
+      if (nextState.decided && nextState.functional) {
+        saveStoredLocale(locale)
+      } else {
+        clearStoredLocale()
+      }
+    })
+  }, [locale])
 
   // Keep state synced when route URL changes directly (e.g., direct /si/... link, browser back/forward)
   useEffect(() => {

@@ -633,6 +633,15 @@ router.get('/enquiries', (_req, res) => {
   res.json({ enquiries })
 })
 
+router.get('/privacy-requests', (_req, res) => {
+  const privacyRequests = db
+    .prepare(
+      'SELECT id, request_type, name, email, company, jurisdiction, details, status, created_at FROM privacy_requests ORDER BY id DESC LIMIT 100',
+    )
+    .all()
+  res.json({ privacyRequests })
+})
+
 router.get('/analytics', (_req, res) => {
   const totalEvents = (db.prepare('SELECT COUNT(*) as c FROM analytics_events').get() as { c: number }).c
   const last30DaysEvents = (

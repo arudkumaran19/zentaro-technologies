@@ -279,6 +279,7 @@ export interface TranslationBundle {
       rights: string
       colomboLocation: string
       privacy: string
+      cookies?: string
       terms: string
       cookiePreferences: string
       timezoneChip: string
@@ -390,8 +391,11 @@ export interface TranslationBundle {
     cookie: {
       regionAria: string
       title: string
+      renewalTitle?: string
       bannerDesc: string
+      renewalDesc?: string
       privacyPolicy: string
+      cookiePolicy?: string
       customise: string
       rejectNonEssential: string
       acceptAll: string
@@ -401,10 +405,18 @@ export interface TranslationBundle {
       strictTitle: string
       strictDesc: string
       alwaysActive: string
+      functionalTitle?: string
+      functionalDesc?: string
       analyticsTitle: string
       analyticsDesc: string
+      advertisingTitle?: string
+      advertisingDesc?: string
+      advertisingNoneNote?: string
       savePreferences: string
       savedNotice: string
+      statusEnabled?: string
+      statusDisabled?: string
+      policyVersionLabel?: string
     }
     seo: {
       homeTitle: string
@@ -415,6 +427,8 @@ export interface TranslationBundle {
       insightsDescription: string
       privacyTitle: string
       privacyDescription: string
+      cookiesTitle?: string
+      cookiesDescription?: string
       termsTitle: string
       termsDescription: string
       careersTitle: string

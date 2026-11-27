@@ -89,7 +89,12 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
   '/privacy': {
     title: 'Privacy Policy | Zentaro Technologies',
     description:
-      'How Zentaro Technologies handles project enquiry submissions, strictly necessary cookies, optional engagement analytics, and privacy rights.',
+      'How Zentaro Technologies handles project enquiry submissions, strictly necessary storage, optional preferences and analytics, and data subject rights.',
+  },
+  '/cookies': {
+    title: 'Cookie Policy | Zentaro Technologies',
+    description:
+      'Detailed cookie and browser storage inventory, consent categories, retention periods, and preference management controls for Zentaro Technologies.',
   },
   '/terms': {
     title: 'Terms & Conditions | Zentaro Technologies',
@@ -380,6 +385,7 @@ export function createApp() {
       })),
       { loc: `${baseUrl}/careers`, changefreq: 'monthly', priority: '0.6' },
       { loc: `${baseUrl}/privacy`, changefreq: 'yearly', priority: '0.4' },
+      { loc: `${baseUrl}/cookies`, changefreq: 'yearly', priority: '0.4' },
       { loc: `${baseUrl}/terms`, changefreq: 'yearly', priority: '0.4' },
     ]
 

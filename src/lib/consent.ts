@@ -1,67 +1,164 @@
-export interface ConsentState {
-  decided: boolean
+export const CONSENT_STORAGE_KEY = 'zentaro_consent_v1'
+export const LEGACY_ANALYTICS_KEY = 'zentaro_cookie_analytics'
+export const CONSENT_VERSION = 2
+export const POLICY_VERSION = '2026-11-27'
+
+export type ConsentAction =
+  | 'accept_all'
+  | 'reject_non_essential'
+  | 'save_custom'
+  | 'withdraw'
+
+export interface ConsentCategories {
   necessary: true
+  functional: boolean
   analytics: boolean
-  updatedAt: string
-  version: number
+  advertising: boolean
 }
 
-const CONSENT_STORAGE_KEY = 'zentaro_consent_v1'
-const LEGACY_ANALYTICS_KEY = 'zentaro_cookie_analytics'
-const CONSENT_VERSION = 1
+export interface ConsentState extends ConsentCategories {
+  decided: boolean
+  needsRenewal: boolean
+  consentId: string
+  updatedAt: string | null
+  version: number
+  policyVersion: string
+}
 
-type Listener = (state: ConsentState) => void
-const listeners = new Set<Listener>()
-const modalListeners = new Set<() => void>()
+const DEFAULT_CONSENT: ConsentState = {
+  decided: false,
+  needsRenewal: false,
+  consentId: '',
+  necessary: true,
+  functional: false,
+  analytics: false,
+  advertising: false,
+  updatedAt: null,
+  version: CONSENT_VERSION,
+  policyVersion: POLICY_VERSION,
+}
 
-export function getConsentState(): ConsentState {
-  if (typeof window === 'undefined') {
-    return { decided: false, necessary: true, analytics: false, updatedAt: '', version: CONSENT_VERSION }
+type ConsentListener = (state: ConsentState) => void
+type ModalListener = () => void
+
+const consentListeners = new Set<ConsentListener>()
+const modalListeners = new Set<ModalListener>()
+
+let memoryConsent: ConsentState = { ...DEFAULT_CONSENT }
+
+function createNonIdentifyingConsentId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
   }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    crypto.getRandomValues(bytes)
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  return `consent-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function readRawStoredConsent(): ConsentState | null {
+  if (typeof window === 'undefined') return null
   try {
-    const raw = localStorage.getItem(CONSENT_STORAGE_KEY)
+    const raw = window.localStorage.getItem(CONSENT_STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<ConsentState>
+      const storedVersion = typeof parsed.version === 'number' ? parsed.version : 1
+      const storedPolicyVersion = typeof parsed.policyVersion === 'string' ? parsed.policyVersion : ''
+      const consentId =
+        typeof parsed.consentId === 'string' && parsed.consentId.length >= 8
+          ? parsed.consentId
+          : createNonIdentifyingConsentId()
+
+      // Material change check: if stored policy or schema version is older than current, require fresh confirmation
+      if (storedVersion < CONSENT_VERSION || storedPolicyVersion !== POLICY_VERSION) {
+        return {
+          decided: false,
+          needsRenewal: Boolean(parsed.decided),
+          consentId,
+          necessary: true,
+          functional: false,
+          analytics: false,
+          advertising: false,
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+          version: storedVersion,
+          policyVersion: storedPolicyVersion || 'legacy',
+        }
+      }
+
       return {
         decided: Boolean(parsed.decided),
+        needsRenewal: false,
+        consentId,
         necessary: true,
+        functional: Boolean(parsed.functional),
         analytics: Boolean(parsed.analytics),
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
-        version: Number(parsed.version ?? CONSENT_VERSION),
+        advertising: Boolean(parsed.advertising),
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+        version: CONSENT_VERSION,
+        policyVersion: POLICY_VERSION,
       }
     }
-    const legacy = localStorage.getItem(LEGACY_ANALYTICS_KEY)
+
+    // Legacy boolean key migration: treat old analytics preference as needing v2 confirmation
+    const legacy = window.localStorage.getItem(LEGACY_ANALYTICS_KEY)
     if (legacy === 'true' || legacy === 'false') {
       return {
-        decided: true,
-        necessary: true,
-        analytics: legacy === 'true',
-        updatedAt: '',
-        version: CONSENT_VERSION,
+        ...DEFAULT_CONSENT,
+        needsRenewal: true,
+        consentId: createNonIdentifyingConsentId(),
+        version: 1,
+        policyVersion: 'legacy',
       }
     }
   } catch {
-    // Storage restricted (e.g. private mode)
+    // Ignore storage access errors (private mode / locked storage)
   }
-  return { decided: false, necessary: true, analytics: false, updatedAt: '', version: CONSENT_VERSION }
+  return null
 }
 
-export function saveConsentState(analytics: boolean): ConsentState {
-  const next: ConsentState = {
-    decided: true,
-    necessary: true,
-    analytics,
-    updatedAt: new Date().toISOString(),
-    version: CONSENT_VERSION,
+function notifyConsentListeners(state: ConsentState) {
+  for (const listener of consentListeners) {
+    listener(state)
   }
+}
+
+function postConsentAudit(state: ConsentState, action: ConsentAction) {
+  if (typeof window === 'undefined' || !state.consentId) return
   try {
-    localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(next))
-    localStorage.setItem(LEGACY_ANALYTICS_KEY, String(analytics))
+    void fetch('/api/consent-audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        consentId: state.consentId,
+        policyVersion: state.policyVersion,
+        functional: state.functional,
+        analytics: state.analytics,
+        advertising: state.advertising,
+        action,
+      }),
+      keepalive: true,
+    }).catch(() => {
+      // Silently ignore audit network failure (e.g. static preview without backend)
+    })
   } catch {
-    // Storage restricted
+    // Ignore sync errors
   }
-  listeners.forEach((fn) => fn(next))
-  return next
+}
+
+export function getConsentState(): ConsentState {
+  const stored = readRawStoredConsent()
+  if (stored) {
+    memoryConsent = stored
+    return stored
+  }
+  return memoryConsent
+}
+
+export function hasFunctionalConsent(): boolean {
+  const state = getConsentState()
+  return state.decided && state.functional
 }
 
 export function hasAnalyticsConsent(): boolean {
@@ -69,17 +166,90 @@ export function hasAnalyticsConsent(): boolean {
   return state.decided && state.analytics
 }
 
-export function subscribeConsent(fn: Listener): () => void {
-  listeners.add(fn)
-  return () => listeners.delete(fn)
+export function hasAdvertisingConsent(): boolean {
+  const state = getConsentState()
+  return state.decided && state.advertising
+}
+
+export function shouldShowConsentBanner(): boolean {
+  const state = getConsentState()
+  return !state.decided
+}
+
+export function saveConsentPreferences(
+  prefs: {
+    functional: boolean
+    analytics: boolean
+    advertising: boolean
+  },
+  action: ConsentAction = 'save_custom',
+): ConsentState {
+  const prev = getConsentState()
+  const next: ConsentState = {
+    decided: true,
+    needsRenewal: false,
+    consentId: prev.consentId || createNonIdentifyingConsentId(),
+    necessary: true,
+    functional: Boolean(prefs.functional),
+    analytics: Boolean(prefs.analytics),
+    advertising: Boolean(prefs.advertising),
+    updatedAt: new Date().toISOString(),
+    version: CONSENT_VERSION,
+    policyVersion: POLICY_VERSION,
+  }
+  memoryConsent = next
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(next))
+      window.localStorage.removeItem(LEGACY_ANALYTICS_KEY)
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  postConsentAudit(next, action)
+  notifyConsentListeners(next)
+  return next
+}
+
+export function acceptAllConsent(): ConsentState {
+  return saveConsentPreferences(
+    { functional: true, analytics: true, advertising: true },
+    'accept_all',
+  )
+}
+
+export function rejectNonEssentialConsent(): ConsentState {
+  return saveConsentPreferences(
+    { functional: false, analytics: false, advertising: false },
+    'reject_non_essential',
+  )
+}
+
+export function withdrawNonEssentialConsent(): ConsentState {
+  return saveConsentPreferences(
+    { functional: false, analytics: false, advertising: false },
+    'withdraw',
+  )
+}
+
+export function subscribeConsent(listener: ConsentListener): () => void {
+  consentListeners.add(listener)
+  return () => {
+    consentListeners.delete(listener)
+  }
 }
 
 export function openConsentPreferences() {
-  modalListeners.forEach((fn) => fn())
+  for (const listener of modalListeners) {
+    listener()
+  }
 }
 
-export function subscribeConsentModal(fn: () => void): () => void {
-  modalListeners.add(fn)
-  return () => modalListeners.delete(fn)
+export function subscribeConsentModal(listener: ModalListener): () => void {
+  modalListeners.add(listener)
+  return () => {
+    modalListeners.delete(listener)
+  }
 }
-

@@ -460,4 +460,135 @@ router.post('/analytics', analyticsLimiter, (req, res) => {
   res.status(202).json({ ok: true })
 })
 
+const privacyRequestSchema = z.object({
+  requestType: z.enum([
+    'access',
+    'correction',
+    'deletion',
+    'consent_withdrawal',
+    'complaint',
+    'general_enquiry',
+  ]),
+  name: z.string().trim().min(2, 'Enter your full name (at least 2 characters).').max(120),
+  email: z.string().trim().email('Enter a valid email address.').max(160),
+  company: z.string().trim().max(160).optional().default(''),
+  jurisdiction: z.string().trim().max(120).optional().default(''),
+  details: z
+    .string()
+    .trim()
+    .min(15, 'Please provide enough detail for our team to verify and act on your request (minimum 15 characters).')
+    .max(4000),
+  hp_reference: z.string().max(200).optional().default(''),
+  website: z.string().max(200).optional().default(''),
+  submittedAfterMs: z.number().nonnegative().optional(),
+})
+
+router.post('/privacy-requests', enquiryLimiter, (req, res) => {
+  const honeypotA = typeof req.body?.hp_reference === 'string' ? req.body.hp_reference.trim() : ''
+  const honeypotB = typeof req.body?.website === 'string' ? req.body.website.trim() : ''
+  if (honeypotA.length > 0 || honeypotB.length > 0) {
+    res.status(400).json({ error: 'Submission rejected by spam protection.' })
+    return
+  }
+
+  const parsed = privacyRequestSchema.safeParse(req.body)
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? '')
+      if (key && !fieldErrors[key]) {
+        fieldErrors[key] = issue.message
+      }
+    }
+    res.status(400).json({
+      error: parsed.error.issues[0]?.message || 'Please complete all required privacy request fields.',
+      fieldErrors,
+    })
+    return
+  }
+
+  const d = parsed.data
+  if (typeof d.submittedAfterMs === 'number' && d.submittedAfterMs < 1000) {
+    res.status(400).json({ error: 'Please take a moment to review your request before submitting.' })
+    return
+  }
+
+  const cleanName = sanitizePlainField(d.name)
+  const cleanEmail = d.email.trim().toLowerCase()
+  const cleanCompany = sanitizePlainField(d.company)
+  const cleanJurisdiction = sanitizePlainField(d.jurisdiction)
+  const cleanDetails = d.details
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[<>]/g, '')
+    .trim()
+
+  const submissionHash = crypto
+    .createHash('sha256')
+    .update(`${d.requestType}::${cleanEmail}::${cleanDetails}`)
+    .digest('hex')
+
+  const recentDuplicate = db
+    .prepare(
+      `SELECT id FROM privacy_requests
+       WHERE submission_hash = ? AND created_at >= datetime('now', '-10 minutes')
+       LIMIT 1`,
+    )
+    .get(submissionHash) as { id: number } | undefined
+
+  if (recentDuplicate) {
+    res.status(409).json({
+      error: 'A matching privacy request was already logged recently. Please allow time for review.',
+    })
+    return
+  }
+
+  const result = db
+    .prepare(
+      `INSERT INTO privacy_requests (request_type, name, email, company, jurisdiction, details, submission_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(d.requestType, cleanName, cleanEmail, cleanCompany, cleanJurisdiction, cleanDetails, submissionHash)
+
+  res.status(201).json({
+    id: Number(result.lastInsertRowid),
+    reference: `ZPR-${String(result.lastInsertRowid).padStart(5, '0')}`,
+    message: 'Your privacy request has been securely recorded for review by Zentaro Technologies.',
+  })
+})
+
+const consentAuditSchema = z.object({
+  consentId: z
+    .string()
+    .trim()
+    .min(8)
+    .max(80)
+    .regex(/^[a-zA-Z0-9-]+$/),
+  policyVersion: z.string().trim().min(1).max(40),
+  functional: z.boolean(),
+  analytics: z.boolean(),
+  advertising: z.boolean(),
+  action: z.enum(['accept_all', 'reject_non_essential', 'save_custom', 'withdraw']),
+})
+
+router.post('/consent-audit', analyticsLimiter, (req, res) => {
+  const parsed = consentAuditSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid consent audit payload' })
+    return
+  }
+  const d = parsed.data
+  db.prepare(
+    `INSERT INTO consent_audits (consent_id, policy_version, functional, analytics, advertising, action)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    d.consentId,
+    sanitizePlainField(d.policyVersion),
+    d.functional ? 1 : 0,
+    d.analytics ? 1 : 0,
+    d.advertising ? 1 : 0,
+    d.action,
+  )
+  res.status(202).json({ ok: true })
+})
+
 export default router

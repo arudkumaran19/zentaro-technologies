@@ -1,12 +1,28 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
-import { AlertTriangle, ArrowLeft, Mail } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Mail, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
+import PrivacyRequestForm from '../components/legal/PrivacyRequestForm'
+import {
+  COOKIE_INVENTORY,
+  COOKIE_POLICY_SECTIONS,
+  LEGAL_LAST_UPDATED,
+  LEGAL_SCHEMA_VERSION,
+  PRIVACY_POLICY_SECTIONS,
+  REGULATORY_FRAMEWORKS,
+  THIRD_PARTY_AUDIT,
+  type LegalSection,
+} from '../data/legalCompliance'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
-import { openConsentPreferences } from '../lib/consent'
+import {
+  getConsentState,
+  openConsentPreferences,
+  subscribeConsent,
+  withdrawNonEssentialConsent,
+} from '../lib/consent'
 import { scrollToTop, setupScrollReveal } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 
@@ -43,7 +59,50 @@ function LegalPageShell({
   )
 }
 
+function renderPolicySection(section: LegalSection, localizePath: (p: string) => string) {
+  return (
+    <section id={section.id} key={section.id} className="legal-section-block gsap-reveal-text">
+      <h2>{section.heading}</h2>
+      {section.paragraphs.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+      {section.bullets && (
+        <ul className="gsap-reveal-list">
+          {section.bullets.map((bullet) => (
+            <li key={bullet}>{bullet}</li>
+          ))}
+        </ul>
+      )}
+      {section.ctaTarget === 'preferences' && (
+        <div className="legal-inline-actions">
+          <button type="button" className="legal-inline-btn" onClick={openConsentPreferences}>
+            <SlidersHorizontal size={14} aria-hidden="true" /> Open Cookie Preference Centre
+          </button>
+        </div>
+      )}
+      {section.ctaTarget === 'cookies-page' && (
+        <div className="legal-inline-actions">
+          <Link className="legal-inline-btn" to={localizePath('/cookies')}>
+            View Full Cookie Policy &amp; Inventory
+          </Link>
+          <button type="button" className="legal-inline-btn secondary" onClick={openConsentPreferences}>
+            Manage Preferences
+          </button>
+        </div>
+      )}
+      {section.ctaTarget === 'privacy-form' && (
+        <div className="legal-inline-actions">
+          <a className="legal-inline-btn" href="#privacy-request-form">
+            Go to Privacy Request Form
+          </a>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function PrivacyPage() {
+  const { locale, localizePath } = useI18n()
   const { ui, site } = useLocalizedData()
   const page = ui.privacyPage
 
@@ -57,8 +116,22 @@ export function PrivacyPage() {
     <LegalPageShell backLabel={ui.common.backToHome}>
       <div className="gsap-reveal-head">
         <h1>{page.title}</h1>
-        <p className="legal-meta mono-text">{page.meta}</p>
+        <p className="legal-meta mono-text">
+          ZENTARO TECHNOLOGIES · POLICY VERSION {LEGAL_LAST_UPDATED} · CONSENT SCHEMA V{LEGAL_SCHEMA_VERSION}
+        </p>
       </div>
+
+      {locale !== 'en' && (
+        <div className="legal-review-callout gsap-reveal-text" role="note">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <div>
+            <strong>Language Notice</strong>
+            <p>
+              The authoritative Privacy Policy text below is published in English for statutory precision; site navigation and Cookie Preferences adapt to your selected language.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="legal-review-callout gsap-reveal-text" role="note">
         <AlertTriangle size={18} aria-hidden="true" />
@@ -68,26 +141,226 @@ export function PrivacyPage() {
         </div>
       </div>
 
-      {page.sections.map((section) => (
-        <section key={section.heading} className="gsap-reveal-text">
-          <h2>{section.heading}</h2>
-          {section.paragraphs.map((text) => (
-            <p key={text}>{text}</p>
+      <nav className="legal-toc" aria-label="Privacy policy table of contents">
+        <span className="mono-text legal-kicker">CONTENTS (23 SECTIONS)</span>
+        <div className="legal-toc-grid">
+          {PRIVACY_POLICY_SECTIONS.map((sec) => (
+            <a key={sec.id} href={`#${sec.id}`}>
+              {sec.heading}
+            </a>
           ))}
-          {section.bullets && (
-            <ul className="gsap-reveal-list">
-              {section.bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
+        </div>
+      </nav>
 
-      <div style={{ marginTop: 18 }}>
+      {PRIVACY_POLICY_SECTIONS.map((section) => renderPolicySection(section, localizePath))}
+
+      <section id="third-party-audit" className="legal-section-block gsap-reveal-text">
+        <h2>Third-Party Services &amp; Tracking Audit Summary</h2>
+        <p>
+          Verified against the active Zentaro Technologies client and server codebase. No hidden ad pixels, tag managers, remarketing trackers, or unapproved third-party widgets are installed.
+        </p>
+        <div className="legal-table-wrap">
+          <table className="legal-data-table">
+            <thead>
+              <tr>
+                <th>Service / Technology</th>
+                <th>Provider</th>
+                <th>Build Status</th>
+                <th>Data Shared &amp; Purpose</th>
+                <th>Consent Control</th>
+              </tr>
+            </thead>
+            <tbody>
+              {THIRD_PARTY_AUDIT.map((item) => (
+                <tr key={item.service}>
+                  <td><strong>{item.service}</strong></td>
+                  <td>{item.provider}</td>
+                  <td>{item.statusInBuild}</td>
+                  <td>{item.dataShared} ({item.purpose})</td>
+                  <td>{item.consentControl}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="regulatory-applicability" className="legal-section-block gsap-reveal-text">
+        <h2>Legal &amp; Regulatory Framework Applicability</h2>
+        <p>
+          Zentaro Technologies distinguishes technical privacy safeguards already implemented in code from statutory steps that remain subject to formal counsel sign-off based on target client markets:
+        </p>
+        <div className="legal-framework-grid">
+          {REGULATORY_FRAMEWORKS.map((fw) => (
+            <article key={fw.framework} className="legal-framework-card">
+              <span className="mono-text legal-kicker">{fw.region}</span>
+              <h3>{fw.framework}</h3>
+              <p><strong>Applicability:</strong> {fw.applicability}</p>
+              <p><strong>Implemented Controls:</strong> {fw.implementedControls}</p>
+              <p><strong>Pending Legal Review:</strong> {fw.legalReviewRequired}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <PrivacyRequestForm />
+
+      <div className="legal-footer-actions">
         <button type="button" className="legal-inline-btn" onClick={openConsentPreferences}>
           {page.cookiePreferencesCta}
         </button>
+        <Link className="legal-inline-btn secondary" to={localizePath('/cookies')}>
+          View Cookie Policy
+        </Link>
+        {site.contactEmail && (
+          <span>
+            {' '}
+            · <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+          </span>
+        )}
+      </div>
+    </LegalPageShell>
+  )
+}
+
+export function CookiePolicyPage() {
+  const { locale, localizePath } = useI18n()
+  const { ui, site } = useLocalizedData()
+  const [consent, setConsent] = useState(() => getConsentState())
+  const [withdrawnBanner, setWithdrawnBanner] = useState(false)
+
+  useEffect(() => {
+    return subscribeConsent((next) => {
+      setConsent(next)
+    })
+  }, [])
+
+  useSeoMeta({
+    title: ui.seo.cookiesTitle ?? 'Cookie Policy | Zentaro Technologies',
+    description:
+      ui.seo.cookiesDescription ??
+      'Detailed cookie inventory, storage categories, retention periods, and preference management for Zentaro Technologies.',
+    canonicalPath: '/cookies',
+  })
+
+  const handleWithdraw = () => {
+    withdrawNonEssentialConsent()
+    setWithdrawnBanner(true)
+    window.setTimeout(() => setWithdrawnBanner(false), 3500)
+  }
+
+  return (
+    <LegalPageShell backLabel={ui.common.backToHome}>
+      <div className="gsap-reveal-head">
+        <h1>Cookie Policy</h1>
+        <p className="legal-meta mono-text">
+          ZENTARO TECHNOLOGIES · POLICY VERSION {LEGAL_LAST_UPDATED} · CONSENT SCHEMA V{LEGAL_SCHEMA_VERSION}
+        </p>
+      </div>
+
+      {locale !== 'en' && (
+        <div className="legal-review-callout gsap-reveal-text" role="note">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <div>
+            <strong>Language Notice</strong>
+            <p>
+              The authoritative Cookie Policy and technical storage inventory are published in English; interactive consent controls follow your selected interface language.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="legal-consent-status-panel gsap-reveal-text" role="region" aria-label="Current consent status">
+        <div>
+          <span className="mono-text legal-kicker">YOUR CURRENT CONSENT STATUS</span>
+          <div className="legal-status-chips">
+            <span className="legal-chip active">Strictly Necessary: Active</span>
+            <span className={`legal-chip ${consent.decided && consent.functional ? 'active' : ''}`}>
+              Functional: {consent.decided && consent.functional ? 'Enabled' : 'Disabled'}
+            </span>
+            <span className={`legal-chip ${consent.decided && consent.analytics ? 'active' : ''}`}>
+              Analytics: {consent.decided && consent.analytics ? 'Enabled' : 'Disabled'}
+            </span>
+            <span className={`legal-chip ${consent.decided && consent.advertising ? 'active' : ''}`}>
+              Advertising: {consent.decided && consent.advertising ? 'Enabled (No tags active)' : 'Disabled'}
+            </span>
+          </div>
+          <p className="mono-text legal-status-meta">
+            {consent.decided && consent.updatedAt
+              ? `Recorded ${new Date(consent.updatedAt).toLocaleString()} · Consent ID ${consent.consentId}`
+              : 'No optional consent granted yet. Non-essential tracking and functional storage are blocked.'}
+          </p>
+        </div>
+
+        <div className="legal-status-actions">
+          <button type="button" className="legal-inline-btn" onClick={openConsentPreferences}>
+            <SlidersHorizontal size={14} aria-hidden="true" /> Customise Cookie Preferences
+          </button>
+          <button type="button" className="legal-inline-btn secondary" onClick={handleWithdraw}>
+            Withdraw Non-Essential Consent
+          </button>
+        </div>
+      </div>
+
+      {withdrawnBanner && (
+        <div className="legal-form-status success" role="status">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <div>
+            <strong>Non-Essential Consent Withdrawn</strong>
+            <p>
+              Functional language storage and analytics scripts have been disabled immediately and client analytics cookies expired.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {COOKIE_POLICY_SECTIONS.map((section) => renderPolicySection(section, localizePath))}
+
+      <section id="cookie-inventory" className="legal-section-block gsap-reveal-text">
+        <h2>Verified Cookie &amp; Browser Storage Inventory</h2>
+        <p>
+          Every item listed below was verified directly in the Zentaro Technologies source code. Conditional items remain inactive unless explicitly enabled by deployment configuration AND opt-in user consent. Zero advertising or remarketing cookies exist.
+        </p>
+        <div className="legal-table-wrap">
+          <table className="legal-data-table">
+            <thead>
+              <tr>
+                <th>Cookie / Storage Name</th>
+                <th>Provider</th>
+                <th>Purpose</th>
+                <th>Category</th>
+                <th>Duration</th>
+                <th>Domain</th>
+                <th>Consent Requirement</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COOKIE_INVENTORY.map((row) => (
+                <tr key={row.name}>
+                  <td>
+                    <code>{row.name}</code>
+                    <div className="legal-table-sub mono-text">{row.storageType}</div>
+                  </td>
+                  <td>{row.provider}</td>
+                  <td>{row.purpose}</td>
+                  <td><span className="legal-cat-pill">{row.category}</span></td>
+                  <td>{row.duration}</td>
+                  <td>{row.domain}</td>
+                  <td>{row.consentRequirement}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div className="legal-footer-actions">
+        <Link className="legal-inline-btn" to={localizePath('/privacy#privacy-request-form')}>
+          Submit a Privacy Request
+        </Link>
+        <Link className="legal-inline-btn secondary" to={localizePath('/privacy')}>
+          Read Privacy Policy
+        </Link>
         {site.contactEmail && (
           <span>
             {' '}
