@@ -19,114 +19,84 @@ export interface ParticleGlobeLayerProps {
   onBulgeSample?: (maxDisplacement: number) => void
 }
 
-const DEFAULT_GLOBE_RADIUS = 1.74
-const DEFAULT_PARTICLE_COUNT = 760
+const DEFAULT_GLOBE_RADIUS = 1.62
+const DEFAULT_PARTICLE_COUNT = 800
 const NEIGHBOR_THRESHOLD = 0.31
-const MAX_LINKS_PER_NODE = 2
-const INFLUENCE_CHORD_RADIUS = 0.76
-const MAX_BULGE_DISPLACEMENT = 0.46
-const AUTO_ROTATION_SPEED = 0.042
+const SIGMA = 0.5
+const LIFT = 0.17
+const SPREAD = 0.1
+const AUTO_ROTATION_SPEED = 0.08
 
-const COLOR_SILVER = new THREE.Color('#D0D7E2')
-const COLOR_COBALT = new THREE.Color('#4B72FF')
-const COLOR_LUMINOUS_BLUE = new THREE.Color('#7CA4FF')
-const COLOR_CHAMPAGNE_SPARK = new THREE.Color('#C8AC82')
-const COLOR_BULGE_PEAK = new THREE.Color('#EDF2FF')
+function createDynamicGeometry(vertexCount: number) {
+  const geo = new THREE.BufferGeometry()
+  const attr = new THREE.BufferAttribute(new Float32Array(vertexCount * 3), 3)
+  attr.setUsage(THREE.DynamicDrawUsage)
+  geo.setAttribute('position', attr)
+  return geo
+}
 
-function buildGlobeBuffers(particleCount: number, globeRadius: number) {
-  const normals = new Float32Array(particleCount * 3)
-  const positions = new Float32Array(particleCount * 3)
-  const baseColors = new Float32Array(particleCount * 3)
-  const colors = new Float32Array(particleCount * 3)
-  const offsets = new Float32Array(particleCount)
-
+function buildGlobeData(particleCount: number, globeRadius: number) {
+  const base = new Float32Array(particleCount * 3)
+  const current = new Float32Array(particleCount * 3)
+  const silverIdxList: number[] = []
+  const cobaltIdxList: number[] = []
   const goldenAngle = Math.PI * (3 - Math.sqrt(5))
-  const c = new THREE.Color()
 
   for (let i = 0; i < particleCount; i++) {
-    const yUnit = 1 - (i / (particleCount - 1)) * 2
-    const sliceRadius = Math.sqrt(Math.max(0, 1 - yUnit * yUnit))
+    const y = 1 - (i / (particleCount - 1)) * 2
+    const sliceR = Math.sqrt(Math.max(0, 1 - y * y))
     const theta = goldenAngle * i
 
-    const nx = Math.cos(theta) * sliceRadius
-    const ny = yUnit
-    const nz = Math.sin(theta) * sliceRadius
+    const x = Math.cos(theta) * sliceR * globeRadius
+    const py = y * globeRadius
+    const z = Math.sin(theta) * sliceR * globeRadius
 
-    const idx = i * 3
-    normals[idx] = nx
-    normals[idx + 1] = ny
-    normals[idx + 2] = nz
+    base[i * 3] = x
+    base[i * 3 + 1] = py
+    base[i * 3 + 2] = z
+    current[i * 3] = x
+    current[i * 3 + 1] = py
+    current[i * 3 + 2] = z
 
-    positions[idx] = nx * globeRadius
-    positions[idx + 1] = ny * globeRadius
-    positions[idx + 2] = nz * globeRadius
-
-    if (i % 29 === 0) {
-      c.copy(COLOR_CHAMPAGNE_SPARK)
-    } else if (i % 7 === 0) {
-      c.copy(COLOR_LUMINOUS_BLUE)
-    } else if (i % 4 === 0) {
-      c.copy(COLOR_COBALT)
-    } else {
-      c.copy(COLOR_SILVER)
-    }
-
-    baseColors[idx] = c.r
-    baseColors[idx + 1] = c.g
-    baseColors[idx + 2] = c.b
-    colors[idx] = c.r
-    colors[idx + 1] = c.g
-    colors[idx + 2] = c.b
+    if (i % 7 === 0) cobaltIdxList.push(i)
+    else silverIdxList.push(i)
   }
 
-  // Sparse neighbor chord topology (max 2 links per vertex: visible sphere, never a heavy cage)
-  const pairIndices: number[] = []
-  const maxDistSq = (NEIGHBOR_THRESHOLD / globeRadius) * (NEIGHBOR_THRESHOLD / globeRadius) * (globeRadius * globeRadius)
-
-  for (let i = 0; i < particleCount; i++) {
-    const ix = normals[i * 3] * globeRadius
-    const iy = normals[i * 3 + 1] * globeRadius
-    const iz = normals[i * 3 + 2] * globeRadius
-
-    let links = 0
-    for (let j = i + 1; j < particleCount && links < MAX_LINKS_PER_NODE; j++) {
-      const jx = normals[j * 3] * globeRadius
-      const jy = normals[j * 3 + 1] * globeRadius
-      const jz = normals[j * 3 + 2] * globeRadius
-      const dx = ix - jx
-      const dy = iy - jy
-      const dz = iz - jz
-      const dSq = dx * dx + dy * dy + dz * dz
-      if (dSq <= maxDistSq) {
-        pairIndices.push(i, j)
-        links++
+  const pairList: number[] = []
+  const thresholdSq = NEIGHBOR_THRESHOLD * NEIGHBOR_THRESHOLD
+  for (let a = 0; a < particleCount; a++) {
+    const ax = base[a * 3]
+    const ay = base[a * 3 + 1]
+    const az = base[a * 3 + 2]
+    for (let b = a + 1; b < particleCount; b++) {
+      const dx = ax - base[b * 3]
+      const dy = ay - base[b * 3 + 1]
+      const dz = az - base[b * 3 + 2]
+      if (dx * dx + dy * dy + dz * dz <= thresholdSq) {
+        pairList.push(a, b)
       }
     }
   }
 
-  const edgePairs = new Uint16Array(pairIndices)
-  const linePositions = new Float32Array((edgePairs.length / 2) * 6)
-  for (let k = 0; k < edgePairs.length; k += 2) {
-    const a = edgePairs[k] * 3
-    const b = edgePairs[k + 1] * 3
-    const dst = (k / 2) * 6
-    linePositions[dst] = positions[a]
-    linePositions[dst + 1] = positions[a + 1]
-    linePositions[dst + 2] = positions[a + 2]
-    linePositions[dst + 3] = positions[b]
-    linePositions[dst + 4] = positions[b + 1]
-    linePositions[dst + 5] = positions[b + 2]
-  }
-
   return {
-    normals,
-    positions,
-    baseColors,
-    colors,
-    offsets,
-    edgePairs,
-    linePositions,
+    base,
+    current,
+    silverIdx: new Uint16Array(silverIdxList),
+    cobaltIdx: new Uint16Array(cobaltIdxList),
+    pairIdx: new Uint16Array(pairList),
   }
+}
+
+function syncBufferSubset(geo: THREE.BufferGeometry, indices: Uint16Array, source: Float32Array) {
+  const attr = geo.getAttribute('position') as THREE.BufferAttribute
+  const arr = attr.array as Float32Array
+  for (let k = 0; k < indices.length; k++) {
+    const s = indices[k] * 3
+    arr[k * 3] = source[s]
+    arr[k * 3 + 1] = source[s + 1]
+    arr[k * 3 + 2] = source[s + 2]
+  }
+  attr.needsUpdate = true
 }
 
 export function ParticleGlobeLayer({
@@ -140,59 +110,64 @@ export function ParticleGlobeLayer({
   onBulgeSample,
 }: ParticleGlobeLayerProps) {
   const tiltGroupRef = useRef<THREE.Group>(null)
-  const globeGroupRef = useRef<THREE.Group>(null)
-  const pointsRef = useRef<THREE.Points>(null)
-  const linesRef = useRef<THREE.LineSegments>(null)
+  const spinGroupRef = useRef<THREE.Group>(null)
 
-  const spinYRef = useRef(0.32)
-  const tiltRef = useRef({ x: 0.08, y: -0.1, posX: 0, posY: 0 })
+  const spinRef = useRef(0)
+  const tiltRef = useRef({ x: 0, y: 0 })
+  const strengthRef = useRef(0)
+  const dirtyRef = useRef(false)
   const lastSampledRef = useRef(0)
   const sampleFrameCountRef = useRef(0)
 
-  // Reusable math scratch objects (zero allocations per frame)
   const raycasterRef = useRef(new THREE.Raycaster())
-  const ndcVecRef = useRef(new THREE.Vector2())
-  const worldCenterRef = useRef(new THREE.Vector3())
-  const worldSphereRef = useRef(new THREE.Sphere(new THREE.Vector3(), radius))
-  const hitVecRef = useRef(new THREE.Vector3())
-  const localDirRef = useRef(new THREE.Vector3())
+  const ndcRef = useRef(new THREE.Vector2())
+  const hitWorldRef = useRef(new THREE.Vector3())
+  const hitLocalRef = useRef(new THREE.Vector3())
 
-  const buffers = useMemo(() => buildGlobeBuffers(particleCount, radius), [particleCount, radius])
+  const data = useMemo(() => buildGlobeData(particleCount, radius), [particleCount, radius])
 
-  const pointsGeometry = useMemo(() => {
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(buffers.positions, 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(buffers.colors, 3))
-    geo.computeBoundingSphere()
-    return geo
-  }, [buffers])
+  const silverGeo = useMemo(() => createDynamicGeometry(data.silverIdx.length), [data.silverIdx.length])
+  const cobaltGeo = useMemo(() => createDynamicGeometry(data.cobaltIdx.length), [data.cobaltIdx.length])
+  const lineGeo = useMemo(() => createDynamicGeometry(data.pairIdx.length), [data.pairIdx.length])
 
-  const pointsMaterial = useMemo(
+  useMemo(() => {
+    syncBufferSubset(silverGeo, data.silverIdx, data.current)
+    syncBufferSubset(cobaltGeo, data.cobaltIdx, data.current)
+    syncBufferSubset(lineGeo, data.pairIdx, data.current)
+  }, [silverGeo, cobaltGeo, lineGeo, data])
+
+  const silverMat = useMemo(
     () =>
       new THREE.PointsMaterial({
-        size: 0.042,
+        color: '#C8CED8',
+        size: 0.034,
         sizeAttenuation: true,
-        vertexColors: true,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.85,
         depthWrite: false,
       }),
     [],
   )
 
-  const lineGeometry = useMemo(() => {
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(buffers.linePositions, 3))
-    geo.computeBoundingSphere()
-    return geo
-  }, [buffers])
+  const cobaltMat = useMemo(
+    () =>
+      new THREE.PointsMaterial({
+        color: '#3F6BFF',
+        size: 0.05,
+        sizeAttenuation: true,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      }),
+    [],
+  )
 
-  const lineMaterial = useMemo(
+  const lineMat = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: '#567DF6',
+        color: '#3F6BFF',
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.16,
         depthWrite: false,
       }),
     [],
@@ -200,151 +175,124 @@ export function ParticleGlobeLayer({
 
   useEffect(() => {
     return () => {
-      pointsGeometry.dispose()
-      pointsMaterial.dispose()
-      lineGeometry.dispose()
-      lineMaterial.dispose()
+      silverGeo.dispose()
+      cobaltGeo.dispose()
+      lineGeo.dispose()
+      silverMat.dispose()
+      cobaltMat.dispose()
+      lineMat.dispose()
     }
-  }, [pointsGeometry, pointsMaterial, lineGeometry, lineMaterial])
+  }, [silverGeo, cobaltGeo, lineGeo, silverMat, cobaltMat, lineMat])
 
   useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05)
+    const dt = Math.min(delta, 0.1)
 
     if (!paused && !reducedMotion) {
-      spinYRef.current += dt * AUTO_ROTATION_SPEED
+      spinRef.current += dt * AUTO_ROTATION_SPEED
     }
 
     const pointer = pointerRef.current
-    const targetTiltX = !reducedMotion && pointer.active ? -pointer.y * 0.14 : 0.08
-    const targetTiltY = !reducedMotion && pointer.active ? pointer.x * 0.18 : -0.1
-    const targetPosX = !reducedMotion && pointer.active ? pointer.x * -0.05 : 0
-    const targetPosY = !reducedMotion && pointer.active ? pointer.y * -0.035 : 0
+    const targetTiltX = !reducedMotion && pointer.active ? -pointer.y * 0.14 : 0
+    const targetTiltY = !reducedMotion && pointer.active ? pointer.x * 0.18 : 0
 
     tiltRef.current.x = THREE.MathUtils.damp(tiltRef.current.x, targetTiltX, 3.2, dt)
     tiltRef.current.y = THREE.MathUtils.damp(tiltRef.current.y, targetTiltY, 3.2, dt)
-    tiltRef.current.posX = THREE.MathUtils.damp(tiltRef.current.posX, targetPosX, 3.2, dt)
-    tiltRef.current.posY = THREE.MathUtils.damp(tiltRef.current.posY, targetPosY, 3.2, dt)
 
     if (tiltGroupRef.current) {
       const currentScroll = scrollOffsetRef?.current ?? 0
       tiltGroupRef.current.rotation.x = tiltRef.current.x
       tiltGroupRef.current.rotation.y = tiltRef.current.y
       tiltGroupRef.current.position.set(
-        position[0] + tiltRef.current.posX,
-        position[1] + tiltRef.current.posY - (reducedMotion ? 0 : currentScroll * 0.14),
+        position[0],
+        position[1] - (reducedMotion ? 0 : currentScroll * 0.14),
         position[2],
       )
       tiltGroupRef.current.updateMatrixWorld()
     }
 
-    if (globeGroupRef.current) {
+    if (spinGroupRef.current) {
       const currentScroll = scrollOffsetRef?.current ?? 0
-      globeGroupRef.current.rotation.y = spinYRef.current + (reducedMotion ? 0 : currentScroll * 0.25)
-      globeGroupRef.current.updateMatrixWorld()
+      spinGroupRef.current.rotation.y = spinRef.current + (reducedMotion ? 0 : currentScroll * 0.25)
+      spinGroupRef.current.updateMatrixWorld()
     }
 
-    // 1. Project cursor NDC coordinate into rotating globe's local 3D surface vector
-    let hasBulgeTarget = false
-    const localDir = localDirRef.current
-    if (!paused && !reducedMotion && pointer.active && globeGroupRef.current) {
-      ndcVecRef.current.set(pointer.x, pointer.y)
-      raycasterRef.current.setFromCamera(ndcVecRef.current, state.camera)
-
-      globeGroupRef.current.getWorldPosition(worldCenterRef.current)
-      worldSphereRef.current.center.copy(worldCenterRef.current)
-      worldSphereRef.current.radius = radius
-
-      const hit = raycasterRef.current.ray.intersectSphere(worldSphereRef.current, hitVecRef.current)
-      if (hit) {
-        globeGroupRef.current.worldToLocal(hit)
-        localDir.copy(hit).normalize()
-        hasBulgeTarget = true
-      } else {
-        // Fallback when pointer is right along globe silhouette edge
-        const closest = raycasterRef.current.ray.closestPointToPoint(worldCenterRef.current, hitVecRef.current)
-        if (closest.distanceTo(worldCenterRef.current) <= radius * 1.28) {
-          globeGroupRef.current.worldToLocal(closest)
-          localDir.copy(closest).normalize()
-          hasBulgeTarget = true
-        }
-      }
+    if (!paused && !reducedMotion && pointer.active && spinGroupRef.current) {
+      ndcRef.current.set(pointer.x, pointer.y)
+      raycasterRef.current.setFromCamera(ndcRef.current, state.camera)
+      const o = raycasterRef.current.ray.origin
+      const d = raycasterRef.current.ray.direction
+      const b = o.dot(d)
+      const c = o.dot(o) - radius * radius
+      const disc = b * b - c
+      const tt = disc >= 0 ? -b - Math.sqrt(disc) : -b
+      hitWorldRef.current.copy(d).multiplyScalar(tt).add(o)
+      if (disc < 0) hitWorldRef.current.setLength(radius)
+      hitLocalRef.current.copy(spinGroupRef.current.worldToLocal(hitWorldRef.current))
     }
 
-    // 2. Smoothly update localized radial deformation + brightness across particles & edges
-    const { normals, positions, baseColors, colors, offsets, edgePairs, linePositions } = buffers
-    const dampLambda = hasBulgeTarget ? 8.5 : 5.0
-    const count = particleCount
-    let needsGeoUpdate = false
-    let maxOffset = 0
+    strengthRef.current = THREE.MathUtils.damp(
+      strengthRef.current,
+      !paused && !reducedMotion && pointer.active ? 1 : 0,
+      4.5,
+      dt,
+    )
 
-    for (let i = 0; i < count; i++) {
-      const i3 = i * 3
-      const nx = normals[i3]
-      const ny = normals[i3 + 1]
-      const nz = normals[i3 + 2]
+    const activeStrength = strengthRef.current < 0.002 ? 0 : strengthRef.current
+    let maxDisplacement = 0
 
-      let targetOffset = 0
-      if (hasBulgeTarget) {
-        const dx = nx - localDir.x
-        const dy = ny - localDir.y
-        const dz = nz - localDir.z
-        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
-        if (dist < INFLUENCE_CHORD_RADIUS) {
-          const falloff = 1 - dist / INFLUENCE_CHORD_RADIUS
-          targetOffset = MAX_BULGE_DISPLACEMENT * falloff * falloff * (3 - 2 * falloff)
-        }
+    if (activeStrength !== 0 || dirtyRef.current) {
+      dirtyRef.current = activeStrength !== 0
+      const inv = 1 / (2 * SIGMA * SIGMA)
+      const { base, current } = data
+      const hx = hitLocalRef.current.x
+      const hy = hitLocalRef.current.y
+      const hz = hitLocalRef.current.z
+
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3
+        const bx = base[i3]
+        const by = base[i3 + 1]
+        const bz = base[i3 + 2]
+        const ex = bx - hx
+        const ey = by - hy
+        const ez = bz - hz
+        const w = activeStrength === 0 ? 0 : Math.exp(-(ex * ex + ey * ey + ez * ez) * inv) * activeStrength
+        const lift = 1 + LIFT * w
+
+        const nx = bx * lift + ex * SPREAD * w
+        const ny = by * lift + ey * SPREAD * w
+        const nz = bz * lift + ez * SPREAD * w
+
+        current[i3] = nx
+        current[i3 + 1] = ny
+        current[i3 + 2] = nz
+
+        const disp = w * (LIFT * radius + SPREAD * SIGMA)
+        if (disp > maxDisplacement) maxDisplacement = disp
       }
 
-      const prev = offsets[i]
-      const next = reducedMotion ? 0 : THREE.MathUtils.damp(prev, targetOffset, dampLambda, dt)
-      if (Math.abs(next) > 0.0004 || Math.abs(prev - next) > 0.0002) {
-        needsGeoUpdate = true
-      }
-      offsets[i] = Math.abs(next) < 0.0002 && targetOffset === 0 ? 0 : next
-      if (offsets[i] > maxOffset) maxOffset = offsets[i]
-
-      if (needsGeoUpdate) {
-        const r = radius + offsets[i]
-        positions[i3] = nx * r
-        positions[i3 + 1] = ny * r
-        positions[i3 + 2] = nz * r
-
-        const intensity = Math.min(1, offsets[i] / MAX_BULGE_DISPLACEMENT)
-        colors[i3] = THREE.MathUtils.lerp(baseColors[i3], COLOR_BULGE_PEAK.r, intensity * 0.85)
-        colors[i3 + 1] = THREE.MathUtils.lerp(baseColors[i3 + 1], COLOR_BULGE_PEAK.g, intensity * 0.85)
-        colors[i3 + 2] = THREE.MathUtils.lerp(baseColors[i3 + 2], COLOR_BULGE_PEAK.b, intensity * 0.85)
-      }
-    }
-
-    if (needsGeoUpdate) {
-      for (let k = 0; k < edgePairs.length; k += 2) {
-        const a = edgePairs[k] * 3
-        const b = edgePairs[k + 1] * 3
-        const dst = (k / 2) * 6
-        linePositions[dst] = positions[a]
-        linePositions[dst + 1] = positions[a + 1]
-        linePositions[dst + 2] = positions[a + 2]
-        linePositions[dst + 3] = positions[b]
-        linePositions[dst + 4] = positions[b + 1]
-        linePositions[dst + 5] = positions[b + 2]
-      }
-      pointsGeometry.attributes.position.needsUpdate = true
-      pointsGeometry.attributes.color.needsUpdate = true
-      lineGeometry.attributes.position.needsUpdate = true
+      syncBufferSubset(silverGeo, data.silverIdx, current)
+      syncBufferSubset(cobaltGeo, data.cobaltIdx, current)
+      syncBufferSubset(lineGeo, data.pairIdx, current)
     }
 
     sampleFrameCountRef.current += 1
-    if (onBulgeSample && sampleFrameCountRef.current % 6 === 0 && Math.abs(maxOffset - lastSampledRef.current) > 0.015) {
-      lastSampledRef.current = maxOffset
-      onBulgeSample(Number(maxOffset.toFixed(3)))
+    if (
+      onBulgeSample &&
+      sampleFrameCountRef.current % 6 === 0 &&
+      Math.abs(maxDisplacement - lastSampledRef.current) > 0.015
+    ) {
+      lastSampledRef.current = maxDisplacement
+      onBulgeSample(Number(maxDisplacement.toFixed(3)))
     }
   })
 
   return (
     <group ref={tiltGroupRef} position={position}>
-      <group ref={globeGroupRef}>
-        <points ref={pointsRef} geometry={pointsGeometry} material={pointsMaterial} frustumCulled={false} />
-        <lineSegments ref={linesRef} geometry={lineGeometry} material={lineMaterial} frustumCulled={false} />
+      <group ref={spinGroupRef}>
+        <points geometry={silverGeo} material={silverMat} frustumCulled={false} />
+        <points geometry={cobaltGeo} material={cobaltMat} frustumCulled={false} />
+        <lineSegments geometry={lineGeo} material={lineMat} frustumCulled={false} />
       </group>
     </group>
   )
