@@ -315,6 +315,10 @@ blockquote {
   top: calc(100% + 10px);
   left: 0;
   width: min(440px, 88vw);
+  max-height: min(65vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
   background: var(--color-navy-deep);
   border: 1px solid var(--border-dark-strong);
   border-radius: var(--radius-card);
@@ -1231,20 +1235,32 @@ blockquote {
 }
 
 .ent-circle-control {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  border: 1px solid rgba(200, 206, 216, 0.16);
-  background: rgba(248, 249, 250, 0.04);
+  border: 1px solid rgba(200, 206, 216, 0.22);
+  background: rgba(248, 249, 250, 0.06);
   color: var(--color-silver);
   display: grid;
   place-items: center;
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 
 .ent-circle-control:hover {
   border-color: var(--color-cobalt-light);
-  background: rgba(52, 87, 213, 0.16);
+  background: rgba(52, 87, 213, 0.2);
+  color: #ffffff;
+}
+
+.ent-circle-control:focus-visible {
+  outline: 2px solid #8faeff;
+  outline-offset: 2px;
+}
+
+.ent-circle-control[aria-pressed='true'] {
+  border-color: var(--color-cobalt-light);
+  background: rgba(52, 87, 213, 0.34);
   color: #ffffff;
 }
 
@@ -1259,8 +1275,8 @@ blockquote {
 }
 
 .ent-circle-obsidian {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   background: var(--color-ink);
   color: var(--color-pearl);
   border-color: var(--color-ink);
@@ -1269,6 +1285,12 @@ blockquote {
 .ent-circle-obsidian:hover {
   background: var(--color-cobalt);
   border-color: var(--color-cobalt);
+}
+
+.ent-circle-obsidian[aria-pressed='true'] {
+  background: var(--color-cobalt-active);
+  border-color: var(--color-cobalt-light);
+  color: #ffffff;
 }
 
 .ent-dots {
@@ -3381,6 +3403,8 @@ blockquote {
   display: grid;
   place-items: center;
   padding: 20px;
+  overscroll-behavior: contain;
+  touch-action: none;
 }
 
 .ent-modal-card {
@@ -6286,6 +6310,11 @@ blockquote {
   bottom: 20px;
   z-index: 150;
   width: min(500px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 18px 20px;
   border-radius: 14px;
   background: rgba(11, 13, 27, 0.97);
@@ -6331,8 +6360,12 @@ blockquote {
 
 .ent-consent-modal {
   width: min(680px, 100%);
-  max-height: min(88vh, 800px);
+  max-height: min(90dvh, 800px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overflow-anchor: none;
   background: #101222;
   color: var(--text-on-dark);
   border: 1px solid var(--border-dark-strong);
@@ -7059,7 +7092,38 @@ blockquote {
   gap: 10px;
 }
 
+.insights-controls-bar,
+.insights-search-box,
+.admin-panel,
+.admin-table-wrap {
+  overflow-anchor: none;
+}
+
+.insights-results-shell {
+  min-height: 46vh;
+  transition: opacity 0.16s ease;
+}
+
+.insights-results-shell.is-updating {
+  opacity: 0.68;
+}
+
+.insights-body {
+  min-height: 60vh;
+  overflow-anchor: none;
+}
+
 @media (max-width: 720px) {
+  .ent-circle-control {
+    width: 40px;
+    height: 40px;
+  }
+
+  .ent-circle-obsidian {
+    width: 42px;
+    height: 42px;
+  }
+
   .legal-form-grid {
     grid-template-columns: 1fr;
   }

@@ -83,9 +83,11 @@ function createBrushedSurfaceTexture(): THREE.CanvasTexture {
 }
 
 function DynamicCursorLight({
+  paused,
   pointerRef,
   reducedMotion,
 }: {
+  paused: boolean
   pointerRef: React.RefObject<GlobePointerState>
   reducedMotion: boolean
 }) {
@@ -93,10 +95,11 @@ function DynamicCursorLight({
   const posRef = useRef({ x: 2.2, y: 1.4 })
 
   useFrame((_state, delta) => {
+    if (paused || reducedMotion) return
     const dt = Math.min(delta, 0.05)
     const ptr = pointerRef.current
-    const targetX = !reducedMotion && ptr.active ? ptr.x * 3.8 : 2.2
-    const targetY = !reducedMotion && ptr.active ? ptr.y * 2.6 + 0.8 : 1.4
+    const targetX = ptr.active ? ptr.x * 3.8 : 2.2
+    const targetY = ptr.active ? ptr.y * 2.6 + 0.8 : 1.4
     posRef.current.x = THREE.MathUtils.damp(posRef.current.x, targetX, 3.8, dt)
     posRef.current.y = THREE.MathUtils.damp(posRef.current.y, targetY, 3.8, dt)
     if (lightRef.current) {
@@ -555,7 +558,7 @@ export default function HeroScene({
           <directionalLight position={[-4, 3, 6]} intensity={1.7} color="#4F7DFF" />
           <directionalLight position={[4, 5, 5]} intensity={1.45} color="#F2F6FF" />
           <directionalLight position={[3.5, -1.5, -3]} intensity={0.9} color="#D8BC94" />
-          <DynamicCursorLight pointerRef={pointerRef} reducedMotion={effectiveReducedMotion} />
+          <DynamicCursorLight paused={paused || !stageVisible} pointerRef={pointerRef} reducedMotion={effectiveReducedMotion} />
 
           <Environment resolution={256}>
             <group>

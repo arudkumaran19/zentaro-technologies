@@ -173,6 +173,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
               {searchFocused && (
                 <motion.div
                   className="ent-search-dropdown"
+                  data-lenis-prevent="true"
                   role="region"
                   aria-label={ui.nav.searchMatching}
                   initial={reducedMotion ? false : { opacity: 0, y: 6 }}
@@ -466,11 +467,6 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                         <li>
                           <button type="button" onClick={() => jumpTo('/insights')}>
                             <span className="ent-mega-item-title">{ui.nav.mega.company.insights}</span>
-                          </button>
-                        </li>
-                        <li>
-                          <button type="button" onClick={() => jumpTo('/admin')}>
-                            <span className="ent-mega-item-title">{ui.nav.mega.company.studio}</span>
                           </button>
                         </li>
                       </ul>

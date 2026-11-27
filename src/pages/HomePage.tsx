@@ -88,8 +88,15 @@ export default function HomePage({
   } = useLocalizedData()
 
   const [heroIndex, setHeroIndex] = useState(0)
-  const [heroPaused, setHeroPaused] = useState(false)
+  const [heroPaused, setHeroPaused] = useState(() => reducedMotion)
   const [capabilityPaused, setCapabilityPaused] = useState(true)
+  const [heroInView, setHeroInView] = useState(true)
+  const [capInView, setCapInView] = useState(true)
+  const [tabVisible, setTabVisible] = useState(() =>
+    typeof document !== 'undefined' ? document.visibilityState !== 'hidden' : true,
+  )
+  const heroSectionRef = useRef<HTMLElement>(null)
+  const capSectionRef = useRef<HTMLElement>(null)
   const [activeAnchor, setActiveAnchor] = useState('#about')
   const [activeFaq, setActiveFaq] = useState<number | null>(null)
 
@@ -132,21 +139,56 @@ export default function HomePage({
     }
   }, [])
 
+  // Sync pause controls with OS reduced-motion setting & pause offscreen/hidden-tab intervals
   useEffect(() => {
-    if (heroPaused || reducedMotion) return
-    const timer = window.setInterval(() => {
-      setHeroIndex((prev) => (prev + 1) % heroSlides.length)
-    }, 7200)
-    return () => window.clearInterval(timer)
-  }, [heroPaused, reducedMotion, heroSlides.length])
+    if (reducedMotion) {
+      setHeroPaused(true)
+      setCapabilityPaused(true)
+    }
+  }, [reducedMotion])
 
   useEffect(() => {
-    if (capabilityPaused || reducedMotion) return
-    const timer = window.setInterval(() => {
+    if (typeof document === 'undefined') return
+    const onVisibility = () => setTabVisible(document.visibilityState !== 'hidden')
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const heroEl = heroSectionRef.current
+    const capEl = capSectionRef.current
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.target === heroEl) setHeroInView(entry.isIntersecting)
+          if (entry.target === capEl) setCapInView(entry.isIntersecting)
+        }
+      },
+      { threshold: 0.05 },
+    )
+    if (heroEl) observer.observe(heroEl)
+    if (capEl) observer.observe(capEl)
+    return () => observer.disconnect()
+  }, [])
+
+  // Hero slideshow timer (resets cleanly whenever heroIndex changes manually)
+  useEffect(() => {
+    if (heroPaused || reducedMotion || !heroInView || !tabVisible || heroSlides.length <= 1) return
+    const timer = window.setTimeout(() => {
+      setHeroIndex((prev) => (prev + 1) % heroSlides.length)
+    }, 7200)
+    return () => window.clearTimeout(timer)
+  }, [heroPaused, reducedMotion, heroInView, tabVisible, heroIndex, heroSlides.length])
+
+  // Capability slideshow timer (resets cleanly whenever activeCapability changes manually)
+  useEffect(() => {
+    if (capabilityPaused || reducedMotion || !capInView || !tabVisible || services.length <= 1) return
+    const timer = window.setTimeout(() => {
       setActiveCapability((prev) => (prev + 1) % services.length)
     }, 6200)
-    return () => window.clearInterval(timer)
-  }, [capabilityPaused, reducedMotion, setActiveCapability, services.length])
+    return () => window.clearTimeout(timer)
+  }, [capabilityPaused, reducedMotion, capInView, tabVisible, activeCapability, setActiveCapability, services.length])
 
   // Restrained GSAP + IntersectionObserver scroll entrance choreography
   useEffect(() => setupScrollReveal(pageRef.current, reducedMotion), [reducedMotion, articlesLoaded])
@@ -342,18 +384,18 @@ export default function HomePage({
 
       <main id="main">
         {/* 1. MIDNIGHT INK HERO CAROUSEL */}
-        <section className="ent-hero" aria-label={ui.hero.sectionAria}>
+        <section ref={heroSectionRef} className="ent-hero" aria-label={ui.hero.sectionAria}>
           <NeuralCanvas paused={heroPaused} reducedMotion={reducedMotion} />
 
           <div className="ent-hero-inner">
             <div className="ent-hero-copy">
-              <AnimatePresence mode="wait" initial={false}>
+              <AnimatePresence mode="popLayout" initial={false}>
                 <motion.div
                   key={currentHero.id}
-                  initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-                  transition={{ duration: 0.36, ease: EASE_EDITORIAL }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
                 >
                   <motion.h1
                     className="ent-hero-title"
@@ -447,9 +489,10 @@ export default function HomePage({
                 className="ent-circle-control"
                 onClick={() => setHeroPaused((prev) => !prev)}
                 aria-pressed={heroPaused}
+                title={heroPaused ? ui.hero.playAria : ui.hero.pauseAria}
                 aria-label={heroPaused ? ui.hero.playAria : ui.hero.pauseAria}
               >
-                {heroPaused ? <Play size={12} fill="currentColor" /> : <Pause size={12} fill="currentColor" />}
+                {heroPaused ? <Play size={13} fill="currentColor" aria-hidden="true" /> : <Pause size={13} fill="currentColor" aria-hidden="true" />}
               </button>
               <div className="ent-dots" role="tablist" aria-label={ui.hero.slideSelectorAria}>
                 {heroSlides.map((slide, idx) => (
@@ -684,7 +727,7 @@ export default function HomePage({
           </section>
 
           {/* 5. COOL MIST SPLIT CAPABILITIES EXPLORER */}
-          <section className="ent-section ent-chapter-stage surface-mist has-atmosphere" id="capabilities">
+          <section ref={capSectionRef} className="ent-section ent-chapter-stage surface-mist has-atmosphere" id="capabilities">
             <SectionAtmosphere variant="cobalt-horizon" />
             <div className="ent-container">
               <div className="ent-center-head gsap-reveal-head">
@@ -799,11 +842,19 @@ export default function HomePage({
                     type="button"
                     className="ent-circle-control ent-circle-obsidian"
                     onClick={() => setCapabilityPaused((prev) => !prev)}
+                    aria-pressed={capabilityPaused}
+                    title={
+                      capabilityPaused ? ui.capabilitiesSection.autoPlayAria : ui.capabilitiesSection.autoPauseAria
+                    }
                     aria-label={
                       capabilityPaused ? ui.capabilitiesSection.autoPlayAria : ui.capabilitiesSection.autoPauseAria
                     }
                   >
-                    {capabilityPaused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
+                    {capabilityPaused ? (
+                      <Play size={14} fill="currentColor" aria-hidden="true" />
+                    ) : (
+                      <Pause size={14} fill="currentColor" aria-hidden="true" />
+                    )}
                   </button>
                   <div className="ent-dots ent-dots-dark">
                     {services.map((s, idx) => (

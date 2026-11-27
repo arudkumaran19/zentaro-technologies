@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser'
 import express, { type Request } from 'express'
 import { serverConfig } from './config.ts'
 import { db } from './db.ts'
-import { resolveSessionUser } from './middleware.ts'
+import { isPrivilegedCmsRole, resolveSessionUser } from './middleware.ts'
 import adminRoutes from './routes/admin.ts'
 import authRoutes from './routes/auth.ts'
 import publicRoutes from './routes/public.ts'
@@ -203,7 +203,8 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
   if (basePath.startsWith('/insights/')) {
     const slug = decodeURIComponent(basePath.slice('/insights/'.length))
     const preview = req.query.preview === '1' || req.query.preview === 'true'
-    const adminUser = preview ? resolveSessionUser(req) : null
+    const sessionUser = preview ? resolveSessionUser(req) : null
+    const adminUser = sessionUser && isPrivilegedCmsRole(sessionUser.role) ? sessionUser : null
     const nowIso = new Date().toISOString()
 
     const article = db

@@ -28,6 +28,15 @@ export const SPRING_SOFT = {
 
 let activeLenis: Lenis | null = null
 
+export function pauseSmoothScroll(paused: boolean) {
+  if (!activeLenis) return
+  if (paused) {
+    activeLenis.stop()
+  } else {
+    activeLenis.start()
+  }
+}
+
 export function useSmoothScroll(enabled: boolean) {
   useEffect(() => {
     if (!enabled) {

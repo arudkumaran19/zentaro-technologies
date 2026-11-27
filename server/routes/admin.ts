@@ -6,7 +6,7 @@ import multer from 'multer'
 import { z } from 'zod'
 import { serverConfig } from '../config.ts'
 import { db } from '../db.ts'
-import { requireAdmin, type AuthedRequest } from '../middleware.ts'
+import { requireAdmin, requireRole, type AuthedRequest } from '../middleware.ts'
 import {
   countWords,
   estimateReadingTimeMinutes,
@@ -375,7 +375,7 @@ router.patch('/articles/:id/status', (req, res) => {
   res.json({ ok: true, status: parsed.data.status, published_at: publishedAt })
 })
 
-router.delete('/articles/:id', (req, res) => {
+router.delete('/articles/:id', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id)
   const info = db.prepare('DELETE FROM articles WHERE id = ?').run(id)
   if (info.changes === 0) {
@@ -509,7 +509,7 @@ router.put('/authors/:id', (req, res) => {
   }
 })
 
-router.delete('/authors/:id', (req, res) => {
+router.delete('/authors/:id', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id)
   const info = db.prepare('DELETE FROM authors WHERE id = ?').run(id)
   if (info.changes === 0) {
@@ -553,7 +553,7 @@ router.post('/categories', (req, res) => {
   }
 })
 
-router.delete('/categories/:id', (req, res) => {
+router.delete('/categories/:id', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id)
   db.prepare('DELETE FROM categories WHERE id = ?').run(id)
   res.json({ ok: true })
@@ -611,7 +611,7 @@ router.post('/media', (req: AuthedRequest, res) => {
   })
 })
 
-router.delete('/media/:id', (req, res) => {
+router.delete('/media/:id', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id)
   const item = db.prepare('SELECT filename FROM media WHERE id = ?').get(id) as { filename: string } | undefined
   if (!item) {
@@ -624,7 +624,7 @@ router.delete('/media/:id', (req, res) => {
   res.json({ ok: true })
 })
 
-router.get('/enquiries', (_req, res) => {
+router.get('/enquiries', requireRole('admin'), (_req, res) => {
   const enquiries = db
     .prepare(
       'SELECT id, name, email, company, company_website, industry, service, budget, timeline, preferred_contact, description, created_at FROM enquiries ORDER BY id DESC LIMIT 100',
@@ -633,7 +633,7 @@ router.get('/enquiries', (_req, res) => {
   res.json({ enquiries })
 })
 
-router.get('/privacy-requests', (_req, res) => {
+router.get('/privacy-requests', requireRole('admin'), (_req, res) => {
   const privacyRequests = db
     .prepare(
       'SELECT id, request_type, name, email, company, jurisdiction, details, status, created_at FROM privacy_requests ORDER BY id DESC LIMIT 100',
@@ -642,7 +642,7 @@ router.get('/privacy-requests', (_req, res) => {
   res.json({ privacyRequests })
 })
 
-router.get('/analytics', (_req, res) => {
+router.get('/analytics', requireRole('admin'), (_req, res) => {
   const totalEvents = (db.prepare('SELECT COUNT(*) as c FROM analytics_events').get() as { c: number }).c
   const last30DaysEvents = (
     db

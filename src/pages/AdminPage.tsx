@@ -175,6 +175,12 @@ export default function AdminPage() {
       setMedia(mediaRes.media)
       if (analyticsRes) setAnalytics(analyticsRes)
     } catch (err) {
+      if (typeof err === 'object' && err !== null && 'status' in err && (err as { status?: number }).status === 401) {
+        setUser(null)
+        setEditingId(null)
+        setLoginError('Your session expired. Sign in again with an authorised Zentaro Technologies account.')
+        return
+      }
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load workspace data')
     }
   }, [statusFilter, searchFilter])
@@ -440,10 +446,12 @@ export default function AdminPage() {
             <form className="admin-login-card" onSubmit={handleLogin}>
               <div className="admin-login-badge">
                 <Shield size={18} />
-                <span className="mono-text">PROTECTED CMS ACCESS</span>
+                <span className="mono-text">INTERNAL COMPANY SYSTEM</span>
               </div>
-              <h1>Zentaro Editorial Studio</h1>
-              <p>Sign in with an authorised administrator account to manage Insights articles and media.</p>
+              <h1>Zentaro Internal CMS Studio</h1>
+              <p>
+                Restricted strictly to authorised internal Zentaro Technologies team members. Public registration is disabled.
+              </p>
 
               <label>
                 Administrator email

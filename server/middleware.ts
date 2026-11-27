@@ -38,14 +38,34 @@ export function resolveSessionUser(req: Request): AuthenticatedUser | null {
   return { id: row.id, email: row.email, name: row.name, role: row.role }
 }
 
+export function isPrivilegedCmsRole(role: string | undefined | null): boolean {
+  return role === 'admin' || role === 'editor'
+}
+
 export function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   const user = resolveSessionUser(req)
-  if (!user || (user.role !== 'admin' && user.role !== 'editor')) {
+  if (!user || !isPrivilegedCmsRole(user.role)) {
     res.status(401).json({ error: 'Authentication required' })
     return
   }
   req.user = user
   next()
+}
+
+export function requireRole(...allowedRoles: Array<'admin' | 'editor'>) {
+  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+    const user = req.user ?? resolveSessionUser(req)
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required' })
+      return
+    }
+    if (!allowedRoles.includes(user.role as 'admin' | 'editor')) {
+      res.status(403).json({ error: 'Insufficient role permissions for this internal operation' })
+      return
+    }
+    req.user = user
+    next()
+  }
 }
 
 export function createRateLimiter(maxHits: number, windowMs: number) {

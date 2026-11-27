@@ -140,7 +140,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
                   </button>
                 </li>
                 <li>
-                  <Link to="/admin">{ui.footer.editorialCms}</Link>
+                  <Link to={localizePath('/cookies')}>{ui.footer.cookies ?? 'Cookie Policy'}</Link>
                 </li>
               </ul>
             </div>

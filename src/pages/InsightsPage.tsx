@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Clock, Globe, Search, Tag, X } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
@@ -32,6 +32,7 @@ export default function InsightsPage() {
   const [selectedAuthor, setSelectedAuthor] = useState(initialAuthor)
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
   const [error, setError] = useState('')
 
   useSeoMeta({
@@ -73,12 +74,14 @@ export default function InsightsPage() {
           if (active) {
             setArticles(Array.isArray(res?.articles) ? res.articles : [])
             setLoading(false)
+            setHasLoadedOnce(true)
           }
         })
         .catch((err) => {
           if (active) {
             setError(err instanceof Error ? err.message : ui.insightsPage.loading)
             setLoading(false)
+            setHasLoadedOnce(true)
           }
         })
     }, delay)
@@ -124,7 +127,7 @@ export default function InsightsPage() {
 
   useEffect(
     () => setupScrollReveal(pageRef.current, reducedMotion),
-    [reducedMotion, loading, selectedCategory, selectedTag, selectedAuthor, articles.length],
+    [reducedMotion, hasLoadedOnce],
   )
 
   return (
@@ -220,19 +223,18 @@ export default function InsightsPage() {
           </div>
         </section>
 
-        <section className="insights-body surface-pearl">
+        <section className="insights-body surface-pearl" aria-busy={loading}>
           <div className="ent-container">
-            {loading && <div className="insights-state-box">{ui.insightsPage.loading}</div>}
+            {!hasLoadedOnce && loading && <div className="insights-state-box">{ui.insightsPage.loading}</div>}
             {error && <div className="insights-state-box error">{error}</div>}
 
-            {!loading && !error && (
-              <AnimatePresence mode="wait" initial={false}>
+            {hasLoadedOnce && !error && (
+              <div className={loading ? 'insights-results-shell is-updating' : 'insights-results-shell'}>
                 <motion.div
-                  key={`${selectedCategory}:${selectedTag}:${selectedAuthor}:${searchQuery.trim()}:${isLatestFilter}`}
-                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-                  transition={{ duration: 0.2, ease: EASE_EDITORIAL }}
+                  key={`${selectedCategory}:${selectedTag}:${selectedAuthor}:${isLatestFilter}`}
+                  initial={reducedMotion ? false : { opacity: 0.92 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.16, ease: EASE_EDITORIAL }}
                 >
                   {featuredArticle &&
                     (() => {
@@ -415,7 +417,7 @@ export default function InsightsPage() {
                     </div>
                   )}
                 </motion.div>
-              </AnimatePresence>
+              </div>
             )}
           </div>
         </section>

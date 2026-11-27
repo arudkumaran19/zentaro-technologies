@@ -13,7 +13,7 @@ import {
   subscribeConsent,
   subscribeConsentModal,
 } from '../../lib/consent'
-import { EASE_UI } from '../../lib/motion'
+import { EASE_UI, pauseSmoothScroll } from '../../lib/motion'
 
 export default function CookieConsentBanner() {
   const reducedMotion = Boolean(useReducedMotion())
@@ -53,8 +53,23 @@ export default function CookieConsentBanner() {
   }, [])
 
   useEffect(() => {
-    if (!modalOpen) return
-    const timer = window.setTimeout(() => closeButtonRef.current?.focus(), 40)
+    if (!modalOpen || typeof document === 'undefined') return
+
+    const htmlEl = document.documentElement
+    const bodyEl = document.body
+    const prevHtmlOverflow = htmlEl.style.overflow
+    const prevBodyOverflow = bodyEl.style.overflow
+    const prevBodyPaddingRight = bodyEl.style.paddingRight
+    const scrollbarWidth = Math.max(0, window.innerWidth - htmlEl.clientWidth)
+
+    pauseSmoothScroll(true)
+    htmlEl.style.overflow = 'hidden'
+    bodyEl.style.overflow = 'hidden'
+    if (scrollbarWidth > 0) {
+      bodyEl.style.paddingRight = `${scrollbarWidth}px`
+    }
+
+    const timer = window.setTimeout(() => closeButtonRef.current?.focus({ preventScroll: true }), 40)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setModalOpen(false)
@@ -64,6 +79,10 @@ export default function CookieConsentBanner() {
     return () => {
       window.clearTimeout(timer)
       window.removeEventListener('keydown', onKeyDown)
+      htmlEl.style.overflow = prevHtmlOverflow
+      bodyEl.style.overflow = prevBodyOverflow
+      bodyEl.style.paddingRight = prevBodyPaddingRight
+      pauseSmoothScroll(false)
     }
   }, [modalOpen])
 
@@ -111,6 +130,7 @@ export default function CookieConsentBanner() {
         {!consent.decided && !modalOpen && (
           <motion.aside
             className="ent-consent-banner"
+            data-lenis-prevent="true"
             role="region"
             aria-label={c.regionAria}
             initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.98 }}
@@ -161,6 +181,7 @@ export default function CookieConsentBanner() {
         {modalOpen && (
           <motion.div
             className="ent-modal-backdrop"
+            data-lenis-prevent="true"
             role="dialog"
             aria-modal="true"
             aria-labelledby={modalTitleId}
@@ -173,6 +194,7 @@ export default function CookieConsentBanner() {
           >
             <motion.div
               className="ent-consent-modal"
+              data-lenis-prevent="true"
               onClick={(e) => e.stopPropagation()}
               initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}

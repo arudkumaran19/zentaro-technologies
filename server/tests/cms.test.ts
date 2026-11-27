@@ -407,3 +407,67 @@ test('Privacy requests and minimal non-PII consent audit endpoints work securely
   assert.ok(sitemapXml.includes('/cookies'))
   assert.ok(sitemapXml.includes('/privacy'))
 })
+
+test('CMS RBAC blocks non-privileged roles and restricts admin-only operations', async () => {
+  const { hashPassword } = await import('../security.ts')
+  db.prepare('INSERT INTO users (email, name, role, password_hash) VALUES (?, ?, ?, ?)').run(
+    'editor@zentaro.local',
+    'Internal Editor',
+    'editor',
+    hashPassword('EditorPass!2026'),
+  )
+  db.prepare('INSERT INTO users (email, name, role, password_hash) VALUES (?, ?, ?, ?)').run(
+    'viewer@zentaro.local',
+    'Basic Viewer',
+    'viewer',
+    hashPassword('ViewerPass!2026'),
+  )
+
+  const viewerLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'viewer@zentaro.local', password: 'ViewerPass!2026' }),
+  })
+  const viewerCookie = (viewerLogin.headers.get('set-cookie') ?? '').split(';')[0]
+  assert.ok(viewerCookie)
+
+  // Non-privileged role cannot access /api/admin/*
+  const viewerAdminRes = await fetch(`${baseUrl}/api/admin/articles`, {
+    headers: { Cookie: viewerCookie },
+  })
+  assert.equal(viewerAdminRes.status, 401)
+
+  const editorLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'editor@zentaro.local', password: 'EditorPass!2026' }),
+  })
+  const editorCookie = (editorLogin.headers.get('set-cookie') ?? '').split(';')[0]
+  assert.ok(editorCookie)
+
+  // Editor can list/create editorial content, but receives 403 on admin-only internal records/analytics
+  const editorArticlesRes = await fetch(`${baseUrl}/api/admin/articles`, {
+    headers: { Cookie: editorCookie },
+  })
+  assert.equal(editorArticlesRes.status, 200)
+
+  const editorPrivacyRes = await fetch(`${baseUrl}/api/admin/privacy-requests`, {
+    headers: { Cookie: editorCookie },
+  })
+  assert.equal(editorPrivacyRes.status, 403)
+
+  const editorEnquiriesRes = await fetch(`${baseUrl}/api/admin/enquiries`, {
+    headers: { Cookie: editorCookie },
+  })
+  assert.equal(editorEnquiriesRes.status, 403)
+
+  // Logout invalidates editor session immediately
+  await fetch(`${baseUrl}/api/auth/logout`, {
+    method: 'POST',
+    headers: { Cookie: editorCookie },
+  })
+  const postLogoutRes = await fetch(`${baseUrl}/api/admin/articles`, {
+    headers: { Cookie: editorCookie },
+  })
+  assert.equal(postLogoutRes.status, 401)
+})

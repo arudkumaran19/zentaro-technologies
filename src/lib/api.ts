@@ -138,6 +138,16 @@ export interface AuthorPayload {
   website_url: string
 }
 
+export class ApiError extends Error {
+  status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     credentials: 'include',
@@ -152,10 +162,13 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     const errPayload = contentType.includes('application/json')
       ? await response.json().catch(() => ({}))
       : {}
-    throw new Error((errPayload as { error?: string }).error || `Request failed (${response.status})`)
+    throw new ApiError(
+      (errPayload as { error?: string }).error || `Request failed (${response.status})`,
+      response.status,
+    )
   }
   if (!contentType.includes('application/json')) {
-    throw new Error('Unexpected non-JSON API response')
+    throw new ApiError('Unexpected non-JSON API response', response.status)
   }
   return (await response.json()) as T
 }

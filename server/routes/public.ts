@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import { Router } from 'express'
 import { z } from 'zod'
 import { db } from '../db.ts'
-import { createRateLimiter, resolveSessionUser } from '../middleware.ts'
+import { createRateLimiter, isPrivilegedCmsRole, resolveSessionUser } from '../middleware.ts'
 
 const router = Router()
 const enquiryLimiter = createRateLimiter(8, 15 * 60 * 1000)
@@ -214,7 +214,8 @@ router.get('/articles', (req, res) => {
 router.get('/articles/:slug', (req, res) => {
   const slug = String(req.params.slug ?? '').trim()
   const preview = req.query.preview === '1' || req.query.preview === 'true'
-  const adminUser = preview ? resolveSessionUser(req) : null
+  const sessionUser = preview ? resolveSessionUser(req) : null
+  const adminUser = sessionUser && isPrivilegedCmsRole(sessionUser.role) ? sessionUser : null
   const nowIso = new Date().toISOString()
 
   const whereClause = adminUser
