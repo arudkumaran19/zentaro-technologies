@@ -147,11 +147,17 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   })
-  const payload = await response.json().catch(() => ({}))
+  const contentType = response.headers.get('content-type') || ''
   if (!response.ok) {
-    throw new Error(payload.error || `Request failed (${response.status})`)
+    const errPayload = contentType.includes('application/json')
+      ? await response.json().catch(() => ({}))
+      : {}
+    throw new Error((errPayload as { error?: string }).error || `Request failed (${response.status})`)
   }
-  return payload as T
+  if (!contentType.includes('application/json')) {
+    throw new Error('Unexpected non-JSON API response')
+  }
+  return (await response.json()) as T
 }
 
 export const cmsApi = {

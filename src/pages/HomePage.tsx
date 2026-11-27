@@ -120,7 +120,7 @@ export default function HomePage({
       .getPublicArticles({ limit: 4 })
       .then((res) => {
         if (active) {
-          setCmsArticles(res.articles)
+          setCmsArticles(Array.isArray(res?.articles) ? res.articles : [])
           setArticlesLoaded(true)
         }
       })

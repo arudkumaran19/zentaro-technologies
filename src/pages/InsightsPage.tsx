@@ -50,8 +50,8 @@ export default function InsightsPage() {
     scrollToTop(true)
     Promise.all([cmsApi.getCategories(), cmsApi.getTags()])
       .then(([catRes, tagRes]) => {
-        setCategories(catRes.categories)
-        setTags(tagRes.tags)
+        setCategories(Array.isArray(catRes?.categories) ? catRes.categories : [])
+        setTags(Array.isArray(tagRes?.tags) ? tagRes.tags : [])
       })
       .catch(() => {})
   }, [])
@@ -71,7 +71,7 @@ export default function InsightsPage() {
         })
         .then((res) => {
           if (active) {
-            setArticles(res.articles)
+            setArticles(Array.isArray(res?.articles) ? res.articles : [])
             setLoading(false)
           }
         })
