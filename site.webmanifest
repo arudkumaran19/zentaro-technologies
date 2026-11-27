@@ -1,0 +1,22 @@
+{
+  "name": "Zentaro Technologies",
+  "short_name": "ZENTARO",
+  "description": "Engineering intelligence across applied AI, software platforms, data architecture, cloud delivery, and cybersecurity.",
+  "start_url": "/zentaro-technologies/",
+  "display": "standalone",
+  "background_color": "#0B0D1B",
+  "theme_color": "#0B0D1B",
+  "icons": [
+    {
+      "src": "/zentaro-technologies/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/zentaro-technologies/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+
