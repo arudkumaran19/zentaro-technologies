@@ -26,6 +26,10 @@ const BUNDLE_LOADERS: Record<LocaleCode, () => Promise<TranslationBundle>> = {
   ko: () => import('./bundles/ko').then((m) => m.koBundle),
   es: () => import('./bundles/es').then((m) => m.esBundle),
   no: () => import('./bundles/no').then((m) => m.noBundle),
+  it: () => import('./bundles/it').then((m) => m.itBundle),
+  de: () => import('./bundles/de').then((m) => m.deBundle),
+  nl: () => import('./bundles/nl').then((m) => m.nlBundle),
+  hi: () => import('./bundles/hi').then((m) => m.hiBundle),
 }
 
 function readStoredLocale(): LocaleCode {

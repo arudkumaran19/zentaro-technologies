@@ -91,7 +91,7 @@
 
   /* Responsive Typography Scale & Multi-Script Support */
   --font-display: 'Manrope', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
-  --font-sans: 'Manrope', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
+  --font-sans: 'Manrope', 'Noto Sans Devanagari', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
   --text-hero: clamp(32px, 3.75vw, 54px);
   --text-section-h2: clamp(25px, 2.7vw, 38px);

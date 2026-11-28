@@ -584,7 +584,7 @@ export default function HomePage({
             <div className="ent-container ent-serves-band" id="who-zentaro-serves" aria-labelledby="who-serves-heading">
               <div className="ent-serves-head gsap-reveal-head">
                 <span className="mono-text ent-audience-label">{ui.about.whoWeServeLabel}</span>
-                <h3 id="who-serves-heading">{ui.about.whoWeServeTitle}</h3>
+                <h2 id="who-serves-heading">{ui.about.whoWeServeTitle}</h2>
                 <p>{ui.about.whoWeServeSub}</p>
               </div>
               <div className="ent-serves-grid gsap-reveal-group">
@@ -595,7 +595,7 @@ export default function HomePage({
                       <span className="ent-serve-icon" aria-hidden="true">
                         <Icon size={18} />
                       </span>
-                      <h4>{segment.title}</h4>
+                      <h3>{segment.title}</h3>
                       <p>{segment.desc}</p>
                     </article>
                   )
@@ -605,7 +605,7 @@ export default function HomePage({
 
             <div className="ent-container ent-highlights-wrap">
               <div className="ent-highlights-head gsap-reveal-head">
-                <h3 className="ent-subsection-title">{ui.about.highlightsTitle}</h3>
+                <h2 className="ent-subsection-title">{ui.about.highlightsTitle}</h2>
                 <p className="ent-subsection-sub">{ui.about.highlightsSub}</p>
               </div>
               <div className="ent-highlights-strip gsap-reveal-group">
@@ -1034,19 +1034,35 @@ export default function HomePage({
                 </a>
               </div>
 
-              <div className="ent-approach-media gsap-reveal-media gsap-parallax-media">
+              <div className="ent-approach-media">
                 <figure className="ent-approach-photo-frame">
-                  <img
-                    src="/images/approach-engineering.webp"
-                    srcSet="/images/approach-engineering-640w.webp 640w, /images/approach-engineering.webp 1200w"
-                    sizes="(max-width: 767px) 92vw, (max-width: 1100px) 88vw, 660px"
-                    alt={ui.approachSection.photoAlt}
-                    width="1200"
-                    height="896"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <figcaption className="ent-approach-caption mono-text">{ui.approachSection.photoCaption}</figcaption>
+                  <div className="ent-approach-img-wrap gsap-reveal-media">
+                    <img
+                      src="/images/approach-engineering.webp"
+                      srcSet="/images/approach-engineering-640w.webp 640w, /images/approach-engineering.webp 1200w"
+                      sizes="(max-width: 767px) 92vw, (max-width: 1100px) 88vw, 660px"
+                      alt={ui.approachSection.photoAlt}
+                      width="1200"
+                      height="896"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                  <figcaption
+                    className="ent-approach-caption mono-text"
+                    aria-label={ui.approachSection.photoCaption}
+                  >
+                    {ui.approachSection.photoCaption.split(' · ').map((stage, idx, arr) => (
+                      <span key={stage} className="ent-approach-stage">
+                        <span>{stage}</span>
+                        {idx < arr.length - 1 && (
+                          <span className="ent-approach-sep" aria-hidden="true">
+                            ·
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </figcaption>
                 </figure>
               </div>
             </div>
@@ -1059,8 +1075,21 @@ export default function HomePage({
               <div className="ent-tech-grid gsap-reveal-group">
                 {technologyGroups.map((group, idx) => (
                   <article className="ent-tech-card" key={group.category}>
-                    <span className="ent-tech-num mono-text">0{idx + 1}</span>
+                    <div className="ent-tech-card-top">
+                      <span className="ent-tech-num mono-text">0{idx + 1}</span>
+                      {group.linkHref && (
+                        <Link
+                          className="ent-tech-card-link"
+                          to={localizePath(group.linkHref)}
+                          aria-label={`${ui.approachSection.techCardAriaPrefix ?? 'Explore full specification for'} ${group.category}`}
+                          title={`${ui.approachSection.techCardAriaPrefix ?? 'Explore full specification for'} ${group.category}`}
+                        >
+                          <ArrowUpRight size={16} aria-hidden="true" />
+                        </Link>
+                      )}
+                    </div>
                     <h4>{group.category}</h4>
+                    {group.summary && <p className="ent-tech-summary">{group.summary}</p>}
                     <div className="ent-tech-tags">
                       {group.tools.map((tool) => (
                         <span key={tool}>{tool}</span>

@@ -199,7 +199,7 @@ export function seedDatabase() {
   // Ensure capability-aligned editorial categories exist
   const insertCat = db.prepare('INSERT OR IGNORE INTO categories (name, slug, description) VALUES (?, ?, ?)')
   for (const [name, slug, description] of [
-    ['AI & Intelligent Systems', 'ai-intelligent-systems', 'Human-governed AI workflows, retrieval systems, and practical automation.'],
+    ['AI & ML Intelligent Systems', 'ai-intelligent-systems', 'AI & ML models, computer vision, document-aware AI assistants, agents, and MLOps workflows.'],
     ['Software Engineering', 'software-engineering', 'Modular application architecture, APIs, testing, and maintainable software.'],
     ['Data & Analytics', 'data-analytics', 'Structured data modelling, analytics pipelines, and operational visibility.'],
     ['Cybersecurity', 'cybersecurity', 'Security-minded engineering, access governance, and defensive software design.'],
@@ -209,6 +209,9 @@ export function seedDatabase() {
   ]) {
     insertCat.run(name, slug, description)
   }
+  db.prepare(
+    "UPDATE categories SET name = 'AI & ML Intelligent Systems', description = ? WHERE slug = 'ai-intelligent-systems' AND name = 'AI & Intelligent Systems'",
+  ).run('AI & ML models, computer vision, document-aware AI assistants, agents, and MLOps workflows.')
 
   // Seed verified authors cleanly
   const insertAuthor = db.prepare(`

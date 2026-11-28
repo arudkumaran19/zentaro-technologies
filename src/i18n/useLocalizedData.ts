@@ -5,6 +5,7 @@ import {
   industries,
   principles,
   services,
+  technologyGroups as baseTechnologyGroups,
 } from '../data/zentaroData'
 import { useI18n } from './I18nContext'
 
@@ -48,6 +49,9 @@ export function useLocalizedData() {
         value: tr?.value ?? base.value,
         imageAlt: tr?.imageAlt ?? base.imageAlt,
         imageCaption: tr?.imageCaption ?? base.imageCaption,
+        disciplinesLead: tr?.disciplinesLead ?? base.disciplinesLead,
+        disciplineGroups: tr?.disciplineGroups ?? base.disciplineGroups,
+        relatedServices: tr?.relatedServices ?? base.relatedServices,
       }
     })
 
@@ -102,6 +106,18 @@ export function useLocalizedData() {
       }
     })
 
+    const localizedTechGroups = data.technologyGroups.map((group, idx) => {
+      const baseGroup = baseTechnologyGroups[idx]
+      return {
+        category: group.category,
+        summary: group.summary ?? baseGroup?.summary,
+        tools: group.tools,
+        subgroups: group.subgroups ?? baseGroup?.subgroups,
+        linkHref: group.linkHref ?? baseGroup?.linkHref,
+        linkLabel: group.linkLabel ?? baseGroup?.linkLabel,
+      }
+    })
+
     const localizedStickyAnchors = [
       { label: ui.subnav.items.overview, href: '#about' },
       { label: ui.subnav.items.philosophy, href: '#principles' },
@@ -112,6 +128,16 @@ export function useLocalizedData() {
       { label: ui.subnav.items.faq, href: '#faq' },
     ]
 
+    const aiService = localizedServices[0]
+    const aiDisciplineEntries = (aiService?.disciplineGroups ?? []).map((grp) => ({
+      title: grp.title,
+      group: ui.nav.searchGroups.expertise,
+      detail: `${grp.summary} (${grp.items.slice(0, 3).join(', ')})`,
+      href: '/services/ai-systems',
+      serviceIndex: undefined,
+      industryIndex: undefined,
+    }))
+
     const localizedSearchCatalog = [
       ...localizedServices.map((s, idx) => ({
         title: s.title,
@@ -121,6 +147,15 @@ export function useLocalizedData() {
         serviceIndex: idx,
         industryIndex: undefined,
       })),
+      ...aiDisciplineEntries,
+      {
+        title: 'Business-Specific AI & RAG Assistants',
+        group: ui.nav.searchGroups.expertise,
+        detail: 'Internal employee knowledge assistants, document-aware RAG, customer support assistants, and API integrations',
+        href: '/services/ai-systems#discipline-generative-ai-llm-engineering',
+        serviceIndex: undefined,
+        industryIndex: undefined,
+      },
       ...localizedIndustries.map((ind, idx) => ({
         title: ind.title,
         group: ui.nav.searchGroups.industry,
@@ -164,7 +199,7 @@ export function useLocalizedData() {
       {
         title: ui.approachSection.techTitle,
         group: ui.nav.searchGroups.expertise,
-        detail: data.technologyGroups.flatMap((g) => g.tools).slice(0, 5).join(', '),
+        detail: localizedTechGroups.flatMap((g) => g.tools).slice(0, 6).join(', '),
         href: '#technology',
         serviceIndex: undefined,
         industryIndex: undefined,
@@ -207,7 +242,7 @@ export function useLocalizedData() {
       engagementTypes: data.engagementTypes,
       conceptHighlights: localizedHighlights,
       approachSteps: data.approachSteps,
-      technologyGroups: data.technologyGroups,
+      technologyGroups: localizedTechGroups,
       leadership: localizedLeadership,
       fallbackInsights: data.fallbackInsights,
       faqs: data.faqs,

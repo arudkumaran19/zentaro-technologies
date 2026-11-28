@@ -71,6 +71,42 @@ export const SUPPORTED_LOCALES = [
     hreflang: 'no',
     primarySitemap: false,
   },
+  {
+    code: 'it',
+    shortCode: 'IT',
+    nativeName: 'Italiano',
+    englishName: 'Italian',
+    ogLocale: 'it_IT',
+    hreflang: 'it',
+    primarySitemap: false,
+  },
+  {
+    code: 'de',
+    shortCode: 'DE',
+    nativeName: 'Deutsch',
+    englishName: 'German',
+    ogLocale: 'de_DE',
+    hreflang: 'de',
+    primarySitemap: false,
+  },
+  {
+    code: 'nl',
+    shortCode: 'NL',
+    nativeName: 'Nederlands',
+    englishName: 'Dutch',
+    ogLocale: 'nl_NL',
+    hreflang: 'nl',
+    primarySitemap: false,
+  },
+  {
+    code: 'hi',
+    shortCode: 'HI',
+    nativeName: 'हिन्दी',
+    englishName: 'Hindi',
+    ogLocale: 'hi_IN',
+    hreflang: 'hi',
+    primarySitemap: false,
+  },
 ] as const
 
 export type LocaleCode = (typeof SUPPORTED_LOCALES)[number]['code']

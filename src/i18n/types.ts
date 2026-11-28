@@ -180,6 +180,7 @@ export interface TranslationBundle {
       photoCaption: string
       techTitle: string
       techDisclaimer: string
+      techCardAriaPrefix?: string
     }
     leadershipSection: {
       heading: string
@@ -292,6 +293,13 @@ export interface TranslationBundle {
       servicesHeadingPrefix: string
       appsBadge: string
       appsHeading: string
+      disciplinesBadge?: string
+      disciplinesHeading?: string
+      disciplinesLead?: string
+      connectedBadge?: string
+      connectedHeading?: string
+      connectedLead?: string
+      exploreDivisionCta?: string
       archHeading: string
       archSubPrefix: string
       archSubSuffix: string
@@ -464,6 +472,9 @@ export interface TranslationBundle {
       value: string
       imageAlt: string
       imageCaption: string
+      disciplinesLead?: string
+      disciplineGroups?: Array<{ title: string; summary: string; items: string[] }>
+      relatedServices?: Array<{ id: string; role: string; summary: string }>
     }>
     industries: Array<{
       id: string
@@ -495,7 +506,14 @@ export interface TranslationBundle {
       imageAlt: string
     }>
     approachSteps: Array<{ n: string; title: string; desc: string }>
-    technologyGroups: Array<{ category: string; tools: string[] }>
+    technologyGroups: Array<{
+      category: string
+      summary?: string
+      tools: string[]
+      subgroups?: Array<{ title: string; items: string[] }>
+      linkHref?: string
+      linkLabel?: string
+    }>
     leadership: Array<{
       role: string
       focus: string

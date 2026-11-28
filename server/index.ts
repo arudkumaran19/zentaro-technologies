@@ -19,9 +19,9 @@ interface ServiceMetaEntry {
 const SERVICE_META: ServiceMetaEntry[] = [
   {
     slug: 'ai-systems',
-    title: 'AI & Intelligent Systems | Zentaro Technologies',
+    title: 'AI & ML Intelligent Systems | Zentaro Technologies',
     description:
-      'LLM-powered product features, knowledge assistants, and human-reviewed workflow automation grounded in real operational context.',
+      'Custom machine learning and deep learning models, computer vision, Generative AI, business-specific AI assistants, agents, predictive analytics, and MLOps workflows.',
     image: '/images/capabilities/ai-systems.webp',
   },
   {
@@ -74,17 +74,17 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
   '/': {
     title: 'Zentaro Technologies | Engineering Intelligence',
     description:
-      'Zentaro Technologies designs and engineers dependable digital products across applied AI, software engineering, data analytics, cybersecurity, cloud delivery, and digital experience.',
+      'Zentaro Technologies designs and engineers dependable digital products across AI & ML, software engineering, data analytics, cybersecurity, cloud delivery, and digital experience.',
   },
   '/services': {
     title: 'Enterprise Engineering Capabilities | Zentaro Technologies',
     description:
-      'Explore Zentaro Technologies engineering divisions across applied AI, software, data, cybersecurity, cloud, digital growth, and consulting.',
+      'Explore Zentaro Technologies engineering divisions across AI & ML, software, data, cybersecurity, cloud, digital growth, and consulting.',
   },
   '/insights': {
     title: 'Insights & Engineering Perspectives | Zentaro Technologies',
     description:
-      'Grounded essays and technical guides from Zentaro Technologies on applied AI, software architecture, cybersecurity, and operational data systems.',
+      'Grounded essays and technical guides from Zentaro Technologies on AI & ML, software architecture, cybersecurity, and operational data systems.',
   },
   '/privacy': {
     title: 'Privacy Policy | Zentaro Technologies',
@@ -136,7 +136,7 @@ function getBaseUrl(req: Request): string {
   return `${proto}://${host}`
 }
 
-const LOCALE_PREFIXES = ['en', 'si', 'ta', 'ja', 'zh', 'ko', 'es', 'no'] as const
+const LOCALE_PREFIXES = ['en', 'si', 'ta', 'ja', 'zh', 'ko', 'es', 'no', 'it', 'de', 'nl', 'hi'] as const
 type ServerLocale = (typeof LOCALE_PREFIXES)[number]
 const LOCALE_SET = new Set<string>(LOCALE_PREFIXES)
 

@@ -139,9 +139,6 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
                     {ui.footer.techPerspectives}
                   </button>
                 </li>
-                <li>
-                  <Link to={localizePath('/cookies')}>{ui.footer.cookies ?? 'Cookie Policy'}</Link>
-                </li>
               </ul>
             </div>
 
