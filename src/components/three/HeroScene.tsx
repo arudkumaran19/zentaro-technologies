@@ -1,18 +1,10 @@
-import { Component, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { Environment, Lightformer } from '@react-three/drei'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowRight, X } from 'lucide-react'
 import * as THREE from 'three'
-import { ParticleGlobeLayer, type GlobePointerState } from './ParticleGlobe'
-
-class WebGLErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { hasError: boolean }> {
-  state = { hasError: false }
-  static getDerivedStateFromError() {
-    return { hasError: true }
-  }
-  render() {
-    return this.state.hasError ? this.props.fallback : this.props.children
-  }
-}
+import { useI18n } from '../../i18n/I18nContext'
+import { useLocalizedData } from '../../i18n/useLocalizedData'
+import { scrollToSection } from '../../lib/motion'
 
 // Official Zentaro Technologies mark traced coordinates (px, y-down)
 const MARK = { w: 770, h: 505 }
@@ -32,398 +24,341 @@ const LOWER_CRADLE: Array<[number, number]> = [
   [426, 151],
   [281, 147],
 ]
-const MARK_WIDTH = 1.7
+const MARK_WIDTH = 1.0
 const MARK_UNIT = MARK_WIDTH / MARK.w
+const PHILOSOPHY_ENGLISH_NAMES = ['Curiosity', 'Purpose', 'Integrity', 'Evolution'] as const
 
-function createMarkPieceGeometry(pts: Array<[number, number]>, depth = 0.2, bevel = 0.026): THREE.ExtrudeGeometry {
+interface CapabilityNodeSeed {
+  id: string
+  n: string
+  shortTitle: string
+  title: string
+  line: string
+}
+
+interface PrincipleNodeSeed {
+  number: string
+  name: string
+  title: string
+  description: string
+}
+
+interface SceneCopySeed {
+  capabilityKicker: string
+  principleKicker: string
+  closeLabel: string
+  exploreCapabilityLabel: string
+  explorePhilosophyLabel: string
+}
+
+interface OrbitConfig {
+  a: number
+  e: number
+  inc: number
+  node: number
+  t: number
+  c: number
+  m: number
+  ro: number
+  o: number
+  M0: number
+  body: number
+}
+
+interface RuntimeNode {
+  kind: 'capability' | 'principle'
+  id: string
+  g: THREE.Group
+  dot: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>
+  halo: THREE.Sprite
+  u: [number, number, number] | null
+  ph: boolean
+  name: string
+  ck: string
+  jp: string
+  ct: string
+  cd: string
+  orbit: boolean
+  o: OrbitConfig | null
+  M: number
+  n: number
+  b: number
+  f: number
+  vx: number
+  vy: number
+  ax: number
+  ay: number
+  zz: number
+  slot: RuntimeSlot | null
+  act: number
+  hl: number
+}
+
+interface RuntimeSlot {
+  side: number
+  yo: number
+  band: number
+  row: number
+  fit: boolean
+  el: HTMLButtonElement
+  kEl: HTMLSpanElement
+  nEl: HTMLSpanElement
+  path: SVGPathElement
+  node: RuntimeNode | null
+  freeAt: number
+  w: number
+  h: number
+  kx: number
+  ys: number
+}
+
+interface CardSnapshot {
+  kind: 'capability' | 'principle'
+  id: string
+  kicker: string
+  japaneseLabel?: string
+  title: string
+  description: string
+  pinned: boolean
+  isPrinciple: boolean
+  x: number
+  y: number
+}
+
+function createMarkPieceGeometry(pts: Array<[number, number]>, depth: number, bevel: number): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape(
     pts.map((p) => new THREE.Vector2((p[0] - MARK.w / 2) * MARK_UNIT, (MARK.h / 2 - p[1]) * MARK_UNIT)),
   )
-  const geo = new THREE.ExtrudeGeometry(shape, {
+  const planarUV = {
+    generateTopUV: (_g: THREE.BufferGeometry, v: number[], a: number, b: number, c: number) =>
+      [a, b, c].map((i) => new THREE.Vector2(v[i * 3], v[i * 3 + 1])),
+    generateSideWallUV: (_g: THREE.BufferGeometry, v: number[], a: number, b: number, c: number, d: number) =>
+      [a, b, c, d].map((i) => new THREE.Vector2(v[i * 3], v[i * 3 + 1])),
+  }
+  const g = new THREE.ExtrudeGeometry(shape, {
+    UVGenerator: planarUV,
     depth,
     bevelEnabled: true,
-    bevelSegments: 6,
+    bevelSegments: 10,
     bevelSize: bevel,
     bevelThickness: bevel,
     bevelOffset: -bevel,
     steps: 1,
     curveSegments: 1,
   })
-  geo.translate(0, 0, -depth / 2)
-  return geo
+  g.translate(0, 0, -depth / 2)
+  return g
 }
 
-function createBrushedSurfaceTexture(): THREE.CanvasTexture {
+function bakeWhitePieceShade(geo: THREE.BufferGeometry) {
+  const nrm = geo.getAttribute('normal')
+  const col = new Float32Array(nrm.count * 3)
+  const L = new THREE.Vector3(-0.35, 0.45, 0.82).normalize()
+  for (let i = 0; i < nrm.count; i++) {
+    const d = nrm.getX(i) * L.x + nrm.getY(i) * L.y + nrm.getZ(i) * L.z
+    let sh = Math.min(1, 0.58 + (0.42 * Math.max(0, d)) / L.z)
+    if (nrm.getZ(i) > 0.999) sh = 1
+    col[i * 3] = sh
+    col[i * 3 + 1] = sh
+    col[i * 3 + 2] = sh
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+}
+
+function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const env = new THREE.Scene()
+  const boxGeo = new THREE.BoxGeometry(30, 30, 30)
+  const boxMat = new THREE.MeshBasicMaterial({ color: 0x04070f, side: THREE.BackSide })
+  env.add(new THREE.Mesh(boxGeo, boxMat))
+
+  const tempGeos: THREE.PlaneGeometry[] = []
+  const tempMats: THREE.MeshBasicMaterial[] = []
+  const addPanel = (colorHex: number, intensity: number, pos: [number, number, number], sx: number, sy: number) => {
+    const color = new THREE.Color(colorHex).multiplyScalar(intensity)
+    const geo = new THREE.PlaneGeometry(sx, sy)
+    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+    tempGeos.push(geo)
+    tempMats.push(mat)
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.position.set(pos[0], pos[1], pos[2])
+    mesh.lookAt(0, 0, 0)
+    env.add(mesh)
+  }
+
+  addPanel(0xfaf8f3, 5.0, [0, 10, 6], 16, 5)
+  addPanel(0x4f7dff, 4.0, [-11, 2, 6], 9, 7)
+  addPanel(0xd8bc94, 2.4, [11, -2, 3], 5, 7)
+  addPanel(0x3457d5, 2.2, [0, -10, 6], 10, 3)
+  addPanel(0xe7ecf5, 1.6, [8, 8, -8], 8, 4)
+
+  const pm = new THREE.PMREMGenerator(renderer)
+  const tex = pm.fromScene(env, 0.04).texture
+  pm.dispose()
+  boxGeo.dispose()
+  boxMat.dispose()
+  tempGeos.forEach((g) => g.dispose())
+  tempMats.forEach((m) => m.dispose())
+  return tex
+}
+
+function createHaloTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
-  cv.width = 512
-  cv.height = 512
+  cv.width = 64
+  cv.height = 64
+  const ctx = cv.getContext('2d')
+  if (ctx) {
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.25, 'rgba(255,255,255,0.45)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 64, 64)
+  }
+  return new THREE.CanvasTexture(cv)
+}
+
+function createBrushedMap(maxAnisotropy = 8): THREE.CanvasTexture {
+  const cv = document.createElement('canvas')
+  cv.width = 1024
+  cv.height = 1024
   const cx = cv.getContext('2d')
   if (cx) {
-    cx.fillStyle = '#E6ECF5'
-    cx.fillRect(0, 0, 512, 512)
-    for (let yy = 0; yy < 512; yy++) {
-      const s = 212 + Math.floor(Math.random() * 42)
+    cx.fillStyle = '#b4b4b4'
+    cx.fillRect(0, 0, 1024, 1024)
+    for (let yy = 0; yy < 1024; yy++) {
+      const s = 150 + Math.floor(Math.random() * 90)
       cx.fillStyle = `rgb(${s},${s},${s})`
-      cx.fillRect(0, yy, 512, 1)
+      cx.fillRect(0, yy, 1024, 1)
     }
-    for (let q = 0; q < 220; q++) {
-      const s2 = 205 + Math.floor(Math.random() * 48)
-      cx.fillStyle = `rgba(${s2},${s2},${s2},0.45)`
-      cx.fillRect(Math.random() * 512, Math.floor(Math.random() * 512), 40 + Math.random() * 200, 1)
+    for (let q = 0; q < 520; q++) {
+      const s2 = 120 + Math.floor(Math.random() * 130)
+      cx.fillStyle = `rgba(${s2},${s2},${s2},0.5)`
+      cx.fillRect(Math.random() * 1024, Math.floor(Math.random() * 1024), 80 + Math.random() * 440, 1)
     }
   }
   const tex = new THREE.CanvasTexture(cv)
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.anisotropy = 8
+  tex.anisotropy = Math.min(16, Math.max(1, maxAnisotropy))
   tex.center.set(0.5, 0.5)
   tex.rotation = Math.atan2(349, 446)
   tex.repeat.set(1.6, 1.6)
   return tex
 }
 
-function DynamicCursorLight({
-  paused,
-  pointerRef,
-  reducedMotion,
-}: {
-  paused: boolean
-  pointerRef: React.RefObject<GlobePointerState>
-  reducedMotion: boolean
-}) {
-  const lightRef = useRef<THREE.PointLight>(null)
-  const posRef = useRef({ x: 2.2, y: 1.4 })
+const LOWER_MARK_SHADER_COMMON = /* glsl */ `
+varying vec2 vLowerMarkPx;
 
-  useFrame((_state, delta) => {
-    if (paused || reducedMotion) return
-    const dt = Math.min(delta, 0.05)
-    const ptr = pointerRef.current
-    const targetX = ptr.active ? ptr.x * 3.8 : 2.2
-    const targetY = ptr.active ? ptr.y * 2.6 + 0.8 : 1.4
-    posRef.current.x = THREE.MathUtils.damp(posRef.current.x, targetX, 3.8, dt)
-    posRef.current.y = THREE.MathUtils.damp(posRef.current.y, targetY, 3.8, dt)
-    if (lightRef.current) {
-      lightRef.current.position.set(posRef.current.x, posRef.current.y, 4.4)
-    }
-  })
-
-  return <pointLight ref={lightRef} intensity={2.0} distance={14} decay={1.6} color="#8BA9FF" />
+float zGradT(vec2 p, vec2 p0, vec2 p1) {
+  vec2 d = p1 - p0;
+  return clamp(dot(p - p0, d) / dot(d, d), 0.0, 1.0);
 }
 
-function ZentaroCenterSculpture({
-  paused,
-  reducedMotion,
-  pointerRef,
-  scrollOffsetRef,
-}: {
-  paused: boolean
-  reducedMotion: boolean
-  pointerRef: React.RefObject<GlobePointerState>
-  scrollOffsetRef: React.RefObject<number>
-}) {
-  const sculptRef = useRef<THREE.Group>(null)
-  const motionRef = useRef({ x: 0, y: 0 })
+float zSignedEdge(vec2 p, vec2 a, vec2 b) {
+  vec2 d = b - a;
+  vec2 n = normalize(vec2(-d.y, d.x));
+  return dot(p - a, n);
+}
 
-  const brushedMap = useMemo(() => createBrushedSurfaceTexture(), [])
-  const upperGeo = useMemo(() => createMarkPieceGeometry(UPPER_SEVEN, 0.2, 0.026), [])
-  const lowerGeo = useMemo(() => createMarkPieceGeometry(LOWER_CRADLE, 0.2, 0.026), [])
-  const lowerEdgesGeo = useMemo(() => new THREE.EdgesGeometry(lowerGeo, 35), [lowerGeo])
-  const upperEdgesGeo = useMemo(() => new THREE.EdgesGeometry(upperGeo, 35), [upperGeo])
+vec3 zSrgbToLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
 
-  // Top "7" part: bright satin architectural white faithful to the official logo
-  const whiteTopSevenMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: '#F8FAFF',
-        emissive: '#EEF3FF',
-        emissiveIntensity: 0.28,
-        metalness: 0.14,
-        roughness: 0.24,
-        roughnessMap: brushedMap,
-        bumpMap: brushedMap,
-        bumpScale: 0.0025,
-        clearcoat: 0.72,
-        clearcoatRoughness: 0.14,
-        sheen: 0.45,
-        sheenColor: '#FFFFFF',
-        envMapIntensity: 1.45,
-      }),
-    [brushedMap],
-  )
+vec3 evalLowerMarkLinear(vec2 px) {
+  // 1. Diagonal upward-right gradient along the left slanted stroke
+  float t1 = zGradT(px, vec2(36.0, 495.0), vec2(365.0, 140.0));
+  vec3 c1a = vec3(0.0, 156.0, 230.0) / 255.0;
+  vec3 c1b = vec3(1.0, 178.0, 255.0) / 255.0;
+  vec3 c1c = vec3(0.0, 106.0, 249.0) / 255.0;
+  vec3 c1d = vec3(0.0, 94.0, 249.0) / 255.0;
+  vec3 srgb = mix(c1a, c1b, smoothstep(0.0, 0.36, t1));
+  srgb = mix(srgb, c1c, clamp((t1 - 0.36) / (0.75 - 0.36), 0.0, 1.0));
+  srgb = mix(srgb, c1d, clamp((t1 - 0.75) / (1.0 - 0.75), 0.0, 1.0));
 
-  // Bottom cradle part: deep glossy Zentaro cobalt blue
-  const cobaltMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: '#0B3FD0',
-        metalness: 0.72,
-        roughness: 0.22,
-        clearcoat: 1,
-        clearcoatRoughness: 0.12,
-        emissive: '#06207A',
-        emissiveIntensity: 0.35,
-        envMapIntensity: 1.6,
-      }),
-    [],
-  )
+  float pxWidth = max(max(fwidth(px.x), fwidth(px.y)), 0.001);
 
-  const cobaltEdgeMat = useMemo(
-    () =>
-      new THREE.LineBasicMaterial({
-        color: '#4C8DFF',
-        transparent: true,
-        opacity: 0.5,
-        depthWrite: false,
-      }),
-    [],
-  )
+  // 2. Faceted lower cradle sweep (deep royal cobalt fold -> electric sky -> ice cyan tip)
+  float sd1 = zSignedEdge(px, vec2(182.0, 505.0), vec2(242.0, 376.0));
+  float sd2 = zSignedEdge(px, vec2(242.0, 376.0), vec2(770.0, 340.0));
+  float sdCradle = min(sd1, sd2);
+  float mask2 = smoothstep(-0.7 * pxWidth, 0.7 * pxWidth, sdCradle);
 
-  const whiteEdgeMat = useMemo(
-    () =>
-      new THREE.LineBasicMaterial({
-        color: '#FFFFFF',
-        transparent: true,
-        opacity: 0.26,
-        depthWrite: false,
-      }),
-    [],
-  )
+  float t2 = zGradT(px, vec2(195.0, 445.0), vec2(735.0, 410.0));
+  vec3 c2a = vec3(0.0, 80.0, 232.0) / 255.0;
+  vec3 c2b = vec3(0.0, 159.0, 249.0) / 255.0;
+  vec3 c2c = vec3(43.0, 184.0, 248.0) / 255.0;
+  vec3 c2d = vec3(107.0, 208.0, 255.0) / 255.0;
+  vec3 c2e = vec3(157.0, 226.0, 255.0) / 255.0;
+  vec3 barCol = mix(c2a, c2b, clamp(t2 / 0.36, 0.0, 1.0));
+  barCol = mix(barCol, c2c, clamp((t2 - 0.36) / (0.66 - 0.36), 0.0, 1.0));
+  barCol = mix(barCol, c2d, clamp((t2 - 0.66) / (0.84 - 0.66), 0.0, 1.0));
+  barCol = mix(barCol, c2e, clamp((t2 - 0.84) / (1.0 - 0.84), 0.0, 1.0));
+  srgb = mix(srgb, barCol, mask2);
 
-  useEffect(() => {
-    return () => {
-      brushedMap.dispose()
-      upperGeo.dispose()
-      lowerGeo.dispose()
-      lowerEdgesGeo.dispose()
-      upperEdgesGeo.dispose()
-      whiteTopSevenMat.dispose()
-      cobaltMat.dispose()
-      cobaltEdgeMat.dispose()
-      whiteEdgeMat.dispose()
-    }
-  }, [
-    brushedMap,
-    upperGeo,
-    lowerGeo,
-    lowerEdgesGeo,
-    upperEdgesGeo,
-    whiteTopSevenMat,
-    cobaltMat,
-    cobaltEdgeMat,
-    whiteEdgeMat,
-  ])
+  // 3. Geometric right-wing light facet sheen
+  float sd3 = zSignedEdge(px, vec2(470.0, 505.0), vec2(568.0, 360.0));
+  float mask3 = smoothstep(-0.7 * pxWidth, 0.7 * pxWidth, min(sdCradle, sd3));
+  float t3 = zGradT(px, vec2(490.0, 440.0), vec2(745.0, 420.0));
+  vec4 f3a = vec4(vec3(130.0, 212.0, 255.0) / 255.0, 0.0);
+  vec4 f3b = vec4(vec3(155.0, 224.0, 255.0) / 255.0, 0.36);
+  vec4 f3c = vec4(vec3(205.0, 240.0, 255.0) / 255.0, 0.60);
+  vec4 facet = mix(f3a, f3b, clamp(t3 / 0.4, 0.0, 1.0));
+  facet = mix(facet, f3c, clamp((t3 - 0.4) / 0.6, 0.0, 1.0));
+  srgb = mix(srgb, facet.rgb, facet.a * mask3);
 
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.1)
-    if (!sculptRef.current) return
+  return zSrgbToLinear(srgb);
+}
+`
 
-    const ptr = pointerRef.current
-    const targetX = !reducedMotion && ptr.active ? -ptr.y * 0.05 : 0
-    const targetY = !reducedMotion && ptr.active ? ptr.x * 0.09 : 0
-    motionRef.current.x = THREE.MathUtils.damp(motionRef.current.x, targetX, 2.4, dt)
-    motionRef.current.y = THREE.MathUtils.damp(motionRef.current.y, targetY, 2.4, dt)
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
+  return t * t * (3 - 2 * t)
+}
 
-    const t = paused || reducedMotion ? 0 : state.clock.elapsedTime
-    const scrollShift = reducedMotion ? 0 : scrollOffsetRef.current * 0.1
-
-    sculptRef.current.rotation.y = Math.sin(t * 0.3) * 0.1 + motionRef.current.y
-    sculptRef.current.rotation.x = Math.sin(t * 0.24) * 0.025 + motionRef.current.x
-    sculptRef.current.position.y = Math.sin(t * 0.65) * 0.02 - scrollShift
-    sculptRef.current.position.z = 2.05 - scrollShift * 0.5
-  })
-
+function segmentsCross(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number,
+): boolean {
+  const ccw = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) =>
+    (ry - py) * (qx - px) > (qy - py) * (rx - px)
   return (
-    <group ref={sculptRef} position={[0, 0, 2.05]}>
-      <mesh geometry={upperGeo} material={whiteTopSevenMat} />
-      <lineSegments geometry={upperEdgesGeo} material={whiteEdgeMat} />
-      <mesh geometry={lowerGeo} material={cobaltMat} />
-      <lineSegments geometry={lowerEdgesGeo} material={cobaltEdgeMat} />
-    </group>
+    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
   )
 }
 
-interface RingConfig {
-  r: number
-  t: number
-  rot: [number, number, number]
-  sz: number
-  sx: number
-  color: string
-  metalness: number
-  roughness: number
-  opacity: number
-}
-
-const RING_CONFIGS: RingConfig[] = [
-  {
-    r: 1.8,
-    t: 0.011,
-    rot: [Math.PI * 0.36, 0.24, 0.15],
-    sz: 0.06,
-    sx: 0.015,
-    color: '#C8CED8',
-    metalness: 1,
-    roughness: 0.3,
-    opacity: 0.9,
-  },
-  {
-    r: 1.93,
-    t: 0.008,
-    rot: [-Math.PI * 0.28, -0.42, 0.52],
-    sz: -0.045,
-    sx: 0.012,
-    color: '#2F5BE0',
-    metalness: 0.8,
-    roughness: 0.28,
-    opacity: 0.85,
-  },
-  {
-    r: 2.05,
-    t: 0.006,
-    rot: [Math.PI * 0.14, 0.64, -0.38],
-    sz: 0.032,
-    sx: -0.01,
-    color: '#C9AE86',
-    metalness: 0.95,
-    roughness: 0.3,
-    opacity: 0.6,
-  },
-]
-
-function OrbitalRingsLayer({
-  paused,
-  reducedMotion,
-  pointerRef,
-  scrollOffsetRef,
-}: {
-  paused: boolean
-  reducedMotion: boolean
-  pointerRef: React.RefObject<GlobePointerState>
-  scrollOffsetRef: React.RefObject<number>
-}) {
-  const clusterRef = useRef<THREE.Group>(null)
-  const ringRefs = useRef<Array<THREE.Mesh | null>>([])
-  const tiltRef = useRef({ x: 0, y: 0 })
-
-  const ringsData = useMemo(
-    () =>
-      RING_CONFIGS.map((cfg) => ({
-        cfg,
-        geo: new THREE.TorusGeometry(cfg.r, cfg.t, 14, 200),
-        mat: new THREE.MeshStandardMaterial({
-          color: cfg.color,
-          metalness: cfg.metalness,
-          roughness: cfg.roughness,
-          transparent: true,
-          opacity: cfg.opacity,
-          envMapIntensity: 1.4,
-        }),
-      })),
-    [],
-  )
-
-  useEffect(() => {
-    return () => {
-      ringsData.forEach(({ geo, mat }) => {
-        geo.dispose()
-        mat.dispose()
-      })
-    }
-  }, [ringsData])
-
-  useFrame((_state, delta) => {
-    const dt = Math.min(delta, 0.1)
-    const ptr = pointerRef.current
-
-    const targetX = !reducedMotion && ptr.active ? -ptr.y * 0.14 : 0
-    const targetY = !reducedMotion && ptr.active ? ptr.x * 0.18 : 0
-    tiltRef.current.x = THREE.MathUtils.damp(tiltRef.current.x, targetX, 3.2, dt)
-    tiltRef.current.y = THREE.MathUtils.damp(tiltRef.current.y, targetY, 3.2, dt)
-
-    if (clusterRef.current) {
-      const scrollShift = reducedMotion ? 0 : scrollOffsetRef.current * 0.14
-      clusterRef.current.rotation.x = tiltRef.current.x
-      clusterRef.current.rotation.y = tiltRef.current.y
-      clusterRef.current.position.y = -scrollShift
-    }
-
-    if (!paused && !reducedMotion) {
-      ringsData.forEach(({ cfg }, idx) => {
-        const mesh = ringRefs.current[idx]
-        if (!mesh) return
-        mesh.rotation.z += dt * cfg.sz
-        mesh.rotation.x += dt * cfg.sx
-      })
-    }
-  })
-
-  return (
-    <group ref={clusterRef}>
-      {ringsData.map(({ cfg, geo, mat }, idx) => (
-        <mesh
-          key={cfg.color}
-          ref={(el) => {
-            ringRefs.current[idx] = el
-          }}
-          geometry={geo}
-          material={mat}
-          rotation={cfg.rot}
-        />
-      ))}
-    </group>
-  )
-}
-
-function AmbientDatumField({ paused, reducedMotion }: { paused: boolean; reducedMotion: boolean }) {
-  const pointsRef = useRef<THREE.Points>(null)
-
-  const geo = useMemo(() => {
-    const positions = new Float32Array(120 * 3)
-    for (let j = 0; j < 120; j++) {
-      const t2 = (j / 120) * Math.PI * 2 + (j % 5) * 0.4
-      const rr = 2.5 + ((j * 17) % 100) / 70
-      positions[j * 3] = Math.cos(t2) * rr
-      positions[j * 3 + 1] = (((j * 29) % 100) / 100 - 0.5) * 3.8
-      positions[j * 3 + 2] = Math.sin(t2) * rr - 0.5
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    return g
-  }, [])
-
-  const mat = useMemo(
-    () =>
-      new THREE.PointsMaterial({
-        color: '#D8DCE5',
-        size: 0.026,
-        sizeAttenuation: true,
-        transparent: true,
-        opacity: 0.4,
-        depthWrite: false,
-      }),
-    [],
-  )
-
-  useEffect(() => {
-    return () => {
-      geo.dispose()
-      mat.dispose()
-    }
-  }, [geo, mat])
-
-  useFrame((_state, delta) => {
-    if (paused || reducedMotion || !pointsRef.current) return
-    pointsRef.current.rotation.y += Math.min(delta, 0.1) * 0.03
-  })
-
-  return <points ref={pointsRef} geometry={geo} material={mat} frustumCulled={false} />
+function damp(a: number, b: number, lambda: number, dt: number): number {
+  return a + (b - a) * (1 - Math.exp(-lambda * dt))
 }
 
 function StaticEmblemFallback() {
   return (
     <div className="hero-scene-static">
       <div className="hero-static-globe">
-        <img src="/images/zentaro-mark.webp" alt="ZENTARO Technologies brand mark" width="128" height="87" />
+        <svg viewBox="0 0 770 505" width="128" height="84" aria-label="ZENTARO Technologies brand mark">
+          <defs>
+            <linearGradient id="zentaro-fallback-grad" x1="8%" y1="92%" x2="94%" y2="28%">
+              <stop offset="0%" stopColor="#00A8FF" />
+              <stop offset="46%" stopColor="#005EF9" />
+              <stop offset="78%" stopColor="#42BFF8" />
+              <stop offset="100%" stopColor="#CBEFFF" />
+            </linearGradient>
+          </defs>
+          <polygon
+            points="105,107 511,107 320,351 483,351 766,2 187,2"
+            fill="#F8FAFF"
+          />
+          <polygon
+            points="2,503 660,503 765,368 232,404 426,151 281,147"
+            fill="url(#zentaro-fallback-grad)"
+          />
+        </svg>
       </div>
     </div>
   )
@@ -432,41 +367,103 @@ function StaticEmblemFallback() {
 export default function HeroScene({
   paused = false,
   reducedMotion = false,
+  onSelectCapability,
 }: {
   paused?: boolean
   reducedMotion?: boolean
+  onSelectCapability?: (index: number) => void
 }) {
+  const navigate = useNavigate()
+  const { localizePath } = useI18n()
+  const { ui, services, principles } = useLocalizedData()
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const leadersRef = useRef<SVGSVGElement>(null)
+  const labelsRef = useRef<HTMLDivElement>(null)
+  const cardElRef = useRef<HTMLDivElement>(null)
+
+  const [webglFailed, setWebglFailed] = useState(false)
+  const [cardSnapshot, setCardSnapshot] = useState<CardSnapshot | null>(null)
+  const [stageVisible, setStageVisible] = useState(true)
+  const [tabHidden, setTabHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false,
+  )
   const [systemReducedMotion, setSystemReducedMotion] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false,
   )
-  const stageRef = useRef<HTMLDivElement>(null)
-  const pointerRef = useRef<GlobePointerState>({ x: 0, y: 0, active: false })
-  const scrollOffsetRef = useRef(0)
-  const [stageVisible, setStageVisible] = useState(true)
-  const effectiveReducedMotion = reducedMotion || systemReducedMotion
-  const staticMode = paused || effectiveReducedMotion || !stageVisible
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+
+  const effectiveReduced = reducedMotion || systemReducedMotion
+  const staticMode = paused || effectiveReduced || !stageVisible || tabHidden
+
+  const capabilitySeeds = useMemo<CapabilityNodeSeed[]>(
+    () =>
+      services.slice(0, 7).map((s) => ({
+        id: s.id,
+        n: s.n,
+        shortTitle: s.shortTitle,
+        title: s.title,
+        line: s.line,
+      })),
+    [services],
   )
+
+  const principleSeeds = useMemo<PrincipleNodeSeed[]>(
+    () =>
+      principles.slice(0, 4).map((p) => ({
+        number: p.number,
+        name: p.name,
+        title: p.title,
+        description: p.description,
+      })),
+    [principles],
+  )
+
+  const copySeed = useMemo<SceneCopySeed>(
+    () => ({
+      capabilityKicker: ui.nav.searchGroups.capability,
+      principleKicker: ui.nav.searchGroups.philosophy,
+      closeLabel: ui.common.close,
+      exploreCapabilityLabel: ui.common.fullSpecification,
+      explorePhilosophyLabel: ui.subnav.items.philosophy,
+    }),
+    [ui],
+  )
+
+  const staticModeRef = useRef(staticMode)
+  const effectiveReducedRef = useRef(effectiveReduced)
+  const seedRef = useRef({ capabilitySeeds, principleSeeds, copySeed })
+  const syncCopyFnRef = useRef<(() => void) | null>(null)
+  const dismissPinFnRef = useRef<(() => void) | null>(null)
+
+  staticModeRef.current = staticMode
+  effectiveReducedRef.current = effectiveReduced
+  seedRef.current = { capabilitySeeds, principleSeeds, copySeed }
+
+  useEffect(() => {
+    syncCopyFnRef.current?.()
+  }, [capabilitySeeds, principleSeeds, copySeed])
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const sync = () => {
-      setSystemReducedMotion(mq.matches)
-      if (mq.matches) {
-        pointerRef.current.active = false
-      }
-    }
+    const sync = () => setSystemReducedMotion(mq.matches)
     sync()
     mq.addEventListener?.('change', sync)
     return () => mq.removeEventListener?.('change', sync)
   }, [])
 
   useEffect(() => {
-    const el = stageRef.current
+    if (typeof document === 'undefined') return
+    const onVisibility = () => setTabHidden(document.visibilityState === 'hidden')
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  useEffect(() => {
+    const el = rootRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver(
       (entries) => {
@@ -474,134 +471,1230 @@ export default function HeroScene({
           setStageVisible(entry.isIntersecting)
         }
       },
-      { rootMargin: '120px 0px', threshold: 0.01 },
+      { rootMargin: '140px 0px', threshold: 0.01 },
     )
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
-    const onResize = () => setIsMobileViewport(window.innerWidth < 768)
-    window.addEventListener('resize', onResize, { passive: true })
-    return () => window.removeEventListener('resize', onResize)
+    const stage = stageRef.current
+    const rootEl = rootRef.current
+    const leadersEl = leadersRef.current
+    const labelsEl = labelsRef.current
+    if (!stage || !rootEl || !leadersEl || !labelsEl) return
+
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      })
+    } catch {
+      setWebglFailed(true)
+      return
+    }
+
+    const getTargetPixelRatio = () => Math.min(Math.max(window.devicePixelRatio || 1, 1), 4)
+    let activePixelRatio = getTargetPixelRatio()
+    renderer.setPixelRatio(activePixelRatio)
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.1
+    stage.innerHTML = ''
+    stage.appendChild(renderer.domElement)
+
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
+    const envTex = createStudioEnvironment(renderer)
+    scene.environment = envTex
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.3)
+    const keyLight = new THREE.DirectionalLight(0x4f7dff, 1.7)
+    keyLight.position.set(-4, 3, 6)
+    const fillLight = new THREE.DirectionalLight(0xe7ecf5, 1.3)
+    fillLight.position.set(4, 5, 5)
+    const rimLight = new THREE.DirectionalLight(0xd8bc94, 0.9)
+    rimLight.position.set(3.5, -1.5, -3)
+    const shineLight = new THREE.PointLight(0xffffff, 0.7, 12, 1.35)
+    shineLight.position.set(1.5, 1.2, 3.7)
+    const rimGlint = new THREE.PointLight(0x8bb0ff, 0.4, 11, 1.4)
+    rimGlint.position.set(-1.6, -1.0, 3.2)
+    scene.add(ambientLight, keyLight, fillLight, rimLight, shineLight, rimGlint)
+
+    // ---- Fibonacci particle globe ----
+    const R = 1.15
+    const N = 800
+    const THR = 0.22
+    const SIG = 0.37
+    const LIFT = 0.17
+    const SPREAD = 0.1
+    const base = new Float32Array(N * 3)
+    const silverIdx: number[] = []
+    const cobaltIdx: number[] = []
+    const golden = Math.PI * (3 - Math.sqrt(5))
+
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (i / (N - 1)) * 2
+      const r = Math.sqrt(Math.max(0, 1 - y * y))
+      const th = golden * i
+      base[i * 3] = Math.cos(th) * r * R
+      base[i * 3 + 1] = y * R
+      base[i * 3 + 2] = Math.sin(th) * r * R
+      if (i % 7 === 0) cobaltIdx.push(i)
+      else silverIdx.push(i)
+    }
+
+    const pairs: number[] = []
+    for (let a = 0; a < N; a++) {
+      for (let b = a + 1; b < N; b++) {
+        const dx = base[a * 3] - base[b * 3]
+        const dy = base[a * 3 + 1] - base[b * 3 + 1]
+        const dz = base[a * 3 + 2] - base[b * 3 + 2]
+        if (dx * dx + dy * dy + dz * dz <= THR * THR) pairs.push(a, b)
+      }
+    }
+
+    const cur = new Float32Array(base)
+    const makeDynGeo = (count: number) => {
+      const g = new THREE.BufferGeometry()
+      const attr = new THREE.BufferAttribute(new Float32Array(count * 3), 3)
+      attr.setUsage(THREE.DynamicDrawUsage)
+      g.setAttribute('position', attr)
+      return g
+    }
+    const silverGeo = makeDynGeo(silverIdx.length)
+    const cobaltGeo = makeDynGeo(cobaltIdx.length)
+    const lineGeo = makeDynGeo(pairs.length)
+
+    const copySubset = (g: THREE.BufferGeometry, idx: number[]) => {
+      const at = g.getAttribute('position') as THREE.BufferAttribute
+      const arr = at.array as Float32Array
+      for (let k = 0; k < idx.length; k++) {
+        const s = idx[k] * 3
+        arr[k * 3] = cur[s]
+        arr[k * 3 + 1] = cur[s + 1]
+        arr[k * 3 + 2] = cur[s + 2]
+      }
+      at.needsUpdate = true
+    }
+    const syncGlobeBuffers = () => {
+      copySubset(silverGeo, silverIdx)
+      copySubset(cobaltGeo, cobaltIdx)
+      copySubset(lineGeo, pairs)
+    }
+    syncGlobeBuffers()
+
+    const tilt = new THREE.Group()
+    const spinG = new THREE.Group()
+    scene.add(tilt)
+    tilt.add(spinG)
+    spinG.rotation.order = 'ZYX'
+    spinG.rotation.z = 0.41
+
+    const silverPointsMat = new THREE.PointsMaterial({
+      color: 0xc8ced8,
+      size: 0.025,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    })
+    const cobaltPointsMat = new THREE.PointsMaterial({
+      color: 0x3f6bff,
+      size: 0.038,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    })
+    const linesMat = new THREE.LineBasicMaterial({
+      color: 0x3f6bff,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    })
+
+    const sp = new THREE.Points(silverGeo, silverPointsMat)
+    const cp = new THREE.Points(cobaltGeo, cobaltPointsMat)
+    const ls = new THREE.LineSegments(lineGeo, linesMat)
+    ;[sp, cp, ls].forEach((o) => {
+      o.frustumCulled = false
+      spinG.add(o)
+    })
+
+    // ---- Four concentric Keplerian orbits with uniform equal spacing at every azimuth ----
+    const KEPLER = 0.416
+    const ORBITS: OrbitConfig[] = [
+      { a: 1.85, e: 0, inc: -1.01, node: 0, t: 0.011, c: 0xc8ced8, m: 1, ro: 0.24, o: 0.9, M0: 0.6, body: 0xdfe5f0 },
+      { a: 2.18, e: 0, inc: -1.01, node: 0, t: 0.008, c: 0x2f5be0, m: 0.85, ro: 0.22, o: 0.85, M0: 2.2, body: 0x4f7dff },
+      { a: 2.51, e: 0, inc: -1.01, node: 0, t: 0.006, c: 0xc9ae86, m: 0.95, ro: 0.24, o: 0.72, M0: 3.9, body: 0xe6c99a },
+      { a: 2.84, e: 0, inc: -1.01, node: 0, t: 0.006, c: 0xffffff, m: 0.35, ro: 0.24, o: 0.65, M0: 5.3, body: 0xffffff },
+    ]
+    const ringGeos: THREE.TubeGeometry[] = []
+    const ringMats: THREE.MeshStandardMaterial[] = []
+    const rings: Array<{ grp: THREE.Group; o: OrbitConfig; b: number }> = []
+
+    ORBITS.forEach((o) => {
+      const b = o.a * Math.sqrt(1 - o.e * o.e)
+      const pts: THREE.Vector3[] = []
+      for (let i = 0; i < 160; i++) {
+        const t = (i / 160) * Math.PI * 2
+        pts.push(new THREE.Vector3(o.a * (Math.cos(t) - o.e), b * Math.sin(t), 0))
+      }
+      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 240, o.t, 8, true)
+      const mat = new THREE.MeshStandardMaterial({
+        color: o.c,
+        metalness: o.m,
+        roughness: o.ro,
+        transparent: true,
+        opacity: o.o,
+        envMapIntensity: 1.4,
+      })
+      ringGeos.push(geo)
+      ringMats.push(mat)
+      const mesh = new THREE.Mesh(geo, mat)
+      const grp = new THREE.Group()
+      grp.rotation.order = 'XYZ'
+      grp.rotation.set(o.inc, 0, o.node)
+      grp.add(mesh)
+      tilt.add(grp)
+      rings.push({ grp, o, b })
+    })
+
+    const placeBody = (n: RuntimeNode) => {
+      const o = n.o
+      if (!o) return
+      const M = n.M % (Math.PI * 2)
+      let E = M
+      for (let k = 0; k < 5; k++) {
+        E = E - (E - o.e * Math.sin(E) - M) / (1 - o.e * Math.cos(E))
+      }
+      n.g.position.set(o.a * (Math.cos(E) - o.e), n.b * Math.sin(E), 0)
+    }
+
+    // ---- Surface capabilities & orbiting principles nodes ----
+    const haloTex = createHaloTexture()
+    const SVGNS = 'http://www.w3.org/2000/svg'
+    leadersEl.innerHTML = ''
+    labelsEl.innerHTML = ''
+
+    const nodes: RuntimeNode[] = []
+    const dotGeos: THREE.SphereGeometry[] = []
+    const dotMats: Array<THREE.MeshStandardMaterial | THREE.MeshBasicMaterial> = []
+    const haloMats: THREE.SpriteMaterial[] = []
+
+    const mkNode = (g: THREE.Group, ph: boolean, bodyCol: number): RuntimeNode => {
+      const col = ph ? bodyCol : 0x7aa2ff
+      const dm = ph
+        ? new THREE.MeshStandardMaterial({
+            color: bodyCol,
+            metalness: 0.1,
+            roughness: 0.5,
+            emissive: bodyCol,
+            emissiveIntensity: 0.6,
+            transparent: true,
+            toneMapped: false,
+          })
+        : new THREE.MeshBasicMaterial({ color: col, transparent: true })
+      const dg = new THREE.SphereGeometry(ph ? 0.05 : 0.023, 24, 16)
+      const dot = new THREE.Mesh(dg, dm)
+      const hm = new THREE.SpriteMaterial({
+        map: haloTex,
+        color: col,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        opacity: 0,
+      })
+      const halo = new THREE.Sprite(hm)
+      halo.scale.set(0.16, 0.16, 1)
+      g.add(dot, halo)
+      dotGeos.push(dg)
+      dotMats.push(dm)
+      haloMats.push(hm)
+
+      return {
+        kind: ph ? 'principle' : 'capability',
+        id: '',
+        g,
+        dot,
+        halo,
+        u: null,
+        ph,
+        name: '',
+        ck: '',
+        jp: '',
+        ct: '',
+        cd: '',
+        orbit: false,
+        o: null,
+        M: 0,
+        n: 0,
+        b: 0,
+        f: 0,
+        vx: 0,
+        vy: 0,
+        ax: 0,
+        ay: 0,
+        zz: 9,
+        slot: null,
+        act: 0,
+        hl: 0,
+      }
+    }
+
+    const capCount = 7
+    for (let i = 0; i < capCount; i++) {
+      const yv = 1 - (2 * i + 1) / capCount
+      const rv = Math.sqrt(1 - yv * yv)
+      const tv = golden * i
+      const g = new THREE.Group()
+      spinG.add(g)
+      const nd = mkNode(g, false, 0x7aa2ff)
+      nd.u = [Math.cos(tv) * rv, yv, Math.sin(tv) * rv]
+      nodes.push(nd)
+    }
+
+    ORBITS.forEach((o, i) => {
+      const g = new THREE.Group()
+      const nd = mkNode(g, true, o.body)
+      nd.orbit = true
+      nd.o = o
+      nd.b = rings[i].b
+      nd.M = o.M0
+      nd.n = KEPLER / Math.pow(o.a, 1.5)
+      placeBody(nd)
+      rings[i].grp.add(g)
+      nodes.push(nd)
+    })
+
+    // ---- Label slots (desktop left/right + compact top/bottom 2-column grids) ----
+    const SLOTS: RuntimeSlot[] = []
+    const PSLOTS: RuntimeSlot[] = []
+    let hov: RuntimeNode | null = null
+    let pinned: RuntimeNode | null = null
+    let labelHoveredNode: RuntimeNode | null = null
+    let tscale = 1
+    let lastCardKey = ''
+
+    const syncSeedContent = () => {
+      const { capabilitySeeds: caps, principleSeeds: princs, copySeed: copy } = seedRef.current
+      nodes.forEach((n, idx) => {
+        if (idx < capCount) {
+          const item = caps[idx]
+          if (item) {
+            n.id = item.id
+            n.name = item.shortTitle
+            n.ck = `${copy.capabilityKicker} · ${item.shortTitle}`
+            n.jp = `${item.n} · ${item.shortTitle}`
+            n.ct = item.title
+            n.cd = item.line
+          }
+        } else {
+          const j = idx - capCount
+          const item = princs[j]
+          if (item) {
+            const englishName = PHILOSOPHY_ENGLISH_NAMES[j] ?? item.name
+            n.id = `principle-${j + 1}`
+            n.name = `${item.number} · ${englishName}`
+            n.ck = `${copy.principleKicker} · ${englishName}`
+            n.jp = `${item.number} · ${item.name}`
+            n.ct = item.title
+            n.cd = item.description
+          }
+        }
+        if (n.slot) {
+          n.slot.kEl.textContent = n.ph ? copy.principleKicker : copy.capabilityKicker
+          n.slot.nEl.textContent = n.name
+          n.slot.w = n.slot.el.offsetWidth
+          n.slot.h = n.slot.el.offsetHeight
+        }
+      })
+      lastCardKey = ''
+    }
+    syncCopyFnRef.current = () => {
+      syncSeedContent()
+      cacheLabelSizes()
+      updateLabels(str, performance.now())
+      if (!disposed) renderer.render(scene, camera)
+    }
+
+    const mkSlot = (side: number, yo: number, cls: string): RuntimeSlot => {
+      const el = document.createElement('button')
+      el.type = 'button'
+      el.className = `hero-sculpt-lab ${cls}`
+      el.tabIndex = -1
+      el.setAttribute('aria-hidden', 'true')
+      const kEl = document.createElement('span')
+      kEl.className = 'k'
+      const nEl = document.createElement('span')
+      nEl.className = 'n'
+      el.append(kEl, nEl)
+      labelsEl.appendChild(el)
+      const path = document.createElementNS(SVGNS, 'path')
+      leadersEl.appendChild(path)
+
+      const slot: RuntimeSlot = {
+        side,
+        yo,
+        band: 0,
+        row: 0,
+        fit: false,
+        el,
+        kEl,
+        nEl,
+        path,
+        node: null,
+        freeAt: 0,
+        w: 0,
+        h: 0,
+        kx: 0,
+        ys: 0,
+      }
+
+      el.addEventListener('pointerenter', () => {
+        if (slot.node) labelHoveredNode = slot.node
+      })
+      el.addEventListener('pointerleave', () => {
+        if (slot.node && labelHoveredNode === slot.node) labelHoveredNode = null
+      })
+      el.addEventListener('click', (event) => {
+        event.stopPropagation()
+        if (!slot.node) return
+        pinned = pinned === slot.node ? null : slot.node
+        renderCard(rootEl.clientWidth || window.innerWidth, rootEl.clientHeight || 420)
+      })
+      return slot
+    }
+
+    const SLOT_Y = [-0.56, 0.02, 0.62]
+    ;[-1, 1].forEach((side) => {
+      SLOT_Y.forEach((y) => {
+        SLOTS.push(mkSlot(side, y, side < 0 ? 'l' : 'r'))
+      })
+    })
+    ;[-1, 1].forEach((band) => {
+      ;[-1, 1].forEach((side) => {
+        ;[0, 1].forEach((row) => {
+          const sl = mkSlot(side, 0, side < 0 ? 'l' : 'r')
+          sl.band = band
+          sl.row = row
+          PSLOTS.push(sl)
+        })
+      })
+    })
+
+    syncSeedContent()
+
+    const measureSlot = (sl: RuntimeSlot) => {
+      sl.w = sl.el.offsetWidth
+      sl.h = sl.el.offsetHeight
+    }
+
+    const cacheLabelSizes = () => {
+      const stageW = rootEl.clientWidth || window.innerWidth
+      const lsc = Math.min(1, Math.max(0.8, stageW / 860))
+      labelsEl.style.setProperty('--ls', lsc.toFixed(3))
+      const longestName =
+        nodes.reduce((longest, n) => (n.name.length > longest.length ? n.name : longest), '') ||
+        '01 · Curiosity'
+      const sampleKicker = seedRef.current.copySeed.capabilityKicker
+      SLOTS.concat(PSLOTS).forEach((sl) => {
+        if (sl.node) {
+          measureSlot(sl)
+          return
+        }
+        sl.kEl.textContent = sampleKicker
+        sl.nEl.textContent = longestName
+        measureSlot(sl)
+        sl.kEl.textContent = ''
+        sl.nEl.textContent = ''
+      })
+    }
+
+    const assignSlot = (sl: RuntimeSlot, n: RuntimeNode, now: number) => {
+      const copy = seedRef.current.copySeed
+      sl.node = n
+      n.slot = sl
+      sl.kEl.textContent = n.ph ? copy.principleKicker : copy.capabilityKicker
+      sl.nEl.textContent = n.name
+      sl.el.classList.toggle('ph', n.ph)
+      sl.path.setAttribute('stroke', n.ph ? '#d8bc94' : '#7aa2ff')
+      measureSlot(sl)
+      sl.el.style.opacity = '1'
+      sl.el.style.pointerEvents = 'auto'
+      sl.el.tabIndex = 0
+      sl.el.setAttribute('aria-hidden', 'false')
+      sl.path.style.opacity = '0.58'
+      sl.freeAt = now
+    }
+
+    const releaseSlot = (sl: RuntimeSlot, now: number) => {
+      if (sl.node) {
+        if (labelHoveredNode === sl.node) labelHoveredNode = null
+        sl.node.slot = null
+      }
+      sl.node = null
+      sl.freeAt = now + 520
+      sl.el.style.opacity = '0'
+      sl.el.style.pointerEvents = 'none'
+      sl.el.tabIndex = -1
+      sl.el.setAttribute('aria-hidden', 'true')
+      sl.path.style.opacity = '0'
+    }
+
+    const placeSlot = (sl: RuntimeSlot, n: RuntimeNode, kx: number, ys: number, w: number) => {
+      let left = sl.side > 0 ? kx + 10 : kx - 10 - sl.w
+      left = Math.min(w - 8 - sl.w, Math.max(8, left))
+      const top = ys - 5 - sl.h
+      sl.kx = kx
+      sl.ys = ys
+      sl.el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
+      const endx = sl.side > 0 ? left + sl.w + 2 : left - 2
+      sl.path.setAttribute(
+        'd',
+        `M${n.ax.toFixed(1)} ${n.ay.toFixed(1)} L${kx.toFixed(1)} ${ys.toFixed(1)} L${endx.toFixed(1)} ${ys.toFixed(1)}`,
+      )
+    }
+
+    // ---- Ambient datum coordinate field ----
+    const ap = new Float32Array(120 * 3)
+    for (let j = 0; j < 120; j++) {
+      const t2 = (j / 120) * Math.PI * 2 + (j % 5) * 0.4
+      const rr = 3.7 + ((j * 17) % 100) / 60
+      ap[j * 3] = Math.cos(t2) * rr
+      ap[j * 3 + 1] = (((j * 29) % 100) / 100 - 0.5) * 6
+      ap[j * 3 + 2] = Math.sin(t2) * rr - 0.5
+    }
+    const ambientGeo = new THREE.BufferGeometry()
+    ambientGeo.setAttribute('position', new THREE.BufferAttribute(ap, 3))
+    const ambientMat = new THREE.PointsMaterial({
+      color: 0xd8dce5,
+      size: 0.026,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.4,
+      depthWrite: false,
+    })
+    const ambient = new THREE.Points(ambientGeo, ambientMat)
+    ambient.frustumCulled = false
+    scene.add(ambient)
+
+    // ---- Two-piece official Zentaro Z 3D sculpture ----
+    const upperGeo = createMarkPieceGeometry(UPPER_SEVEN, 0.145, 0.017)
+    const lowerGeo = createMarkPieceGeometry(LOWER_CRADLE, 0.145, 0.017)
+    const lowerEdgesGeo = new THREE.EdgesGeometry(lowerGeo, 35)
+    const brushedMap = createBrushedMap(renderer.capabilities.getMaxAnisotropy())
+
+    bakeWhitePieceShade(upperGeo)
+    const upperFaceMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      emissive: 0xeef3fb,
+      emissiveIntensity: 0.54,
+      metalness: 0.25,
+      roughness: 0.15,
+      roughnessMap: brushedMap,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.45,
+      toneMapped: false,
+    })
+
+    const upperBevelMat = new THREE.MeshPhysicalMaterial({
+      color: 0xaab7cf,
+      vertexColors: true,
+      metalness: 0.86,
+      roughness: 0.2,
+      roughnessMap: brushedMap,
+      bumpMap: brushedMap,
+      bumpScale: 0.0022,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.75,
+    })
+
+    let disposed = false
+
+    const lowerFaceMat = new THREE.MeshPhysicalMaterial({
+      color: 0x24345a,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.72,
+      metalness: 0.26,
+      roughness: 0.18,
+      roughnessMap: brushedMap,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.35,
+      toneMapped: false,
+    })
+    lowerFaceMat.customProgramCacheKey = () => 'zentaro-lower-mark-v1'
+    lowerFaceMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec2 vLowerMarkPx;`)
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>\nvLowerMarkPx = vec2(position.x * 770.0 + 385.0, 252.5 - position.y * 770.0);`,
+        )
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${LOWER_MARK_SHADER_COMMON}`)
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>\ndiffuseColor.rgb *= evalLowerMarkLinear(vLowerMarkPx);`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= evalLowerMarkLinear(vLowerMarkPx);`,
+        )
+    }
+
+    const lowerBevelMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1646c8,
+      metalness: 0.88,
+      roughness: 0.18,
+      roughnessMap: brushedMap,
+      bumpMap: brushedMap,
+      bumpScale: 0.0022,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.7,
+    })
+
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0x5c9bff,
+      transparent: true,
+      opacity: 0.54,
+      depthWrite: false,
+    })
+
+    const sculpt = new THREE.Group()
+    sculpt.position.set(0, 0, 1.62)
+    sculpt.rotation.set(0.05, 0.15, 0)
+    scene.add(sculpt)
+    sculpt.add(
+      new THREE.Mesh(upperGeo, [upperFaceMat, upperBevelMat]),
+      new THREE.Mesh(lowerGeo, [lowerFaceMat, lowerBevelMat]),
+      new THREE.LineSegments(lowerEdgesGeo, edgeMat),
+    )
+
+    // ---- Shared runtime vectors, pointer, card & projection ----
+    const tW = new THREE.Vector3()
+    const tP = new THREE.Vector3()
+    const tN = new THREE.Vector3()
+    const tC = new THREE.Vector3()
+    const hit = new THREE.Vector3()
+    const ray = new THREE.Raycaster()
+    const ndc = new THREE.Vector2()
+    const hw = new THREE.Vector3()
+    const ptr = { x: 0, y: 0, prevX: 0, prevY: 0, speed: 0, active: false }
+
+    let spin = 0
+    let tx = 0
+    let ty = 0
+    let str = 0
+    let dirty = false
+    let sx = 0
+    let sy = 0
+    let shineX = 1.5
+    let shineY = 1.2
+    let shinePower = 0.7
+    let lastSampled = 0
+    let sampleFrames = 0
+
+    const pickNode = (px: number, py: number, radiusPx: number): RuntimeNode | null => {
+      let best: RuntimeNode | null = null
+      let bd = radiusPx
+      nodes.forEach((n) => {
+        if (n.f < 0.06 || n.zz < 0.9) return
+        const d = Math.hypot(n.ax - px, n.ay - py)
+        if (d < bd) {
+          bd = d
+          best = n
+        }
+      })
+      return best
+    }
+
+    const renderCard = (w: number, h: number) => {
+      const active = pinned || labelHoveredNode || hov
+      if (!active || active.f < 0.06) {
+        if (lastCardKey !== '') {
+          lastCardKey = ''
+          setCardSnapshot(null)
+        }
+        return
+      }
+      const cw = Math.min(276, w - 16)
+      const ch = cardElRef.current?.offsetHeight || 138
+      const side = active.vx >= 0 ? 1 : -1
+      let x = side > 0 ? active.ax + 20 : active.ax - 20 - cw
+      let y = active.ay - ch / 2
+      x = Math.min(w - 8 - cw, Math.max(8, x))
+      y = Math.min(h - 38 - ch, Math.max(8, y))
+
+      const key = `${active.kind}:${active.id}:${active.ct}:${active.jp}:${pinned ? '1' : '0'}:${x.toFixed(0)},${y.toFixed(0)}`
+      if (key !== lastCardKey) {
+        lastCardKey = key
+        setCardSnapshot({
+          kind: active.kind,
+          id: active.id,
+          kicker: active.ck,
+          japaneseLabel: active.jp || undefined,
+          title: active.ct,
+          description: active.cd,
+          pinned: Boolean(pinned && pinned === active),
+          isPrinciple: active.ph,
+          x,
+          y,
+        })
+      }
+    }
+
+    dismissPinFnRef.current = () => {
+      pinned = null
+      renderCard(rootEl.clientWidth || window.innerWidth, rootEl.clientHeight || 420)
+    }
+
+    const updateLabels = (s: number, now: number) => {
+      const w = rootEl.clientWidth || window.innerWidth
+      const h = rootEl.clientHeight || window.innerHeight
+      const inv = 1 / (2 * SIG * SIG)
+
+      scene.updateMatrixWorld(true)
+      camera.updateMatrixWorld()
+
+      tP.set(0, 0, 0).project(camera)
+      const cx0 = (tP.x * 0.5 + 0.5) * w
+      const cy0 = (-tP.y * 0.5 + 0.5) * h
+
+      tP.set(R, 0, 0).project(camera)
+      const Rg = Math.hypot((tP.x * 0.5 + 0.5) * w - cx0, (-tP.y * 0.5 + 0.5) * h - cy0) || 1
+
+      nodes.forEach((n) => {
+        if (n.orbit) {
+          n.g.updateWorldMatrix(true, false)
+          tW.setFromMatrixPosition(n.g.matrixWorld)
+          tN.copy(tW).sub(camera.position)
+          const dCam = tN.length()
+          tN.divideScalar(dCam)
+          const tt = -camera.position.dot(tN)
+          let occl = false
+          if (tt > 0 && tt < dCam) {
+            tC.copy(tN).multiplyScalar(tt).add(camera.position)
+            occl = tC.length() < R * 0.98
+          }
+          n.f = occl ? -0.5 : 0.85
+        } else if (n.u) {
+          const bx = n.u[0] * R
+          const by = n.u[1] * R
+          const bz = n.u[2] * R
+          const ex = bx - hit.x
+          const ey = by - hit.y
+          const ez = bz - hit.z
+          const dw = s === 0 ? 0 : Math.exp(-(ex * ex + ey * ey + ez * ez) * inv) * s
+          const lf = 1 + LIFT * dw
+          n.g.position.set(bx * lf + ex * SPREAD * dw, by * lf + ey * SPREAD * dw, bz * lf + ez * SPREAD * dw)
+          n.g.updateWorldMatrix(true, false)
+          tW.setFromMatrixPosition(n.g.matrixWorld)
+          tN.copy(tW).normalize()
+          tC.copy(camera.position).sub(tW).normalize()
+          n.f = tN.dot(tC)
+        }
+        tP.copy(tW).project(camera)
+        n.ax = (tP.x * 0.5 + 0.5) * w
+        n.ay = (-tP.y * 0.5 + 0.5) * h
+        n.vx = n.ax - cx0
+        n.vy = n.ay - cy0
+        n.zz = Math.hypot(n.vx / (0.7 * Rg), n.vy / (0.5 * Rg))
+      })
+
+      let maxW = 0
+      SLOTS.concat(PSLOTS).forEach((sl) => {
+        if (sl.w > maxW) maxW = sl.w
+      })
+      const compact = Math.min(w - (cx0 + 1.85 * Rg), cx0 - 1.85 * Rg) - 16 < maxW
+
+      if (compact) {
+        SLOTS.forEach((sl) => {
+          if (sl.node) releaseSlot(sl, now)
+        })
+        const gap = 14
+        const edge = 8
+        PSLOTS.forEach((sl) => {
+          const ww = sl.node ? sl.el.offsetWidth || sl.w : maxW
+          const hh = sl.node ? sl.el.offsetHeight || sl.h : sl.h || 32
+          const step = hh + gap
+          sl.ys = sl.band < 0 ? cy0 - (1.52 * Rg + 12) - sl.row * step : cy0 + (1.52 * Rg + 12) + hh + sl.row * step
+          sl.kx = sl.side < 0 ? edge + ww + 10 : w - edge - ww - 10
+          sl.fit = (sl.band < 0 ? sl.ys - 5 - hh >= edge : sl.ys <= h - 38) && 2 * maxW + 2 * edge + 20 <= w
+        })
+        PSLOTS.forEach((sl) => {
+          const n = sl.node
+          if (
+            n &&
+            !(
+              sl.fit &&
+              n.f > 0.06 &&
+              n.zz > 0.9 &&
+              n.vx * sl.side > -0.05 * Rg &&
+              (sl.band < 0 ? n.vy < 0.2 * Rg : n.vy > -0.2 * Rg)
+            )
+          ) {
+            releaseSlot(sl, now)
+          }
+        })
+        PSLOTS.forEach((a) => {
+          PSLOTS.forEach((b) => {
+            if (!a.node || !b.node || a === b) return
+            if (segmentsCross(a.node.ax, a.node.ay, a.kx, a.ys, b.node.ax, b.node.ay, b.kx, b.ys)) {
+              releaseSlot(a.node.f < b.node.f ? a : b, now)
+            }
+          })
+        })
+        const pc = nodes
+          .filter((n) => !n.slot && n.f > 0.22 && n.zz > 1.05)
+          .sort((a, b) => b.f - a.f)
+        pc.forEach((n) => {
+          const band = n.vy < 0 ? -1 : 1
+          const side = n.vx < 0 ? -1 : 1
+          let bestS: RuntimeSlot | null = null
+          let bd = 1e9
+          PSLOTS.forEach((sl) => {
+            if (!sl.fit || sl.node || now < sl.freeAt || sl.band !== band || sl.side !== side) return
+            let ok = true
+            PSLOTS.forEach((o) => {
+              if (o.node && segmentsCross(n.ax, n.ay, sl.kx, sl.ys, o.node.ax, o.node.ay, o.kx, o.ys)) ok = false
+            })
+            const d = Math.hypot(sl.kx - n.ax, sl.ys - n.ay)
+            if (ok && d < bd) {
+              bd = d
+              bestS = sl
+            }
+          })
+          if (bestS) assignSlot(bestS, n, now)
+        })
+        PSLOTS.forEach((sl) => {
+          const n = sl.node
+          if (!n) return
+          sl.w = sl.el.offsetWidth || sl.w
+          sl.h = sl.el.offsetHeight || sl.h
+          const step = sl.h + gap
+          const ys = sl.band < 0 ? cy0 - (1.52 * Rg + 12) - sl.row * step : cy0 + (1.52 * Rg + 12) + sl.h + sl.row * step
+          const kx = sl.side < 0 ? edge + sl.w + 10 : w - edge - sl.w - 10
+          placeSlot(sl, n, kx, ys, w)
+        })
+      } else {
+        PSLOTS.forEach((sl) => {
+          if (sl.node) releaseSlot(sl, now)
+        })
+        SLOTS.forEach((sl) => {
+          const n = sl.node
+          if (n && !(n.f > 0.06 && n.zz > 0.9 && n.vx * sl.side > 0.06 * Rg && Math.abs(sl.yo * Rg * 1.7 - n.vy) < 1.6 * Rg)) {
+            releaseSlot(sl, now)
+          }
+        })
+        SLOTS.forEach((a) => {
+          SLOTS.forEach((b) => {
+            if (!a.node || !b.node || a === b || a.side !== b.side || a.yo >= b.yo) return
+            if (a.node.vy > b.node.vy) releaseSlot(a.node.f < b.node.f ? a : b, now)
+          })
+        })
+        const cands = nodes
+          .filter((n) => !n.slot && n.f > 0.22 && n.zz > 1.05)
+          .sort((a, b) => b.f - a.f)
+        cands.forEach((n) => {
+          const side = n.vx >= 0 ? 1 : -1
+          let bestS: RuntimeSlot | null = null
+          let bd = 1e9
+          SLOTS.forEach((sl) => {
+            if (sl.side !== side || sl.node || now < sl.freeAt) return
+            const d = Math.abs(sl.yo * Rg * 1.7 - n.vy)
+            if (d > 0.95 * Rg || d >= bd) return
+            let ok = true
+            SLOTS.forEach((o) => {
+              if (o.node && o.side === side && (o.yo - sl.yo) * (o.node.vy - n.vy) < 0) ok = false
+            })
+            if (ok) {
+              bd = d
+              bestS = sl
+            }
+          })
+          if (bestS) assignSlot(bestS, n, now)
+        })
+        SLOTS.forEach((sl) => {
+          const n = sl.node
+          if (!n) return
+          sl.w = sl.el.offsetWidth || sl.w
+          sl.h = sl.el.offsetHeight || sl.h
+          const room = sl.side > 0 ? w - 18 - sl.w - cx0 : cx0 - 18 - sl.w
+          const kx = cx0 + sl.side * Math.min(2.65 * Rg, room)
+          const ys = Math.min(h - 38, Math.max(8 + sl.h + 6, cy0 + sl.yo * Rg * 1.7))
+          placeSlot(sl, n, kx, ys, w)
+        })
+      }
+
+      const hp = (ptr.x * 0.5 + 0.5) * w
+      const hq = (-ptr.y * 0.5 + 0.5) * h
+      hov = ptr.active ? pickNode(hp, hq, 30) : null
+      stage.style.cursor = hov ? 'pointer' : ''
+
+      nodes.forEach((n) => {
+        const target = n.slot ? 1 : 0
+        n.act += (target - n.act) * 0.12
+        const face = smoothstep(-0.1, 0.3, n.f)
+        n.dot.material.opacity = n.orbit ? (n.f < 0 ? 0.35 : 1) : (0.55 + 0.45 * n.act) * (0.3 + 0.7 * face)
+        const hb = n.orbit ? 0.3 : 0
+        n.halo.material.opacity = (hb + (0.95 - hb) * n.act) * smoothstep(-0.05, 0.35, n.f)
+        const isHot = n === hov || n === pinned || n === labelHoveredNode
+        n.hl += ((isHot ? 1 : 0) - n.hl) * 0.2
+        const sc = 0.115 + 0.09 * n.act + 0.1 * n.hl
+        n.halo.scale.set(sc, sc, 1)
+      })
+      renderCard(w, h)
+    }
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (effectiveReducedRef.current) return
+      const rc = rootEl.getBoundingClientRect()
+      if (rc.width <= 0 || rc.height <= 0) return
+      const nx = ((e.clientX - rc.left) / rc.width) * 2 - 1
+      const ny = -(((e.clientY - rc.top) / rc.height) * 2 - 1)
+      const moveDist = Math.hypot(nx - ptr.prevX, ny - ptr.prevY)
+      ptr.prevX = nx
+      ptr.prevY = ny
+      ptr.x = nx
+      ptr.y = ny
+      ptr.speed = Math.min(1, ptr.speed * 0.45 + moveDist * 14)
+      ptr.active = true
+      if (staticModeRef.current) {
+        updateLabels(str, performance.now())
+      }
+    }
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (effectiveReducedRef.current) return
+      const rc = rootEl.getBoundingClientRect()
+      if (rc.width <= 0 || rc.height <= 0) return
+      ptr.x = ((e.clientX - rc.left) / rc.width) * 2 - 1
+      ptr.y = -(((e.clientY - rc.top) / rc.height) * 2 - 1)
+      ptr.active = true
+    }
+
+    const onPointerLeave = () => {
+      ptr.active = false
+      hov = null
+      stage.style.cursor = ''
+      if (staticModeRef.current) {
+        updateLabels(0, performance.now())
+      }
+    }
+
+    const onStageClick = (e: MouseEvent) => {
+      const rc = rootEl.getBoundingClientRect()
+      const picked = pickNode(e.clientX - rc.left, e.clientY - rc.top, 34)
+      pinned = picked && picked !== pinned ? picked : null
+      renderCard(rc.width, rc.height)
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && pinned) {
+        pinned = null
+        renderCard(rootEl.clientWidth || window.innerWidth, rootEl.clientHeight || 420)
+      }
+    }
+
+    rootEl.addEventListener('pointermove', onPointerMove)
+    rootEl.addEventListener('pointerdown', onPointerDown)
+    rootEl.addEventListener('pointerleave', onPointerLeave)
+    rootEl.addEventListener('pointercancel', onPointerLeave)
+    stage.addEventListener('click', onStageClick)
+    window.addEventListener('keydown', onKeyDown)
+
+    const resize = () => {
+      const w = rootEl.clientWidth || window.innerWidth
+      const h = rootEl.clientHeight || 420
+      const asp = w / Math.max(h, 1)
+      const maxTex = renderer.capabilities.maxTextureSize || 4096
+      const clampedDpr = Math.min(getTargetPixelRatio(), Math.max(1, maxTex / Math.max(w, h, 1)))
+      activePixelRatio = clampedDpr
+      if (renderer.getPixelRatio() !== clampedDpr) {
+        renderer.setPixelRatio(clampedDpr)
+      }
+      renderer.setSize(w, h, false)
+      renderer.domElement.style.width = '100%'
+      renderer.domElement.style.height = '100%'
+      camera.aspect = asp
+      // Adapt depth cleanly for both desktop split hero columns (~1.35 aspect) and narrow phone viewports
+      camera.position.set(0, 0.08, Math.max(8.4, 10.1 / Math.min(asp, 1.38)))
+      camera.updateProjectionMatrix()
+      cacheLabelSizes()
+      updateLabels(0, performance.now())
+      renderer.render(scene, camera)
+    }
+
+    const resizeObserver = new ResizeObserver(resize)
+    resizeObserver.observe(rootEl)
+    window.addEventListener('resize', resize)
+    window.visualViewport?.addEventListener('resize', resize)
+
+    // ---- Frame loop ----
+    const clock = new THREE.Clock()
+    let rafId = 0
+
+    const frame = () => {
+      if (disposed) return
+      if (Math.abs(getTargetPixelRatio() - activePixelRatio) > 0.01) {
+        resize()
+      }
+      const dt = Math.min(clock.getDelta(), 0.1)
+      const t = clock.elapsedTime
+      const isStatic = staticModeRef.current
+
+      if (!isStatic) {
+        const hoverSlow = pinned ? 0.05 : hov || labelHoveredNode ? 0.15 : 1
+        tscale = damp(tscale, hoverSlow, 5, dt)
+        const sdt = dt * tscale
+
+        spin += sdt * 0.08
+        spinG.rotation.y = spin
+        tx = damp(tx, ptr.active ? -ptr.y * 0.14 : 0, 3.2, dt)
+        ty = damp(ty, ptr.active ? ptr.x * 0.18 : 0, 3.2, dt)
+        tilt.rotation.x = tx
+        tilt.rotation.y = ty
+
+        nodes.forEach((n) => {
+          if (n.orbit) {
+            n.M += sdt * n.n
+            placeBody(n)
+          }
+        })
+        ambient.rotation.y += dt * 0.03
+
+        sx = damp(sx, ptr.active ? -ptr.y * 0.06 : 0, 2.4, dt)
+        sy = damp(sy, ptr.active ? ptr.x * 0.12 : 0, 2.4, dt)
+        sculpt.rotation.y = 0.15 + Math.sin(t * 0.3) * 0.12 + sy
+        sculpt.rotation.x = 0.05 + Math.sin(t * 0.24) * 0.03 + sx
+        sculpt.position.y = Math.sin(t * 0.65) * 0.012
+
+        // Dynamic metallic shine sweep tracking cursor position and motion speed
+        ptr.speed = damp(ptr.speed, 0, 6.5, dt)
+        shineX = damp(shineX, ptr.active ? ptr.x * 3.2 : 1.5, 6.0, dt)
+        shineY = damp(shineY, ptr.active ? ptr.y * 2.3 + 0.25 : 1.2, 6.0, dt)
+        const targetShine = ptr.active ? 3.8 + ptr.speed * 3.4 : 0.7
+        shinePower = damp(shinePower, targetShine, 5.5, dt)
+        shineLight.position.set(shineX, shineY, 3.7)
+        shineLight.intensity = shinePower
+        rimGlint.position.set(-shineX * 0.85, -shineY * 0.75, 3.2)
+        rimGlint.intensity = 0.35 + (shinePower - 0.7) * 0.28
+        edgeMat.opacity = 0.48 + Math.min(0.32, (shinePower - 0.7) * 0.055)
+
+        if (ptr.active) {
+          ndc.set(ptr.x, ptr.y)
+          ray.setFromCamera(ndc, camera)
+          const o = ray.ray.origin
+          const d = ray.ray.direction
+          const bb = o.dot(d)
+          const c = o.dot(o) - R * R
+          const disc = bb * bb - c
+          const tt = disc >= 0 ? -bb - Math.sqrt(disc) : -bb
+          hw.copy(d).multiplyScalar(tt).add(o)
+          if (disc < 0) hw.setLength(R)
+          spinG.updateWorldMatrix(true, false)
+          hit.copy(spinG.worldToLocal(hw))
+        }
+
+        str = damp(str, ptr.active ? 1 : 0, 4.5, dt)
+        const s = str < 0.002 ? 0 : str
+        let maxDisp = 0
+        if (s !== 0 || dirty) {
+          dirty = s !== 0
+          const inv = 1 / (2 * SIG * SIG)
+          for (let i = 0; i < N; i++) {
+            const bx = base[i * 3]
+            const by = base[i * 3 + 1]
+            const bz = base[i * 3 + 2]
+            const ex = bx - hit.x
+            const ey = by - hit.y
+            const ez = bz - hit.z
+            const w = s === 0 ? 0 : Math.exp(-(ex * ex + ey * ey + ez * ez) * inv) * s
+            const lift = 1 + LIFT * w
+            cur[i * 3] = bx * lift + ex * SPREAD * w
+            cur[i * 3 + 1] = by * lift + ey * SPREAD * w
+            cur[i * 3 + 2] = bz * lift + ez * SPREAD * w
+            const disp = w * (LIFT * R + SPREAD * SIG)
+            if (disp > maxDisp) maxDisp = disp
+          }
+          syncGlobeBuffers()
+        }
+
+        sampleFrames += 1
+        if (sampleFrames % 6 === 0 && Math.abs(maxDisp - lastSampled) > 0.015) {
+          lastSampled = maxDisp
+          rootEl.dataset.globeBulge = maxDisp.toFixed(3)
+        }
+
+        updateLabels(s, performance.now())
+        renderer.render(scene, camera)
+        rafId = window.requestAnimationFrame(frame)
+      } else {
+        clock.stop()
+        rafId = 0
+      }
+    }
+
+    const startOrStopLoop = () => {
+      if (disposed) return
+      if (!staticModeRef.current && !rafId) {
+        clock.start()
+        rafId = window.requestAnimationFrame(frame)
+      } else if (staticModeRef.current) {
+        clock.stop()
+        updateLabels(0, performance.now())
+        renderer.render(scene, camera)
+      }
+    }
+
+    ;(rootEl as HTMLDivElement & { __syncLoop?: () => void }).__syncLoop = startOrStopLoop
+
+    resize()
+    rootEl.dataset.sculptureReady = '1'
+    startOrStopLoop()
+
+    return () => {
+      disposed = true
+      if (rafId) window.cancelAnimationFrame(rafId)
+      resizeObserver.disconnect()
+      window.removeEventListener('resize', resize)
+      window.visualViewport?.removeEventListener('resize', resize)
+      rootEl.removeEventListener('pointermove', onPointerMove)
+      rootEl.removeEventListener('pointerdown', onPointerDown)
+      rootEl.removeEventListener('pointerleave', onPointerLeave)
+      rootEl.removeEventListener('pointercancel', onPointerLeave)
+      stage.removeEventListener('click', onStageClick)
+      window.removeEventListener('keydown', onKeyDown)
+      leadersEl.innerHTML = ''
+      labelsEl.innerHTML = ''
+
+      silverGeo.dispose()
+      cobaltGeo.dispose()
+      lineGeo.dispose()
+      silverPointsMat.dispose()
+      cobaltPointsMat.dispose()
+      linesMat.dispose()
+      ringGeos.forEach((g) => g.dispose())
+      ringMats.forEach((m) => m.dispose())
+      dotGeos.forEach((g) => g.dispose())
+      dotMats.forEach((m) => m.dispose())
+      haloMats.forEach((m) => m.dispose())
+      haloTex.dispose()
+      ambientGeo.dispose()
+      ambientMat.dispose()
+      upperGeo.dispose()
+      lowerGeo.dispose()
+      lowerEdgesGeo.dispose()
+      brushedMap.dispose()
+      upperFaceMat.dispose()
+      upperBevelMat.dispose()
+      lowerFaceMat.dispose()
+      lowerBevelMat.dispose()
+      edgeMat.dispose()
+      envTex.dispose()
+      renderer.dispose()
+      if (renderer.domElement.parentNode === stage) {
+        stage.removeChild(renderer.domElement)
+      }
+    }
   }, [])
 
   useEffect(() => {
-    if (effectiveReducedMotion) {
-      scrollOffsetRef.current = 0
+    const rootEl = rootRef.current as (HTMLDivElement & { __syncLoop?: () => void }) | null
+    rootEl?.__syncLoop?.()
+  }, [staticMode])
+
+  const handleCardAction = useCallback(() => {
+    if (!cardSnapshot) return
+    dismissPinFnRef.current?.()
+    if (cardSnapshot.isPrinciple) {
+      scrollToSection('#principles', effectiveReduced)
       return
     }
-    const onScroll = () => {
-      scrollOffsetRef.current = Math.min(window.scrollY, 640) / 640
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [effectiveReducedMotion])
+    const idx = capabilitySeeds.findIndex((item) => item.id === cardSnapshot.id)
+    if (idx >= 0) onSelectCapability?.(idx)
+    navigate(localizePath(`/services/${cardSnapshot.id}`))
+  }, [cardSnapshot, capabilitySeeds, effectiveReduced, localizePath, navigate, onSelectCapability])
 
-  const updatePointer = (clientX: number, clientY: number, currentTarget: HTMLDivElement) => {
-    const rect = currentTarget.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return
-    pointerRef.current.x = ((clientX - rect.left) / rect.width) * 2 - 1
-    pointerRef.current.y = -(((clientY - rect.top) / rect.height) * 2 - 1)
-    pointerRef.current.active = true
-  }
+  const captionText =
+    ui.hero.sculptureCaption ||
+    `${services.length} ${ui.nav.capabilities} · ${principles.length} ${ui.subnav.items.philosophy}`
 
-  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (staticMode) return
-    updatePointer(event.clientX, event.clientY, event.currentTarget)
-  }
-
-  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (staticMode) return
-    updatePointer(event.clientX, event.clientY, event.currentTarget)
-  }
-
-  const handlePointerLeave = () => {
-    pointerRef.current.active = false
-  }
-
-  const handleBulgeSample = (maxDisplacement: number) => {
-    if (stageRef.current) {
-      stageRef.current.dataset.globeBulge = String(maxDisplacement)
-    }
+  if (webglFailed) {
+    return <StaticEmblemFallback />
   }
 
   return (
     <div
-      ref={stageRef}
-      className="hero-scene"
+      ref={rootRef}
+      className="hero-scene hero-sculpt-wrap"
       data-globe-bulge="0"
-      role="img"
-      aria-label="Interactive three-dimensional ZENTARO connectivity particle globe surrounding the white and cobalt Z sculpture"
-      onPointerMove={handlePointerMove}
-      onPointerDown={handlePointerDown}
-      onPointerLeave={handlePointerLeave}
-      onPointerCancel={handlePointerLeave}
+      role="region"
+      aria-label="Interactive 3D Zentaro Technologies sculpture surrounded by capability and principle orbits"
     >
-      <WebGLErrorBoundary fallback={<StaticEmblemFallback />}>
-        <Canvas
-          dpr={[1, 1.5]}
-          camera={{ position: [0, 0.1, isMobileViewport ? 8.2 : 7.2], fov: 36 }}
-          frameloop={staticMode ? 'demand' : 'always'}
-          gl={{
-            antialias: true,
-            alpha: true,
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.1,
-            powerPreference: 'high-performance',
-          }}
-          fallback={<StaticEmblemFallback />}
-        >
-          {/* Studio environment (cobalt key, cool white fill, warm champagne rim) */}
-          <ambientLight intensity={0.34} color="#FFFFFF" />
-          <directionalLight position={[-4, 3, 6]} intensity={1.7} color="#4F7DFF" />
-          <directionalLight position={[4, 5, 5]} intensity={1.45} color="#F2F6FF" />
-          <directionalLight position={[3.5, -1.5, -3]} intensity={0.9} color="#D8BC94" />
-          <DynamicCursorLight paused={paused || !stageVisible} pointerRef={pointerRef} reducedMotion={effectiveReducedMotion} />
+      <div ref={stageRef} className="hero-sculpt-stage" />
+      <svg ref={leadersRef} className="hero-sculpt-leaders" aria-hidden="true" />
+      <div ref={labelsRef} className="hero-sculpt-labels" />
 
-          <Environment resolution={256}>
-            <group>
-              <Lightformer form="rect" intensity={5.0} color="#FAF8F3" position={[0, 10, 6]} scale={[16, 5, 1]} />
-              <Lightformer form="rect" intensity={4.0} color="#4F7DFF" position={[-11, 2, 6]} scale={[9, 7, 1]} />
-              <Lightformer form="rect" intensity={2.4} color="#D8BC94" position={[11, -2, 3]} scale={[5, 7, 1]} />
-              <Lightformer form="rect" intensity={2.2} color="#3457D5" position={[0, -10, 6]} scale={[10, 3, 1]} />
-              <Lightformer form="rect" intensity={1.6} color="#E7ECF5" position={[8, 8, -8]} scale={[8, 4, 1]} />
-            </group>
-          </Environment>
+      <div
+        ref={cardElRef}
+        className={[
+          'hero-sculpt-card',
+          cardSnapshot ? 'visible' : '',
+          cardSnapshot?.pinned ? 'pinned' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        style={
+          cardSnapshot
+            ? { transform: `translate3d(${cardSnapshot.x.toFixed(1)}px, ${cardSnapshot.y.toFixed(1)}px, 0)` }
+            : undefined
+        }
+        role="status"
+        aria-live="polite"
+      >
+        {cardSnapshot && (
+          <>
+            <div className="hero-sculpt-card-head">
+              <span className="k">{cardSnapshot.kicker}</span>
+              {cardSnapshot.pinned && (
+                <button
+                  type="button"
+                  className="hero-sculpt-card-close"
+                  aria-label={ui.common.close}
+                  onClick={() => dismissPinFnRef.current?.()}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {cardSnapshot.japaneseLabel && (
+              <div className="hero-sculpt-card-tag">{cardSnapshot.japaneseLabel}</div>
+            )}
+            <div className="t">{cardSnapshot.title}</div>
+            <p className="d">{cardSnapshot.description}</p>
+            {cardSnapshot.pinned && (
+              <button type="button" className="hero-sculpt-card-cta" onClick={handleCardAction}>
+                <span>
+                  {cardSnapshot.isPrinciple ? copySeed.explorePhilosophyLabel : copySeed.exploreCapabilityLabel}
+                </span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </button>
+            )}
+          </>
+        )}
+      </div>
 
-          {/* Interactive Gaussian-deforming Fibonacci particle globe */}
-          <ParticleGlobeLayer
-            paused={paused || !stageVisible}
-            reducedMotion={effectiveReducedMotion}
-            pointerRef={pointerRef}
-            scrollOffsetRef={scrollOffsetRef}
-            radius={1.62}
-            particleCount={isMobileViewport ? 500 : 800}
-            position={[0, 0, 0]}
-            onBulgeSample={handleBulgeSample}
-          />
-
-          {/* Three dual-axis tilted metallic orbital rings */}
-          <OrbitalRingsLayer
-            paused={paused || !stageVisible}
-            reducedMotion={effectiveReducedMotion}
-            pointerRef={pointerRef}
-            scrollOffsetRef={scrollOffsetRef}
-          />
-
-          {/* Outer ambient datum coordinate field */}
-          <AmbientDatumField paused={paused || !stageVisible} reducedMotion={effectiveReducedMotion} />
-
-          {/* Two-piece traced Zentaro Z sculpture (crisp white top "7" + deep cobalt lower cradle) */}
-          <ZentaroCenterSculpture
-            paused={paused || !stageVisible}
-            reducedMotion={effectiveReducedMotion}
-            pointerRef={pointerRef}
-            scrollOffsetRef={scrollOffsetRef}
-          />
-        </Canvas>
-      </WebGLErrorBoundary>
+      <p className="hero-sculpt-cap">{captionText}</p>
     </div>
   )
 }

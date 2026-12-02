@@ -10,7 +10,7 @@ import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { trackEvent } from '../lib/analytics'
 import { scrollToElement, scrollToTop, setupScrollReveal } from '../lib/motion'
-import { useSeoMeta } from '../lib/seo'
+import { buildBreadcrumbJsonLd, buildServiceJsonLd, useSeoMeta } from '../lib/seo'
 
 function toDisciplineSlug(title: string): string {
   return `discipline-${title
@@ -38,6 +38,21 @@ export default function ServiceDetailPage() {
     canonicalPath: matched ? `/services/${service.id}` : `/services/${slug ?? ''}`,
     ogImage: service.image,
     noindex: !matched,
+    jsonLd: matched
+      ? [
+          buildServiceJsonLd({
+            name: service.title,
+            description: `${service.line}. ${service.detail}`,
+            path: localizePath(`/services/${service.id}`),
+            image: service.image,
+          }),
+          buildBreadcrumbJsonLd([
+            { name: 'Zentaro Technologies', path: localizePath('/') },
+            { name: ui.nav.capabilities, path: `${localizePath('/')}#capabilities` },
+            { name: service.title, path: localizePath(`/services/${service.id}`) },
+          ]),
+        ]
+      : undefined,
   })
 
   useEffect(() => {
@@ -214,16 +229,20 @@ export default function ServiceDetailPage() {
                 <span className="mono-badge">
                   {service.n} · {ui.servicePage.archHeading}
                 </span>
-                <h2>{service.line}</h2>
+                <h2>{service.shortTitle} · {ui.servicePage.appsBadge}</h2>
                 <p className="service-story-desc">
                   {ui.servicePage.archSubPrefix}
                   {service.title}
                   {ui.servicePage.archSubSuffix}
                 </p>
-                <div className="service-story-outcome">
-                  <span className="mono-text">{ui.servicePage.outcomeLabel}</span>
-                  <p>{service.value}</p>
-                </div>
+                <ul className="service-story-highlights">
+                  {service.applications.slice(0, 3).map((app) => (
+                    <li key={app}>
+                      <CheckCircle2 size={15} aria-hidden="true" />
+                      <span>{app}</span>
+                    </li>
+                  ))}
+                </ul>
                 <div className="service-story-actions">
                   <button
                     type="button"

@@ -20,7 +20,7 @@ export const nlBundle: TranslationBundle = {
       insights: 'Inzichten',
       letsTalk: 'Laten we praten',
       languageAria: 'Website-taal kiezen',
-      searchPlaceholder: 'Zoek AI, software, security, artikelen...',
+      searchPlaceholder: 'Zoek expertise en inzichten...',
       searchAria: 'Zoek binnen Zentaro disciplines en onderwerpen',
       searchClearAria: 'Zoekopdracht wissen',
       searchQuickJump: 'Snelle navigatie',

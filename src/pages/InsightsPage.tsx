@@ -153,7 +153,12 @@ export default function InsightsPage() {
 
             <div className="insights-controls-bar">
               <div className="insights-cat-pills" role="tablist" aria-label={ui.insightsPage.allTopics}>
-                {[{ slug: 'all', name: ui.insightsPage.allTopics }, ...categories].map((cat) => {
+                {[
+                  { slug: 'all', name: ui.insightsPage.allTopics },
+                  ...categories.filter(
+                    (cat) => (cat.article_count ?? 1) > 0 || cat.slug === selectedCategory,
+                  ),
+                ].map((cat) => {
                   const active = selectedCategory === cat.slug
                   return (
                     <button

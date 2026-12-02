@@ -220,8 +220,10 @@ export default function NeuralCanvas({ paused = false, reducedMotion = false }: 
     if (paused || reducedMotion || systemReduced) {
       draw(0)
     } else {
+      let tabHidden = typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
+
       const tick = (t: number) => {
-        if (!isVisible) {
+        if (!isVisible || tabHidden) {
           frameId = 0
           return
         }
@@ -230,8 +232,24 @@ export default function NeuralCanvas({ paused = false, reducedMotion = false }: 
       }
 
       const startLoop = () => {
-        if (!frameId && isVisible && !paused && !reducedMotion && !systemReduced) {
+        if (!frameId && isVisible && !tabHidden && !paused && !reducedMotion && !systemReduced) {
           frameId = window.requestAnimationFrame(tick)
+        }
+      }
+
+      const stopLoop = () => {
+        if (frameId) {
+          window.cancelAnimationFrame(frameId)
+          frameId = 0
+        }
+      }
+
+      const onVisibilityChange = () => {
+        tabHidden = document.visibilityState === 'hidden'
+        if (tabHidden) {
+          stopLoop()
+        } else {
+          startLoop()
         }
       }
 
@@ -242,17 +260,20 @@ export default function NeuralCanvas({ paused = false, reducedMotion = false }: 
                 for (const entry of entries) {
                   isVisible = entry.isIntersecting
                   if (isVisible) startLoop()
+                  else stopLoop()
                 }
               },
               { rootMargin: '120px 0px', threshold: 0.01 },
             )
           : null
 
+      document.addEventListener('visibilitychange', onVisibilityChange)
       observer?.observe(canvas)
       startLoop()
 
       return () => {
         observer?.disconnect()
+        document.removeEventListener('visibilitychange', onVisibilityChange)
         window.removeEventListener('resize', resize)
         window.removeEventListener('pointermove', onPointerMove)
         window.removeEventListener('pointerleave', onPointerLeave)

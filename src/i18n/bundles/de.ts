@@ -20,7 +20,7 @@ export const deBundle: TranslationBundle = {
       insights: 'Insights',
       letsTalk: 'Kontakt aufnehmen',
       languageAria: 'Website-Sprache auswählen',
-      searchPlaceholder: 'Suche nach AI, Software, Sicherheit, Artikeln...',
+      searchPlaceholder: 'Kompetenzen & Artikel suchen...',
       searchAria: 'Kompetenzen und Themen bei Zentaro suchen',
       searchClearAria: 'Suche löschen',
       searchQuickJump: 'Direktzugriff',

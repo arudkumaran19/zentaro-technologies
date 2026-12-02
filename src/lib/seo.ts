@@ -14,6 +14,7 @@ export interface SeoMetaOptions {
   publishedTime?: string | null
   modifiedTime?: string | null
   author?: string | null
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>
 }
 
 function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
@@ -57,7 +58,9 @@ export function useSeoMeta(options: SeoMetaOptions) {
     publishedTime,
     modifiedTime,
     author,
+    jsonLd,
   } = options
+  const serializedJsonLd = jsonLd ? JSON.stringify(jsonLd) : ''
 
   useEffect(() => {
     const rawPath = canonicalPath ?? (typeof window !== 'undefined' ? window.location.pathname : '/')
@@ -132,6 +135,15 @@ export function useSeoMeta(options: SeoMetaOptions) {
     } else {
       removeMetaTag('property', 'article:author')
     }
+
+    document.head.querySelectorAll('script[data-zentaro-ldjson="1"]').forEach((n) => n.remove())
+    if (!noindex && serializedJsonLd) {
+      const ldScript = document.createElement('script')
+      ldScript.type = 'application/ld+json'
+      ldScript.setAttribute('data-zentaro-ldjson', '1')
+      ldScript.textContent = serializedJsonLd
+      document.head.appendChild(ldScript)
+    }
   }, [
     author,
     canonicalPath,
@@ -144,6 +156,118 @@ export function useSeoMeta(options: SeoMetaOptions) {
     ogImage,
     ogType,
     publishedTime,
+    serializedJsonLd,
     title,
   ])
+}
+
+export function buildOrganizationJsonLd(options: {
+  description: string
+  email?: string
+  sameAs?: string[]
+}) {
+  const url = resolveAbsoluteUrl('/')
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Zentaro Technologies',
+    url,
+    logo: resolveAbsoluteUrl('/images/zentaro-mark.webp'),
+    description: options.description,
+    ...(options.email ? { email: options.email } : {}),
+    ...(options.sameAs && options.sameAs.length > 0 ? { sameAs: options.sameAs } : {}),
+  }
+}
+
+export function buildWebsiteJsonLd(options: { description: string; inLanguage: string }) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Zentaro Technologies',
+    url: resolveAbsoluteUrl('/'),
+    inLanguage: options.inLanguage,
+    description: options.description,
+  }
+}
+
+export function buildFaqJsonLd(faqs: Array<{ question: string; answer: string }>) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  }
+}
+
+export function buildBreadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: resolveAbsoluteUrl(item.path),
+    })),
+  }
+}
+
+export function buildServiceJsonLd(options: {
+  name: string
+  description: string
+  path: string
+  image: string
+}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: options.name,
+    description: options.description,
+    url: resolveAbsoluteUrl(options.path),
+    image: resolveAbsoluteUrl(options.image),
+    provider: {
+      '@type': 'Organization',
+      name: 'Zentaro Technologies',
+      url: resolveAbsoluteUrl('/'),
+    },
+  }
+}
+
+export function buildArticleJsonLd(options: {
+  headline: string
+  description: string
+  path: string
+  image?: string | null
+  datePublished?: string | null
+  dateModified?: string | null
+  authorName: string
+}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: options.headline,
+    description: options.description,
+    mainEntityOfPage: resolveAbsoluteUrl(options.path),
+    ...(options.image ? { image: [resolveAbsoluteUrl(options.image)] } : {}),
+    ...(options.datePublished ? { datePublished: options.datePublished } : {}),
+    ...(options.dateModified ? { dateModified: options.dateModified } : {}),
+    author: {
+      '@type': 'Person',
+      name: options.authorName,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Zentaro Technologies',
+      logo: {
+        '@type': 'ImageObject',
+        url: resolveAbsoluteUrl('/images/zentaro-mark.webp'),
+      },
+    },
+  }
 }

@@ -20,7 +20,7 @@ export const enBundle: TranslationBundle = {
       insights: 'Insights',
       letsTalk: "Let's Talk",
       languageAria: 'Select website language',
-      searchPlaceholder: 'Search AI, ML, vision, insights...',
+      searchPlaceholder: 'Search capabilities & insights...',
       searchAria: 'Search Zentaro capabilities and topics',
       searchClearAria: 'Clear search',
       searchQuickJump: 'Quick jump',
@@ -119,6 +119,7 @@ export const enBundle: TranslationBundle = {
       slidePrefix: 'Slide',
       prevAria: 'Previous hero slide',
       nextAria: 'Next hero slide',
+      sculptureCaption: 'Seven capabilities form our world · Four principles keep it in orbit',
     },
     about: {
       cta: 'Discover Capabilities',

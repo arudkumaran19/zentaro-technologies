@@ -25,7 +25,11 @@ import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
 import { trackEvent } from '../lib/analytics'
 import { scrollToElement, scrollToTop, setupScrollReveal } from '../lib/motion'
-import { useSeoMeta } from '../lib/seo'
+import {
+  buildArticleJsonLd,
+  buildBreadcrumbJsonLd,
+  useSeoMeta,
+} from '../lib/seo'
 
 interface TocHeading {
   id: string
@@ -100,6 +104,25 @@ export default function ArticleDetailPage() {
     publishedTime: article?.published_at,
     modifiedTime: article?.updated_at,
     author: article?.author_name,
+    jsonLd:
+      article && !isPreview && !error
+        ? [
+            buildArticleJsonLd({
+              headline: article.seo_title || article.title,
+              description: article.seo_description || article.excerpt,
+              path: localizePath(`/insights/${article.slug}`),
+              image: article.featured_image_url,
+              datePublished: article.published_at,
+              dateModified: article.updated_at,
+              authorName: article.author_name,
+            }),
+            buildBreadcrumbJsonLd([
+              { name: 'Zentaro Technologies', path: localizePath('/') },
+              { name: ui.nav.insights, path: localizePath('/insights') },
+              { name: article.title, path: localizePath(`/insights/${article.slug}`) },
+            ]),
+          ]
+        : undefined,
   })
 
   useEffect(() => {

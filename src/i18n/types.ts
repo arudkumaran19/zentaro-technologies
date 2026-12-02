@@ -117,6 +117,7 @@ export interface TranslationBundle {
       slidePrefix: string
       prevAria: string
       nextAria: string
+      sculptureCaption?: string
     }
     about: {
       cta: string

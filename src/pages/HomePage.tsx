@@ -33,8 +33,8 @@ import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
 import { trackEvent } from '../lib/analytics'
-import { EASE_EDITORIAL, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
-import { useSeoMeta } from '../lib/seo'
+import { EASE_EDITORIAL, EASE_UI, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
+import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebsiteJsonLd, useSeoMeta } from '../lib/seo'
 
 const HeroScene = lazy(() => import('../components/three/HeroScene'))
 
@@ -66,7 +66,7 @@ export default function HomePage({
   const pageRef = useRef<HTMLDivElement>(null)
   const stickyTrackRef = useRef<HTMLDivElement>(null)
 
-  const { localizePath } = useI18n()
+  const { locale, localizePath } = useI18n()
   const {
     ui,
     site,
@@ -116,6 +116,18 @@ export default function HomePage({
     description: ui.seo.homeDescription,
     canonicalPath: '/',
     ogImage: '/images/capabilities/ai-systems.webp',
+    jsonLd: [
+      buildOrganizationJsonLd({
+        description: ui.seo.homeDescription,
+        email: site.contactEmail,
+        sameAs: leadership.map((p) => p.linkedin).filter((href): href is string => Boolean(href)),
+      }),
+      buildWebsiteJsonLd({
+        description: ui.seo.homeDescription,
+        inLanguage: locale,
+      }),
+      buildFaqJsonLd(faqs),
+    ],
   })
 
   const whatsappUrl = (message: string) =>
@@ -465,19 +477,30 @@ export default function HomePage({
             <div className="ent-hero-stage">
               <Suspense
                 fallback={
-                  <div className="ent-hero-fallback">
-                    <img
-                      src="/images/zentaro-mark.webp"
-                      alt={ui.brand.markAlt}
-                      width="220"
-                      height="149"
-                      fetchPriority="high"
-                      decoding="async"
-                    />
+                  <div className="ent-hero-fallback" aria-label={ui.brand.markAlt}>
+                    <svg viewBox="0 0 770 505" width="180" height="118" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="zentaro-suspense-grad" x1="8%" y1="92%" x2="94%" y2="28%">
+                          <stop offset="0%" stopColor="#00A8FF" />
+                          <stop offset="46%" stopColor="#005EF9" />
+                          <stop offset="78%" stopColor="#42BFF8" />
+                          <stop offset="100%" stopColor="#CBEFFF" />
+                        </linearGradient>
+                      </defs>
+                      <polygon points="105,107 511,107 320,351 483,351 766,2 187,2" fill="#F8FAFF" />
+                      <polygon
+                        points="2,503 660,503 765,368 232,404 426,151 281,147"
+                        fill="url(#zentaro-suspense-grad)"
+                      />
+                    </svg>
                   </div>
                 }
               >
-                <HeroScene paused={heroPaused} reducedMotion={reducedMotion} />
+                <HeroScene
+                  paused={heroPaused}
+                  reducedMotion={reducedMotion}
+                  onSelectCapability={setActiveCapability}
+                />
               </Suspense>
             </div>
           </div>
@@ -746,6 +769,7 @@ export default function HomePage({
                       aria-selected={isSelected}
                       className={isSelected ? 'ent-cap-tab active' : 'ent-cap-tab'}
                       onClick={() => {
+                        setCapabilityPaused(true)
                         setActiveCapability(idx)
                         trackEvent('service_explore', { label: service.id, category: 'capabilities_tab' })
                       }}
@@ -766,17 +790,15 @@ export default function HomePage({
                 })}
               </div>
 
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentService.id}
-                  className="ent-split-showcase"
-                  role="tabpanel"
-                  aria-label={currentService.title}
-                  initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-                  transition={{ duration: 0.28, ease: EASE_EDITORIAL }}
-                >
+              <motion.div
+                key={currentService.id}
+                className="ent-split-showcase"
+                role="tabpanel"
+                aria-label={currentService.title}
+                initial={reducedMotion ? false : { opacity: 0.88, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: EASE_UI }}
+              >
                   <div className="ent-split-left">
                     <div className="ent-split-kicker mono-text">
                       {currentService.n} · {currentService.title}
@@ -833,8 +855,7 @@ export default function HomePage({
                       </Link>
                     </div>
                   </div>
-                </motion.div>
-              </AnimatePresence>
+              </motion.div>
 
               <div className="ent-carousel-bar">
                 <div className="ent-carousel-dots-group">

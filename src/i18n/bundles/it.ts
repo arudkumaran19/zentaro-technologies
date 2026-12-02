@@ -20,7 +20,7 @@ export const itBundle: TranslationBundle = {
       insights: 'Approfondimenti',
       letsTalk: 'Parliamone',
       languageAria: 'Seleziona la lingua del sito',
-      searchPlaceholder: 'Cerca competenze, AI, sicurezza, articoli...',
+      searchPlaceholder: 'Cerca competenze e articoli...',
       searchAria: 'Cerca competenze e temi di Zentaro',
       searchClearAria: 'Cancella ricerca',
       searchQuickJump: 'Accesso rapido',

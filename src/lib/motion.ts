@@ -149,12 +149,12 @@ function animateRevealTarget(el: HTMLElement, kind: RevealKind) {
       })
       gsap.fromTo(
         children,
-        { y: 15, opacity: 0 },
+        { y: 10, opacity: 1 },
         {
           y: 0,
           opacity: 1,
-          duration: 0.5,
-          stagger: 0.055,
+          duration: 0.34,
+          stagger: 0.035,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
         },
@@ -163,8 +163,8 @@ function animateRevealTarget(el: HTMLElement, kind: RevealKind) {
     }
     gsap.fromTo(
       el,
-      { y: 16, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.52, ease: 'power3.out', clearProps: 'transform,opacity' },
+      { y: 10, opacity: 1 },
+      { y: 0, opacity: 1, duration: 0.34, ease: 'power3.out', clearProps: 'transform,opacity' },
     )
     return
   }
@@ -172,8 +172,8 @@ function animateRevealTarget(el: HTMLElement, kind: RevealKind) {
   if (kind === 'text') {
     gsap.fromTo(
       el,
-      { y: 12, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.48, ease: 'power3.out', clearProps: 'transform,opacity' },
+      { y: 8, opacity: 1 },
+      { y: 0, opacity: 1, duration: 0.32, ease: 'power3.out', clearProps: 'transform,opacity' },
     )
     return
   }
@@ -186,12 +186,12 @@ function animateRevealTarget(el: HTMLElement, kind: RevealKind) {
     })
     gsap.fromTo(
       items,
-      { y: 11, opacity: 0 },
+      { y: 8, opacity: 1 },
       {
         y: 0,
         opacity: 1,
-        duration: 0.44,
-        stagger: { amount: Math.min(0.22, items.length * 0.042), ease: 'power2.out' },
+        duration: 0.3,
+        stagger: { amount: Math.min(0.14, items.length * 0.025), ease: 'power2.out' },
         ease: 'power3.out',
         clearProps: 'transform,opacity',
       },
@@ -207,12 +207,12 @@ function animateRevealTarget(el: HTMLElement, kind: RevealKind) {
     })
     gsap.fromTo(
       items,
-      { y: 18, opacity: 0 },
+      { y: 10, opacity: 1 },
       {
         y: 0,
         opacity: 1,
-        duration: 0.5,
-        stagger: { amount: Math.min(0.24, items.length * 0.055), ease: 'power2.out' },
+        duration: 0.34,
+        stagger: { amount: Math.min(0.16, items.length * 0.035), ease: 'power2.out' },
         ease: 'power3.out',
         clearProps: 'transform,opacity',
       },
@@ -223,14 +223,13 @@ function animateRevealTarget(el: HTMLElement, kind: RevealKind) {
   if (kind === 'media') {
     gsap.fromTo(
       el,
-      { scale: 1.03, opacity: 0.72, clipPath: 'inset(5% 0% 0% 0% round 12px)' },
+      { scale: 1.015, opacity: 1 },
       {
         scale: 1,
         opacity: 1,
-        clipPath: 'inset(0% 0% 0% 0% round 12px)',
-        duration: 0.68,
+        duration: 0.4,
         ease: 'power3.out',
-        clearProps: 'transform,opacity,clipPath',
+        clearProps: 'transform,opacity',
       },
     )
   }
@@ -296,39 +295,40 @@ export function setupScrollReveal(root: HTMLElement | null, reducedMotion: boole
       return
     }
 
-    // Prime offscreen items subtly without risking stuck hidden content
+    // Prime offscreen items subtly while keeping text and media at full contrast
     if (kind === 'head') {
       const children = Array.from(el.children) as HTMLElement[]
       if (children.length > 1 && children.length <= 5) {
         children.forEach((child) => {
           child.dataset.motionPending = '1'
-          gsap.set(child, { y: 15, opacity: 0 })
+          gsap.set(child, { y: 10, opacity: 1 })
         })
       } else {
         el.dataset.motionPending = '1'
-        gsap.set(el, { y: 16, opacity: 0 })
+        gsap.set(el, { y: 10, opacity: 1 })
       }
     } else if (kind === 'text') {
       el.dataset.motionPending = '1'
-      gsap.set(el, { y: 12, opacity: 0 })
+      gsap.set(el, { y: 8, opacity: 1 })
     } else if (kind === 'list') {
       el.querySelectorAll<HTMLElement>(':scope > li').forEach((item) => {
         item.dataset.motionPending = '1'
-        gsap.set(item, { y: 11, opacity: 0 })
+        gsap.set(item, { y: 8, opacity: 1 })
       })
     } else if (kind === 'group') {
       el.querySelectorAll<HTMLElement>(':scope > *').forEach((item) => {
         item.dataset.motionPending = '1'
-        gsap.set(item, { y: 18, opacity: 0 })
+        gsap.set(item, { y: 10, opacity: 1 })
       })
     } else if (kind === 'media') {
       el.dataset.motionPending = '1'
-      gsap.set(el, { scale: 1.03, opacity: 0.72, clipPath: 'inset(5% 0% 0% 0% round 12px)' })
+      gsap.set(el, { scale: 1.015, opacity: 1 })
     }
 
     observer.observe(el)
   })
 
+  const settleTimer = window.setTimeout(sweepVisible, 180)
   window.addEventListener('scroll', sweepVisible, { passive: true })
 
   // Selective subtle scroll parallax for editorial photography on desktop screens
@@ -355,6 +355,7 @@ export function setupScrollReveal(root: HTMLElement | null, reducedMotion: boole
       : null
 
   return () => {
+    window.clearTimeout(settleTimer)
     window.removeEventListener('scroll', sweepVisible)
     observer?.disconnect()
     ctx?.revert()
