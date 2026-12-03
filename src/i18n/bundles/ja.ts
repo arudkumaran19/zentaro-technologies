@@ -208,6 +208,10 @@ export const jaBundle: TranslationBundle = {
       whatsappMessage: 'Zentaro Technologies様、プロジェクトについてご相談したいです。',
       engagementLabel: '主な連携・契約形態',
       faqKicker: 'よくある質問',
+      faqSubtitle:
+        'エンジニアリング体制、カスタムAI開発、契約形態、運用保守・ガバナンスに関する主なご質問への回答です。',
+      faqExpandAll: 'すべて開く',
+      faqCollapseAll: 'すべて閉じる',
       formTitle: 'プロジェクトお問い合わせ',
       formSubtitle: '充実した初回ヒアリングのため、貴社の状況をお知らせください。',
       labels: {

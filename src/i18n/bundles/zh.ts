@@ -208,6 +208,10 @@ export const zhBundle: TranslationBundle = {
       whatsappMessage: '您好 Zentaro Technologies，我希望咨询项目合作。',
       engagementLabel: '合作模式',
       faqKicker: '常见问题解答',
+      faqSubtitle:
+        '关于工程交付范围、定制AI系统、合作模式及上线后运维治理的常见问题解答。',
+      faqExpandAll: '全部展开',
+      faqCollapseAll: '全部收起',
       formTitle: '项目需求咨询',
       formSubtitle: '请简述您的组织背景，便于我们为您准备有针对性的沟通。',
       labels: {

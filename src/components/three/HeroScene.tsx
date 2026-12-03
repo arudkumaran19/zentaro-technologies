@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, X } from 'lucide-react'
 import * as THREE from 'three'
@@ -121,6 +121,7 @@ interface CardSnapshot {
   description: string
   pinned: boolean
   isPrinciple: boolean
+  mobileDock: boolean
   x: number
   y: number
 }
@@ -895,7 +896,7 @@ export default function HeroScene({
 
     const cacheLabelSizes = () => {
       const stageW = rootEl.clientWidth || window.innerWidth
-      const lsc = Math.min(1, Math.max(0.8, stageW / 860))
+      const lsc = stageW < 520 ? Math.min(0.92, Math.max(0.74, stageW / 470)) : Math.min(1, Math.max(0.84, stageW / 860))
       labelsEl.style.setProperty('--ls', lsc.toFixed(3))
       const longestName =
         nodes.reduce((longest, n) => (n.name.length > longest.length ? n.name : longest), '') ||
@@ -945,14 +946,15 @@ export default function HeroScene({
       sl.path.style.opacity = '0'
     }
 
-    const placeSlot = (sl: RuntimeSlot, n: RuntimeNode, kx: number, ys: number, w: number) => {
-      let left = sl.side > 0 ? kx + 10 : kx - 10 - sl.w
-      left = Math.min(w - 8 - sl.w, Math.max(8, left))
+    const placeSlot = (sl: RuntimeSlot, n: RuntimeNode, kx: number, ys: number, w: number, pad = 10) => {
+      const edge = w < 460 ? 6 : 8
+      let left = sl.side > 0 ? kx + pad : kx - pad - sl.w
+      left = Math.min(w - edge - sl.w, Math.max(edge, left))
       const top = ys - 5 - sl.h
       sl.kx = kx
       sl.ys = ys
       sl.el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
-      const endx = sl.side > 0 ? left + sl.w + 2 : left - 2
+      const endx = sl.side > 0 ? Math.min(w - edge, left + sl.w + 2) : Math.max(edge, left - 2)
       sl.path.setAttribute(
         'd',
         `M${n.ax.toFixed(1)} ${n.ay.toFixed(1)} L${kx.toFixed(1)} ${ys.toFixed(1)} L${endx.toFixed(1)} ${ys.toFixed(1)}`,
@@ -1118,23 +1120,27 @@ export default function HeroScene({
     }
 
     const renderCard = (w: number, h: number) => {
-      const active = pinned || labelHoveredNode || hov
-      if (!active || active.f < 0.06) {
+      const mobileDock = w < 560
+      const active = mobileDock ? pinned : pinned || labelHoveredNode || hov
+      if (!active || (!mobileDock && active.f < 0.06)) {
         if (lastCardKey !== '') {
           lastCardKey = ''
           setCardSnapshot(null)
         }
         return
       }
-      const cw = Math.min(276, w - 16)
-      const ch = cardElRef.current?.offsetHeight || 138
+      const cw = Math.min(284, w - 16)
+      const ch = cardElRef.current?.offsetHeight || 205
       const side = active.vx >= 0 ? 1 : -1
-      let x = side > 0 ? active.ax + 20 : active.ax - 20 - cw
-      let y = active.ay - ch / 2
-      x = Math.min(w - 8 - cw, Math.max(8, x))
-      y = Math.min(h - 38 - ch, Math.max(8, y))
+      let x = mobileDock ? 0 : side > 0 ? active.ax + 20 : active.ax - 20 - cw
+      let y = mobileDock ? 0 : active.ay - ch / 2
+      if (!mobileDock) {
+        x = Math.min(w - 10 - cw, Math.max(10, x))
+        y = Math.min(h - 42 - ch, Math.max(10, y))
+      }
 
-      const key = `${active.kind}:${active.id}:${active.ct}:${active.jp}:${pinned ? '1' : '0'}:${x.toFixed(0)},${y.toFixed(0)}`
+      const posKey = mobileDock ? 'dock' : `${x.toFixed(0)},${y.toFixed(0)}`
+      const key = `${active.kind}:${active.id}:${active.ct}:${active.jp}:${pinned ? '1' : '0'}:${posKey}`
       if (key !== lastCardKey) {
         lastCardKey = key
         setCardSnapshot({
@@ -1146,6 +1152,7 @@ export default function HeroScene({
           description: active.cd,
           pinned: Boolean(pinned && pinned === active),
           isPrinciple: active.ph,
+          mobileDock,
           x,
           y,
         })
@@ -1214,21 +1221,25 @@ export default function HeroScene({
       SLOTS.concat(PSLOTS).forEach((sl) => {
         if (sl.w > maxW) maxW = sl.w
       })
-      const compact = Math.min(w - (cx0 + 1.85 * Rg), cx0 - 1.85 * Rg) - 16 < maxW
+      const compact = w < 560 || Math.min(w - (cx0 + 2.15 * Rg), cx0 - 2.15 * Rg) - 16 < maxW
+      rootEl.dataset.compact = compact ? '1' : '0'
 
       if (compact) {
         SLOTS.forEach((sl) => {
           if (sl.node) releaseSlot(sl, now)
         })
-        const gap = 14
-        const edge = 8
+        const gap = w < 460 ? 8 : 12
+        const edge = w < 460 ? 6 : 8
+        const colLimit = Math.max(88, Math.floor((w - 3 * edge - 14) / 2))
+        const bottomReserve = w < 520 ? 44 : 34
+        const ringEdge = Math.min(h * 0.23, 1.35 * Rg + Math.max(8, Math.round(h * 0.018)))
         PSLOTS.forEach((sl) => {
-          const ww = sl.node ? sl.el.offsetWidth || sl.w : maxW
-          const hh = sl.node ? sl.el.offsetHeight || sl.h : sl.h || 32
+          const ww = Math.min(colLimit, sl.node ? sl.el.offsetWidth || sl.w : maxW)
+          const hh = sl.node ? sl.el.offsetHeight || sl.h : sl.h || 30
           const step = hh + gap
-          sl.ys = sl.band < 0 ? cy0 - (1.52 * Rg + 12) - sl.row * step : cy0 + (1.52 * Rg + 12) + hh + sl.row * step
-          sl.kx = sl.side < 0 ? edge + ww + 10 : w - edge - ww - 10
-          sl.fit = (sl.band < 0 ? sl.ys - 5 - hh >= edge : sl.ys <= h - 38) && 2 * maxW + 2 * edge + 20 <= w
+          sl.ys = sl.band < 0 ? cy0 - ringEdge - sl.row * step : cy0 + ringEdge + hh + sl.row * step
+          sl.kx = sl.side < 0 ? edge + ww + 8 : w - edge - ww - 8
+          sl.fit = (sl.band < 0 ? sl.ys - 4 - hh >= edge : sl.ys <= h - bottomReserve) && 2 * edge + 14 <= w
         })
         PSLOTS.forEach((sl) => {
           const n = sl.node
@@ -1278,12 +1289,12 @@ export default function HeroScene({
         PSLOTS.forEach((sl) => {
           const n = sl.node
           if (!n) return
-          sl.w = sl.el.offsetWidth || sl.w
+          sl.w = Math.min(colLimit, sl.el.offsetWidth || sl.w)
           sl.h = sl.el.offsetHeight || sl.h
           const step = sl.h + gap
-          const ys = sl.band < 0 ? cy0 - (1.52 * Rg + 12) - sl.row * step : cy0 + (1.52 * Rg + 12) + sl.h + sl.row * step
-          const kx = sl.side < 0 ? edge + sl.w + 10 : w - edge - sl.w - 10
-          placeSlot(sl, n, kx, ys, w)
+          const ys = sl.band < 0 ? cy0 - ringEdge - sl.row * step : cy0 + ringEdge + sl.h + sl.row * step
+          const kx = sl.side < 0 ? edge + sl.w + 8 : w - edge - sl.w - 8
+          placeSlot(sl, n, kx, ys, w, 8)
         })
       } else {
         PSLOTS.forEach((sl) => {
@@ -1291,7 +1302,7 @@ export default function HeroScene({
         })
         SLOTS.forEach((sl) => {
           const n = sl.node
-          if (n && !(n.f > 0.06 && n.zz > 0.9 && n.vx * sl.side > 0.06 * Rg && Math.abs(sl.yo * Rg * 1.7 - n.vy) < 1.6 * Rg)) {
+          if (n && !(n.f > 0.06 && n.zz > 0.9 && n.vx * sl.side > 0.06 * Rg && Math.abs(sl.yo * Rg * 1.65 - n.vy) < 1.6 * Rg)) {
             releaseSlot(sl, now)
           }
         })
@@ -1310,7 +1321,7 @@ export default function HeroScene({
           let bd = 1e9
           SLOTS.forEach((sl) => {
             if (sl.side !== side || sl.node || now < sl.freeAt) return
-            const d = Math.abs(sl.yo * Rg * 1.7 - n.vy)
+            const d = Math.abs(sl.yo * Rg * 1.65 - n.vy)
             if (d > 0.95 * Rg || d >= bd) return
             let ok = true
             SLOTS.forEach((o) => {
@@ -1328,9 +1339,9 @@ export default function HeroScene({
           if (!n) return
           sl.w = sl.el.offsetWidth || sl.w
           sl.h = sl.el.offsetHeight || sl.h
-          const room = sl.side > 0 ? w - 18 - sl.w - cx0 : cx0 - 18 - sl.w
-          const kx = cx0 + sl.side * Math.min(2.65 * Rg, room)
-          const ys = Math.min(h - 38, Math.max(8 + sl.h + 6, cy0 + sl.yo * Rg * 1.7))
+          const room = Math.max(80, sl.side > 0 ? w - 16 - sl.w - cx0 : cx0 - 16 - sl.w)
+          const kx = cx0 + sl.side * Math.min(2.38 * Rg, room)
+          const ys = Math.min(h - 38, Math.max(8 + sl.h + 6, cy0 + sl.yo * Rg * 1.65))
           placeSlot(sl, n, kx, ys, w)
         })
       }
@@ -1393,7 +1404,8 @@ export default function HeroScene({
 
     const onStageClick = (e: MouseEvent) => {
       const rc = rootEl.getBoundingClientRect()
-      const picked = pickNode(e.clientX - rc.left, e.clientY - rc.top, 34)
+      const hitRadius = rc.width < 560 ? 44 : 34
+      const picked = pickNode(e.clientX - rc.left, e.clientY - rc.top, hitRadius)
       pinned = picked && picked !== pinned ? picked : null
       renderCard(rc.width, rc.height)
     }
@@ -1427,7 +1439,9 @@ export default function HeroScene({
       renderer.domElement.style.height = '100%'
       camera.aspect = asp
       // Adapt depth cleanly for both desktop split hero columns (~1.35 aspect) and narrow phone viewports
-      camera.position.set(0, 0.08, Math.max(8.4, 10.1 / Math.min(asp, 1.38)))
+      const zDesktop = Math.max(9.6, 10.8 / Math.min(asp, 1.38))
+      const zMobile = Math.max(10.0, 10.6 / Math.max(asp, 0.78))
+      camera.position.set(0, 0.06, w < 560 ? zMobile : zDesktop)
       camera.updateProjectionMatrix()
       cacheLabelSizes()
       updateLabels(0, performance.now())
@@ -1608,6 +1622,19 @@ export default function HeroScene({
     }
   }, [])
 
+  useLayoutEffect(() => {
+    const cardEl = cardElRef.current
+    const rootEl = rootRef.current
+    if (!cardEl || !rootEl || !cardSnapshot || cardSnapshot.mobileDock) return
+    const stageW = rootEl.clientWidth || 700
+    const stageH = rootEl.clientHeight || 420
+    const cw = cardEl.offsetWidth || 280
+    const ch = cardEl.offsetHeight || 200
+    const cx = Math.min(Math.max(10, cardSnapshot.x), Math.max(10, stageW - 10 - cw))
+    const cy = Math.min(Math.max(10, cardSnapshot.y), Math.max(10, stageH - 42 - ch))
+    cardEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`
+  }, [cardSnapshot])
+
   useEffect(() => {
     const rootEl = rootRef.current as (HTMLDivElement & { __syncLoop?: () => void }) | null
     rootEl?.__syncLoop?.()
@@ -1651,11 +1678,12 @@ export default function HeroScene({
           'hero-sculpt-card',
           cardSnapshot ? 'visible' : '',
           cardSnapshot?.pinned ? 'pinned' : '',
+          cardSnapshot?.mobileDock ? 'mobile-dock' : '',
         ]
           .filter(Boolean)
           .join(' ')}
         style={
-          cardSnapshot
+          cardSnapshot && !cardSnapshot.mobileDock
             ? { transform: `translate3d(${cardSnapshot.x.toFixed(1)}px, ${cardSnapshot.y.toFixed(1)}px, 0)` }
             : undefined
         }

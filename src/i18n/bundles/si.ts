@@ -211,6 +211,10 @@ export const siBundle: TranslationBundle = {
       whatsappMessage: 'ආයුබෝවන් Zentaro Technologies, සාකච්ඡාවක් ආරම්භ කිරීමට කැමැත්තෙමි.',
       engagementLabel: 'සේවා සහභාගීත්ව ක්‍රම',
       faqKicker: 'නිතර අසන පැණ',
+      faqSubtitle:
+        'ඉංජිනේරු සැපයුම, අභිරුචි AI පද්ධති, සහභාගීත්ව ආකෘති සහ දියත් කිරීමෙන් පසු මෙහෙයුම් සහාය පිළිබඳ පැහැදිලි පිළිතුරු.',
+      faqExpandAll: 'සියල්ල විවෘත කරන්න',
+      faqCollapseAll: 'සියල්ල වසන්න',
       formTitle: 'ව්‍යාපෘති විමසුම',
       formSubtitle: 'අපට සාකච්ඡාවක් සූදානම් කිරීමට හැකි වන පරිදි ඔබේ ආයතනයේ තොරතුරු බෙදා ගන්න.',
       labels: {

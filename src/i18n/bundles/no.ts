@@ -208,6 +208,10 @@ export const noBundle: TranslationBundle = {
       whatsappMessage: 'Hei Zentaro Technologies, jeg ønsker å starte en samtale.',
       engagementLabel: 'SAMARBEIDSFORMER',
       faqKicker: 'OFTE STILTE SPØRSMÅL',
+      faqSubtitle:
+        'Tydelige svar om vår ingeniørleveranse, skreddersydde AI-systemer, samarbeidsmodeller og drift etter lansering.',
+      faqExpandAll: 'Vis alle',
+      faqCollapseAll: 'Skjul alle',
       formTitle: 'Prosjektforespørsel',
       formSubtitle: 'Del litt om virksomheten slik at vi kan forberede en målrettet samtale.',
       labels: {

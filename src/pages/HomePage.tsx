@@ -98,7 +98,7 @@ export default function HomePage({
   const heroSectionRef = useRef<HTMLElement>(null)
   const capSectionRef = useRef<HTMLElement>(null)
   const [activeAnchor, setActiveAnchor] = useState('#about')
-  const [activeFaq, setActiveFaq] = useState<number | null>(null)
+  const [openFaqs, setOpenFaqs] = useState<Set<number>>(() => new Set())
 
   const [cmsArticles, setCmsArticles] = useState<CmsArticle[]>([])
   const [articlesLoaded, setArticlesLoaded] = useState(false)
@@ -611,13 +611,16 @@ export default function HomePage({
                 <p>{ui.about.whoWeServeSub}</p>
               </div>
               <div className="ent-serves-grid gsap-reveal-group">
-                {whoWeServeCards.map((segment) => {
+                {whoWeServeCards.map((segment, idx) => {
                   const Icon = SERVE_ICONS[segment.id] ?? Building2
                   return (
                     <article className="ent-serve-card" key={segment.id}>
-                      <span className="ent-serve-icon" aria-hidden="true">
-                        <Icon size={18} />
-                      </span>
+                      <div className="ent-serve-card-top">
+                        <span className="ent-serve-icon" aria-hidden="true">
+                          <Icon size={18} />
+                        </span>
+                        <span className="mono-text ent-serve-num">{String(idx + 1).padStart(2, '0')}</span>
+                      </div>
                       <h3>{segment.title}</h3>
                       <p>{segment.desc}</p>
                     </article>
@@ -1173,215 +1176,256 @@ export default function HomePage({
             </div>
           </section>
 
-          {/* 9. GROUPED SOFT WHITE CHAPTER: INSIGHTS & PROJECT ENQUIRY */}
-          <div className="ent-chapter surface-pearl has-atmosphere" data-chapter="insights-contact">
+          {/* 9. SOFT WHITE CHAPTER: INSIGHTS */}
+          <section className="ent-section surface-pearl has-atmosphere" id="insights">
             <SectionAtmosphere variant="pearl-grid" />
-            <section className="ent-chapter-section" id="insights">
-              <div className="ent-container">
-                <div className="ent-insights-section-head gsap-reveal-head">
-                  <div>
-                    <h2>{ui.insightsHome.heading}</h2>
-                    <p>{ui.insightsHome.subheading}</p>
-                  </div>
-                  <Link className="ent-pill-outline-dark" to={localizePath('/insights')}>
-                    {ui.insightsHome.exploreAllCta} <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
+            <div className="ent-container">
+              <div className="ent-insights-section-head gsap-reveal-head">
+                <div>
+                  <h2>{ui.insightsHome.heading}</h2>
+                  <p>{ui.insightsHome.subheading}</p>
                 </div>
+                <Link className="ent-pill-outline-dark" to={localizePath('/insights')}>
+                  {ui.insightsHome.exploreAllCta} <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
 
-                {articlesLoaded && cmsArticles.length > 0 ? (
-                  <div className="ent-cms-home-grid gsap-reveal-group">
-                    {cmsArticles.map((article) => {
-                      const authorUrl = findAuthorProfileUrl(article.author_name)
-                      return (
-                        <article className="ent-cms-card" key={article.id}>
-                          {article.featured_image_url && (
-                            <Link
-                              className="ent-cms-card-thumb"
-                              to={localizePath(`/insights/${article.slug}`)}
-                              aria-label={`${ui.common.readArticle}: ${article.title}`}
-                            >
+              {articlesLoaded && cmsArticles.length > 0 ? (
+                <div className="ent-cms-home-grid gsap-reveal-group">
+                  {cmsArticles.map((article) => {
+                    const authorUrl = findAuthorProfileUrl(article.author_name)
+                    return (
+                      <article className="ent-cms-card" key={article.id}>
+                        {article.featured_image_url && (
+                          <Link
+                            className="ent-cms-card-thumb"
+                            to={localizePath(`/insights/${article.slug}`)}
+                            aria-label={`${ui.common.readArticle}: ${article.title}`}
+                          >
+                            <img
+                              src={article.featured_image_url}
+                              alt={article.featured_image_alt || article.title}
+                              style={{ objectPosition: article.featured_image_position || 'center center' }}
+                              width="1280"
+                              height="720"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </Link>
+                        )}
+                        <div className="ent-cms-card-body">
+                          <div className="ent-cms-card-top">
+                            <span className="mono-badge">
+                              {article.category_name || ui.insightsPage.defaultCategory}
+                            </span>
+                            <span className="ent-read-time mono-text">
+                              <Clock size={12} aria-hidden="true" />
+                              {article.reading_time_minutes} {ui.common.minRead}
+                            </span>
+                          </div>
+                          <h3>
+                            <Link to={localizePath(`/insights/${article.slug}`)} className="ent-cms-title-link">
+                              {article.title}
+                            </Link>
+                          </h3>
+                          <p className="ent-cms-excerpt">{article.excerpt}</p>
+                          <div className="ent-cms-card-foot">
+                            <div className="ent-author-chip">
                               <img
-                                src={article.featured_image_url}
-                                alt={article.featured_image_alt || article.title}
-                                style={{ objectPosition: article.featured_image_position || 'center center' }}
-                                width="1280"
-                                height="720"
+                                src={article.author_avatar || '/images/zentaro-mark.webp'}
+                                alt={article.author_name}
+                                width="28"
+                                height="28"
                                 loading="lazy"
                                 decoding="async"
                               />
-                            </Link>
-                          )}
-                          <div className="ent-cms-card-body">
-                            <div className="ent-cms-card-top">
-                              <span className="mono-badge">
-                                {article.category_name || ui.insightsPage.defaultCategory}
-                              </span>
-                              <span className="ent-read-time mono-text">
-                                <Clock size={12} aria-hidden="true" />
-                                {article.reading_time_minutes} {ui.common.minRead}
-                              </span>
-                            </div>
-                            <h3>
-                              <Link to={localizePath(`/insights/${article.slug}`)} className="ent-cms-title-link">
-                                {article.title}
-                              </Link>
-                            </h3>
-                            <p className="ent-cms-excerpt">{article.excerpt}</p>
-                            <div className="ent-cms-card-foot">
-                              <div className="ent-author-chip">
-                                <img
-                                  src={article.author_avatar || '/images/zentaro-mark.webp'}
-                                  alt={article.author_name}
-                                  width="28"
-                                  height="28"
-                                  loading="lazy"
-                                  decoding="async"
-                                />
-                                <div className="ent-author-meta">
-                                  {article.author?.slug ? (
-                                    <Link to={`${localizePath('/insights')}?author=${encodeURIComponent(article.author.slug)}`}>
-                                      {article.author_name}
-                                    </Link>
-                                  ) : authorUrl ? (
-                                    <a href={authorUrl} target="_blank" rel="noopener noreferrer">
-                                      {article.author_name}
-                                    </a>
-                                  ) : (
-                                    <a href="#leadership">{article.author_name}</a>
-                                  )}
-                                  {article.author_role && <small>{article.author_role}</small>}
-                                </div>
+                              <div className="ent-author-meta">
+                                {article.author?.slug ? (
+                                  <Link to={`${localizePath('/insights')}?author=${encodeURIComponent(article.author.slug)}`}>
+                                    {article.author_name}
+                                  </Link>
+                                ) : authorUrl ? (
+                                  <a href={authorUrl} target="_blank" rel="noopener noreferrer">
+                                    {article.author_name}
+                                  </a>
+                                ) : (
+                                  <a href="#leadership">{article.author_name}</a>
+                                )}
+                                {article.author_role && <small>{article.author_role}</small>}
                               </div>
-                              <Link className="ent-card-read-link" to={localizePath(`/insights/${article.slug}`)}>
-                                {ui.insightsHome.readCta} <ArrowUpRight size={14} aria-hidden="true" />
-                              </Link>
                             </div>
+                            <Link className="ent-card-read-link" to={localizePath(`/insights/${article.slug}`)}>
+                              {ui.insightsHome.readCta} <ArrowUpRight size={14} aria-hidden="true" />
+                            </Link>
                           </div>
-                        </article>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="ent-insights-grid gsap-reveal-group">
-                    {fallbackInsights.map((item) => (
-                      <article className="ent-insight-card" key={item.id}>
-                        <span className="mono-badge">{item.category}</span>
-                        <h3>{item.title}</h3>
-                        <p>{item.desc}</p>
-                        <div className="ent-insight-status">{item.status}</div>
+                        </div>
                       </article>
-                    ))}
-                  </div>
-                )}
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="ent-insights-grid gsap-reveal-group">
+                  {fallbackInsights.map((item) => (
+                    <article className="ent-insight-card" key={item.id}>
+                      <span className="mono-badge">{item.category}</span>
+                      <h3>{item.title}</h3>
+                      <p>{item.desc}</p>
+                      <div className="ent-insight-status">{item.status}</div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 10. MIST SLATE CHAPTER: CORPORATE FREQUENTLY ASKED QUESTIONS SECTION */}
+          <section
+            className="ent-section ent-faq-section surface-mist has-atmosphere"
+            id="faq"
+            aria-labelledby="faq-section-heading"
+          >
+            <SectionAtmosphere variant="mist-matrix" />
+            <div className="ent-container ent-faq-layout">
+              <div className="ent-faq-intro gsap-reveal-head">
+                <div className="ent-faq-rule" aria-hidden="true" />
+                <span className="mono-text ent-faq-kicker">{ui.contactSection.faqKicker}</span>
+                <h2 id="faq-section-heading">{ui.nav.mega.company.faq}</h2>
+                <p>{ui.contactSection.faqSubtitle || ui.contactSection.intro}</p>
+
+                <div className="ent-faq-intro-actions">
+                  <a
+                    className="ent-pill-primary"
+                    href="#contact"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      trackEvent('cta_click', { label: 'faq_to_contact', category: 'navigation' })
+                      scrollToSection('#contact', reducedMotion)
+                    }}
+                  >
+                    {ui.nav.letsTalk} <ArrowRight size={16} aria-hidden="true" />
+                  </a>
+                </div>
               </div>
-            </section>
 
-            <div className="ent-chapter-divider" aria-hidden="true" />
-
-            <section className="ent-chapter-section" id="contact">
-              <div className="ent-container ent-contact-grid">
-                <div className="ent-contact-copy">
-                  <div className="gsap-reveal-head">
-                    <h2>{ui.contactSection.heading}</h2>
-                    <p>{ui.contactSection.intro}</p>
-                  </div>
-
-                  <div className="ent-contact-channels">
-                    {site.contactEmail && (
-                      <a
-                        className="ent-channel-card"
-                        href={`mailto:${site.contactEmail}`}
-                        onClick={() =>
-                          trackEvent('contact_interaction', { label: 'contact_email_card', category: 'contact' })
-                        }
-                      >
-                        <Mail size={18} aria-hidden="true" />
-                        <div>
-                          <span>{ui.contactSection.directEmail}</span>
-                          <strong>{site.contactEmail}</strong>
-                        </div>
-                        <ArrowUpRight size={16} aria-hidden="true" />
-                      </a>
-                    )}
-                    {site.whatsappNumber && site.whatsappDisplay && (
-                      <a
-                        className="ent-channel-card"
-                        href={whatsappUrl(ui.contactSection.whatsappMessage)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() =>
-                          trackEvent('contact_interaction', { label: 'contact_whatsapp_card', category: 'contact' })
-                        }
-                      >
-                        <MessageCircle size={18} aria-hidden="true" />
-                        <div>
-                          <span>{ui.contactSection.whatsapp}</span>
-                          <strong>{site.whatsappDisplay}</strong>
-                        </div>
-                        <ArrowUpRight size={16} aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-
-                  <div className="ent-engagement-strip" aria-label={ui.contactSection.engagementLabel}>
-                    <span className="mono-text ent-faq-kicker">{ui.contactSection.engagementLabel}</span>
-                    <div className="ent-engagement-chips">
-                      {engagementTypes.map((type) => (
-                        <span key={type} className="ent-engagement-chip">
-                          {type}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="ent-faq-block" id="faq" aria-label={ui.contactSection.faqKicker}>
-                    <span className="mono-text ent-faq-kicker">{ui.contactSection.faqKicker}</span>
-                    <div className="ent-faq-list">
-                      {faqs.map((faq, idx) => {
-                        const isFaqOpen = activeFaq === idx
-                        const faqTriggerId = `faq-trigger-${idx}`
-                        const faqPanelId = `faq-panel-${idx}`
-                        return (
-                          <div key={faq.question} className={isFaqOpen ? 'ent-faq-item open' : 'ent-faq-item'}>
-                            <button
-                              type="button"
-                              id={faqTriggerId}
-                              className="ent-faq-trigger"
-                              aria-expanded={isFaqOpen}
-                              aria-controls={faqPanelId}
-                              onClick={() => setActiveFaq((prev) => (prev === idx ? null : idx))}
+              <div className="ent-faq-frame gsap-reveal-group" aria-label={ui.contactSection.faqKicker}>
+                <div className="ent-faq-accordion">
+                  {faqs.map((faq, idx) => {
+                    const isFaqOpen = openFaqs.has(idx)
+                    const faqTriggerId = `faq-trigger-${idx}`
+                    const faqPanelId = `faq-panel-${idx}`
+                    return (
+                      <div key={faq.question} className={isFaqOpen ? 'ent-faq-card open' : 'ent-faq-card'}>
+                        <button
+                          type="button"
+                          id={faqTriggerId}
+                          className="ent-faq-trigger"
+                          aria-expanded={isFaqOpen}
+                          aria-controls={faqPanelId}
+                          onClick={() => {
+                            setOpenFaqs((prev) => {
+                              const next = new Set(prev)
+                              if (next.has(idx)) next.delete(idx)
+                              else next.add(idx)
+                              return next
+                            })
+                            trackEvent('nav_engagement', { label: `faq_${idx + 1}`, category: 'faq' })
+                          }}
+                        >
+                          <span className="mono-text ent-faq-num">{String(idx + 1).padStart(2, '0')}</span>
+                          <span className="ent-faq-q">{faq.question}</span>
+                          <span
+                            className={isFaqOpen ? 'ent-faq-chevron-badge open' : 'ent-faq-chevron-badge'}
+                            aria-hidden="true"
+                          >
+                            <ChevronDown size={15} className={isFaqOpen ? 'ent-faq-chevron open' : 'ent-faq-chevron'} />
+                          </span>
+                        </button>
+                        <AnimatePresence initial={false}>
+                          {isFaqOpen && (
+                            <motion.div
+                              id={faqPanelId}
+                              className="ent-faq-panel"
+                              role="region"
+                              aria-labelledby={faqTriggerId}
+                              initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                              transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
                             >
-                              <span>{faq.question}</span>
-                              <ChevronDown
-                                size={16}
-                                className={isFaqOpen ? 'ent-faq-chevron open' : 'ent-faq-chevron'}
-                                aria-hidden="true"
-                              />
-                            </button>
-                            <AnimatePresence initial={false}>
-                              {isFaqOpen && (
-                                <motion.div
-                                  id={faqPanelId}
-                                  className="ent-faq-panel"
-                                  role="region"
-                                  aria-labelledby={faqTriggerId}
-                                  initial={reducedMotion ? false : { opacity: 0, height: 0 }}
-                                  animate={{ opacity: 1, height: 'auto' }}
-                                  exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
-                                  transition={{ duration: 0.22, ease: EASE_EDITORIAL }}
-                                >
-                                  <p>{faq.answer}</p>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
+                              <div className="ent-faq-panel-inner">
+                                <p>{faq.answer}</p>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 11. SOFT WHITE CHAPTER: PROJECT ENQUIRY & ENGAGEMENT */}
+          <section className="ent-section surface-pearl has-atmosphere" id="contact">
+            <SectionAtmosphere variant="pearl-grid" />
+            <div className="ent-container ent-contact-grid">
+              <div className="ent-contact-copy">
+                <div className="gsap-reveal-head">
+                  <h2>{ui.contactSection.heading}</h2>
+                  <p>{ui.contactSection.intro}</p>
                 </div>
 
-                <form className="ent-contact-form" onSubmit={submitInquiry} noValidate>
+                <div className="ent-contact-channels">
+                  {site.contactEmail && (
+                    <a
+                      className="ent-channel-card"
+                      href={`mailto:${site.contactEmail}`}
+                      onClick={() =>
+                        trackEvent('contact_interaction', { label: 'contact_email_card', category: 'contact' })
+                      }
+                    >
+                      <Mail size={18} aria-hidden="true" />
+                      <div>
+                        <span>{ui.contactSection.directEmail}</span>
+                        <strong>{site.contactEmail}</strong>
+                      </div>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </a>
+                  )}
+                  {site.whatsappNumber && site.whatsappDisplay && (
+                    <a
+                      className="ent-channel-card"
+                      href={whatsappUrl(ui.contactSection.whatsappMessage)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        trackEvent('contact_interaction', { label: 'contact_whatsapp_card', category: 'contact' })
+                      }
+                    >
+                      <MessageCircle size={18} aria-hidden="true" />
+                      <div>
+                        <span>{ui.contactSection.whatsapp}</span>
+                        <strong>{site.whatsappDisplay}</strong>
+                      </div>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+
+                <div className="ent-engagement-strip" aria-label={ui.contactSection.engagementLabel}>
+                  <span className="mono-text ent-faq-kicker">{ui.contactSection.engagementLabel}</span>
+                  <div className="ent-engagement-chips">
+                    {engagementTypes.map((type) => (
+                      <span key={type} className="ent-engagement-chip">
+                        {type}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <form className="ent-contact-form" onSubmit={submitInquiry} noValidate>
                   <div className="ent-form-header">
                     <h3>{ui.contactSection.formTitle}</h3>
                     <p>{ui.contactSection.formSubtitle}</p>
@@ -1589,7 +1633,6 @@ export default function HomePage({
               </div>
             </section>
           </div>
-        </div>
       </main>
 
       <Footer onSelectCapability={setActiveCapability} />

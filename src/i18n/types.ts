@@ -203,6 +203,9 @@ export interface TranslationBundle {
       whatsappMessage: string
       engagementLabel: string
       faqKicker: string
+      faqSubtitle?: string
+      faqExpandAll?: string
+      faqCollapseAll?: string
       formTitle: string
       formSubtitle: string
       labels: {

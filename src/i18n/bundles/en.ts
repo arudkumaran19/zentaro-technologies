@@ -224,6 +224,10 @@ export const enBundle: TranslationBundle = {
       whatsappMessage: 'Hello Zentaro Technologies, I would like to start a conversation.',
       engagementLabel: 'TYPES OF ENGAGEMENT',
       faqKicker: 'FREQUENTLY ASKED QUESTIONS',
+      faqSubtitle:
+        'Clear answers on our engineering delivery, custom AI systems, commercial engagement models, and post-launch operational governance.',
+      faqExpandAll: 'Expand all',
+      faqCollapseAll: 'Collapse all',
       formTitle: 'Project Enquiry',
       formSubtitle: 'Share your organisation context so we can prepare for a focused discovery conversation.',
       labels: {

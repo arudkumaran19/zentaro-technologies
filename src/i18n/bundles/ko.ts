@@ -208,6 +208,10 @@ export const koBundle: TranslationBundle = {
       whatsappMessage: '안녕하세요 Zentaro Technologies, 프로젝트 문의를 드리고 싶습니다.',
       engagementLabel: '협업 유형',
       faqKicker: '자주 묻는 질문',
+      faqSubtitle:
+        '엔지니어링 수행 방식, 맞춤형 AI 시스템, 협업 모델 및 출시 후 운영 지원에 대한 핵심 답변을 확인하세요.',
+      faqExpandAll: '모두 펼치기',
+      faqCollapseAll: '모두 접기',
       formTitle: '프로젝트 문의',
       formSubtitle: '심층 논의를 준비할 수 있도록 조직 현황을 공유해 주세요.',
       labels: {

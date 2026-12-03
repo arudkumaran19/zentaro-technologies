@@ -212,6 +212,10 @@ export const hiBundle: TranslationBundle = {
       whatsappMessage: 'नमस्ते Zentaro Technologies, मैं अपने प्रोजेक्ट पर चर्चा शुरू करना चाहता/चाहती हूँ।',
       engagementLabel: 'सहयोग के प्रारूप',
       faqKicker: 'अक्सर पूछे जाने वाले प्रश्न',
+      faqSubtitle:
+        'इंजीनियरिंग डिलीवरी, कस्टम AI सिस्टम, सहभागिता मॉडल और लॉन्च के बाद के संचालन सहयोग पर स्पष्ट उत्तर।',
+      faqExpandAll: 'सभी खोलें',
+      faqCollapseAll: 'सभी बंद करें',
       formTitle: 'प्रोजेक्ट पूछताछ',
       formSubtitle: 'अपनी आवश्यकता संक्षेप में साझा करें ताकि हमारी पहली चर्चा सार्थक हो सके।',
       labels: {

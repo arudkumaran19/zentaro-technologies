@@ -209,6 +209,10 @@ export const esBundle: TranslationBundle = {
       whatsappMessage: 'Hola Zentaro Technologies, me gustaría iniciar una conversación.',
       engagementLabel: 'TIPOS DE COLABORACIÓN',
       faqKicker: 'PREGUNTAS FRECUENTES',
+      faqSubtitle:
+        'Respuestas claras sobre nuestra entrega de ingeniería, sistemas de IA a medida, modelos de colaboración y soporte operativo.',
+      faqExpandAll: 'Expandir todo',
+      faqCollapseAll: 'Contraer todo',
       formTitle: 'Consulta de Proyecto',
       formSubtitle: 'Comparta el contexto de su organización para preparar una reunión enfocada.',
       labels: {

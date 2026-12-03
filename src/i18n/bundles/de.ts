@@ -212,6 +212,10 @@ export const deBundle: TranslationBundle = {
       whatsappMessage: 'Hallo Zentaro Technologies, ich möchte gerne ein Projektgespräch beginnen.',
       engagementLabel: 'ZUSAMMENARBEITSMODELLE',
       faqKicker: 'HÄUFIGE FRAGEN',
+      faqSubtitle:
+        'Klare Antworten zu unserer Engineering-Delivery, individuellen KI-Systemen, Zusammenarbeitsmodellen und dem Betrieb nach dem Launch.',
+      faqExpandAll: 'Alle öffnen',
+      faqCollapseAll: 'Alle schließen',
       formTitle: 'Projektanfrage',
       formSubtitle: 'Geben Sie uns einen kurzen Überblick, damit wir uns gezielt auf ein Erstgespräch vorbereiten können.',
       labels: {

@@ -212,6 +212,10 @@ export const nlBundle: TranslationBundle = {
       whatsappMessage: 'Hallo Zentaro Technologies, ik wil graag kennismaken over een project.',
       engagementLabel: 'SAMENWERKINGSVORMEN',
       faqKicker: 'VEELGESTELDE VRAGEN',
+      faqSubtitle:
+        'Heldere antwoorden over onze engineering-delivery, maatwerk AI-systemen, samenwerkingsvormen en operationeel beheer na lancering.',
+      faqExpandAll: 'Alles uitvouwen',
+      faqCollapseAll: 'Alles inklappen',
       formTitle: 'Projectaanvraag',
       formSubtitle: 'Deel kort uw context zodat wij goed voorbereid het eerste gesprek ingaan.',
       labels: {
