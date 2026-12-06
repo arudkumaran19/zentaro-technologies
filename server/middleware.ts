@@ -71,8 +71,13 @@ export function requireRole(...allowedRoles: Array<'admin' | 'editor'>) {
 export function createRateLimiter(maxHits: number, windowMs: number) {
   const buckets = new Map<string, { count: number; resetAt: number }>()
   return (req: Request, res: Response, next: NextFunction) => {
-    const key = req.ip || 'unknown'
     const now = Date.now()
+    if (buckets.size >= 2000) {
+      for (const [k, v] of buckets) {
+        if (v.resetAt <= now) buckets.delete(k)
+      }
+    }
+    const key = req.ip || 'unknown'
     const current = buckets.get(key)
     if (!current || current.resetAt <= now) {
       buckets.set(key, { count: 1, resetAt: now + windowMs })
