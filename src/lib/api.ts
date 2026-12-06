@@ -86,6 +86,123 @@ export interface CmsUser {
   role: string
 }
 
+export interface AiVisibilityCheckRow {
+  id: number
+  platform: string
+  question: string
+  checkedAt: string
+  mentioned: boolean
+  websiteCited: boolean
+  competitors: string
+  descriptionAccuracy: string
+  sourceUrls: string
+  notes: string
+  recordedBy: string
+  createdAt: string
+}
+
+export interface AiVisibilityCheckPayload {
+  platform:
+    | 'ChatGPT Search'
+    | 'Google Gemini'
+    | 'Google AI Overviews'
+    | 'Perplexity'
+    | 'Microsoft Copilot'
+    | 'Claude'
+    | 'Other'
+  question: string
+  checkedAt?: string
+  mentioned: boolean
+  websiteCited: boolean
+  competitors?: string
+  descriptionAccuracy: 'accurate' | 'partial' | 'outdated' | 'not_mentioned' | 'not_applicable'
+  sourceUrls?: string
+  notes?: string
+}
+
+export interface SearchConsoleMetricRow {
+  id: number
+  snapshotDate: string
+  query: string
+  queryType: string
+  pagePath: string
+  impressions: number
+  clicks: number
+  avgPosition: number
+  source: string
+  createdAt: string
+}
+
+export interface SearchMetricInputRow {
+  snapshotDate?: string
+  query: string
+  queryType: 'branded' | 'non_branded'
+  pagePath: string
+  impressions: number
+  clicks: number
+  avgPosition: number
+  source?: 'gsc_manual' | 'gsc_csv' | 'bing_manual' | 'bing_csv'
+}
+
+export interface AiVisibilitySummary {
+  generatedAt: string
+  windowDays: number
+  overview: {
+    aiReferralSessions: number
+    aiConvertedSessions: number
+    crawlerHits: number
+    indexedPublicUrls: number
+    publishedArticlesCount: number
+    authorProfilesCount: number
+    sampledChecksCount: number
+    sampledMentionRatePct: number
+    sampledCitationRatePct: number
+    gscImpressions: number
+    gscClicks: number
+    gscBrandedClicks: number
+    gscNonBrandedClicks: number
+  }
+  aiReferrers: Array<{
+    referrerDomain: string
+    sessions: number
+    enquiries: number
+    avgEngagedSec: number
+  }>
+  aiLandingPages: Array<{
+    entryPath: string
+    sessions: number
+    enquiries: number
+  }>
+  crawlerSummary: Array<{
+    botName: string
+    botCategory: string
+    hits: number
+    lastSeenAt: string
+  }>
+  recentCrawlers: Array<{
+    id: number
+    botName: string
+    botCategory: string
+    path: string
+    statusCode: number
+    createdAt: string
+  }>
+  checks: AiVisibilityCheckRow[]
+  platformSummary: Array<{
+    platform: string
+    checks: number
+    mentions: number
+    citations: number
+  }>
+  searchMetrics: SearchConsoleMetricRow[]
+  searchTotals: {
+    brandedImpressions: number
+    brandedClicks: number
+    nonBrandedImpressions: number
+    nonBrandedClicks: number
+  }
+}
+
 export interface AnalyticsFiltersQuery {
   range?: 'today' | '7d' | '30d' | '90d' | 'all'
   path?: string
@@ -510,6 +627,30 @@ export const cmsApi = {
 
   adminGetAuditLogs() {
     return requestJson<{ logs: AdminAuditLogRow[] }>('/api/admin/audit-logs')
+  },
+
+  adminGetAiVisibility(days = 30) {
+    return requestJson<AiVisibilitySummary>(`/api/admin/ai-visibility?days=${encodeURIComponent(String(days))}`)
+  },
+
+  adminCreateAiVisibilityCheck(payload: AiVisibilityCheckPayload) {
+    return requestJson<{ id: number; ok: boolean }>('/api/admin/ai-visibility/checks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminDeleteAiVisibilityCheck(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/ai-visibility/checks/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
+  adminRecordSearchMetrics(rows: SearchMetricInputRow[]) {
+    return requestJson<{ ok: boolean; inserted: number }>('/api/admin/ai-visibility/search-metrics', {
+      method: 'POST',
+      body: JSON.stringify({ rows }),
+    })
   },
 
   submitPrivacyRequest(payload: {
