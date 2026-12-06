@@ -6,6 +6,7 @@ import { extractLocaleFromPath } from '../../i18n/config'
 import { useI18n } from '../../i18n/I18nContext'
 import { useLocalizedData } from '../../i18n/useLocalizedData'
 import { EASE_EDITORIAL, EASE_UI, scrollToSection, scrollToTop } from '../../lib/motion'
+import { trackEvent } from '../../lib/analytics'
 
 type MenuKey = 'capabilities' | 'industries' | 'company' | 'language' | null
 
@@ -25,6 +26,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const [searchFocused, setSearchFocused] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
   const activeTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const lastTrackedQueryRef = useRef<string>('')
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -77,11 +79,32 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
     setMobileOpen(false)
   }, [location.pathname])
 
+  // Track debounced navbar search queries without PII/noise
+  useEffect(() => {
+    const trimmed = searchQuery.trim()
+    if (trimmed.length < 3 || trimmed === lastTrackedQueryRef.current) return
+    const timer = window.setTimeout(() => {
+      lastTrackedQueryRef.current = trimmed
+      trackEvent('search_query', {
+        label: trimmed.slice(0, 80),
+        category: 'navbar_search',
+        metadata: { resultCount: searchResults.length },
+      })
+    }, 650)
+    return () => window.clearTimeout(timer)
+  }, [searchQuery, searchResults.length])
+
   const toggleMenu = (key: Exclude<MenuKey, null>, triggerEl?: HTMLButtonElement | null) => {
     setSearchFocused(false)
     setMobileOpen(false)
     if (triggerEl) activeTriggerRef.current = triggerEl
-    setOpenMenu((prev) => (prev === key ? null : key))
+    setOpenMenu((prev) => {
+      const next = prev === key ? null : key
+      if (next) {
+        trackEvent('nav_engagement', { label: next, category: 'navbar_menu' })
+      }
+      return next
+    })
   }
 
   const jumpTo = (href: string, options?: { capabilityIndex?: number; industryIndex?: number }) => {
@@ -191,12 +214,17 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                         <li key={`${item.group}-${item.title}`}>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              trackEvent('nav_engagement', {
+                                label: item.title,
+                                category: 'navbar_search_select',
+                                metadata: { group: item.group },
+                              })
                               jumpTo(item.href, {
                                 capabilityIndex: item.serviceIndex,
                                 industryIndex: item.industryIndex,
                               })
-                            }
+                            }}
                           >
                             <span className="ent-search-badge">{item.group}</span>
                             <strong>{item.title}</strong>
@@ -514,6 +542,13 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                           aria-pressed={isSelected}
                           aria-current={isSelected ? 'true' : undefined}
                           onClick={() => {
+                            if (item.code !== locale) {
+                              trackEvent('language_change', {
+                                label: item.code,
+                                category: 'locale',
+                                metadata: { from: locale, to: item.code },
+                              })
+                            }
                             setLocale(item.code)
                             setOpenMenu(null)
                           }}
@@ -562,6 +597,13 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                     className={isSelected ? 'ent-mobile-lang-btn selected' : 'ent-mobile-lang-btn'}
                     aria-pressed={isSelected}
                     onClick={() => {
+                      if (item.code !== locale) {
+                        trackEvent('language_change', {
+                          label: item.code,
+                          category: 'locale_mobile',
+                          metadata: { from: locale, to: item.code },
+                        })
+                      }
                       setLocale(item.code)
                       setMobileOpen(false)
                     }}

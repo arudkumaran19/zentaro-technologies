@@ -6,7 +6,7 @@ import { CareersPage, CookiePolicyPage, PrivacyPage, TermsPage } from './pages/L
 import CookieConsentBanner from './components/legal/CookieConsentBanner'
 import { I18nProvider } from './i18n/I18nContext'
 import { isSupportedLocale } from './i18n/config'
-import { initConsentAwareAnalytics, trackEvent } from './lib/analytics'
+import { initConsentAwareAnalytics, trackRouteTransition } from './lib/analytics'
 import { useSmoothScroll } from './lib/motion'
 
 const InsightsPage = lazy(() => import('./pages/InsightsPage'))
@@ -21,7 +21,7 @@ function AnalyticsRouteTracker() {
     initConsentAwareAnalytics()
   }, [])
   useEffect(() => {
-    trackEvent('page_view', { path: location.pathname })
+    trackRouteTransition(location.pathname)
   }, [location.pathname])
   return null
 }

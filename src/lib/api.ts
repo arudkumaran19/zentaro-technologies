@@ -86,12 +86,176 @@ export interface CmsUser {
   role: string
 }
 
+export interface AnalyticsFiltersQuery {
+  range?: 'today' | '7d' | '30d' | '90d' | 'all'
+  path?: string
+  capability?: string
+  device?: string
+  country?: string
+  channel?: string
+}
+
+export interface ReplayFrame {
+  t: number
+  type: 'nav' | 'scroll' | 'click' | 'rage_click' | 'dead_click' | 'hover' | 'section' | 'form_stage' | 'resize' | 'error'
+  path: string
+  section: string
+  label: string
+  scrollY: number
+  maxScrollY: number
+  viewportW: number
+  viewportH: number
+  xPct: number | null
+  yPct: number | null
+  durationMs: number
+}
+
+export interface AnalyticsReplayMeta {
+  sessionId: string
+  frameCount: number
+  updatedAt: string
+  entryPath: string
+  exitPath: string
+  deviceType: string
+  browser: string
+  country: string
+  geoSource: string
+  channel: string
+  engagedMs: number
+  maxScrollPct: number
+  converted: number
+  abandonedEnquiry: number
+  startedAt: string
+}
+
+export interface AnalyticsSettings {
+  sessionReplayEnabled: boolean
+  collectHeatmaps: boolean
+  retentionDays: number
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface AdminAuditLogRow {
+  id: number
+  user_id: number | null
+  user_email: string
+  action: string
+  resource_type: string
+  resource_id: string
+  details: string
+  created_at: string
+}
+
 export interface AnalyticsSummary {
   totalEvents: number
   last30DaysEvents: number
   enquiryCount: number
   byEvent: Array<{ event: string; count: number }>
-  topPaths: Array<{ path: string; count: number }>
+  topPaths: Array<{ path: string; count: number; sessions?: number; avgSeconds?: number | null }>
+  filters?: AnalyticsFiltersQuery
+  filterOptions?: {
+    paths: string[]
+    countries: string[]
+    channels: string[]
+  }
+  overview?: {
+    liveActive5m: number
+    visitorsToday: number
+    sessionsToday: number
+    totalSessions: number
+    uniqueVisitors: number
+    newVisitors: number
+    returningVisitors: number
+    engagementRate: number
+    avgEngagedSeconds: number
+    avgScrollPct: number
+    convertedSessions: number
+    abandonedSessions: number
+    conversionRate: number
+    filteredEventsCount: number
+    trendsDaily: Array<{ day: string; sessions: number; visitors: number; conversions: number }>
+    pageViewsOnly: Array<{ path: string; count: number; uniqueSessions: number }>
+    entryPages: Array<{ path: string; count: number }>
+    exitPages: Array<{ path: string; count: number }>
+  }
+  visitors?: {
+    countries: Array<{ country: string; region: string; city: string; geoSource: string; sessions: number; visitors: number }>
+    devices: Array<{ label: string; count: number; avgSeconds: number | null; conversions: number }>
+    browsers: Array<{ label: string; count: number }>
+    operatingSystems: Array<{ label: string; count: number }>
+    screens: Array<{ label: string; count: number }>
+    languages: Array<{ label: string; count: number }>
+    networks: Array<{ label: string; count: number }>
+    channels: Array<{ label: string; sessions: number; visitors: number; conversions: number }>
+    referrers: Array<{ domain: string; sessions: number }>
+    campaigns: Array<{ source: string; medium: string; campaign: string; sessions: number; conversions: number }>
+  }
+  behaviour?: {
+    scrollDepthDistribution: Array<{ bucket: string; count: number }>
+    topSections: Array<{ section: string; views: number; totalSeconds: number; avgSeconds: number }>
+    clickedElements: Array<{ element: string; path: string; clicks: number; deadClicks: number; rageClicks: number }>
+    frictionElements: Array<{ element: string; path: string; deadClicks: number; rageClicks: number }>
+    hesitantCtas: Array<{ element: string; path: string; count: number; avgHoverSec: number | null }>
+    searchQueries: Array<{ query: string; count: number }>
+    externalAndDownloads: Array<{ event: string; target: string; path: string; count: number }>
+    navTransitions: Array<{ transition: string; count: number }>
+    heatmap: {
+      path: string
+      viewport: string
+      cells: Array<{ gx: number; gy: number; kind: string; hits: number }>
+      availablePages: Array<{ path: string; totalHits: number }>
+    }
+  }
+  capabilities?: Array<{
+    slug: string
+    name: string
+    pageViews: number
+    explorations: number
+    ctaClicks: number
+    sessions: number
+    avgDwellSec: number
+    repeatVisitors: number
+    contactReached: number
+    enquiriesCount: number
+  }>
+  insightsContent?: {
+    articles: Array<{
+      id: number
+      slug: string
+      title: string
+      authorName: string
+      categoryName: string
+      views: number
+      completions: number
+      relatedClicks: number
+      avgReadSec: number
+      peakScrollPct: number
+    }>
+    authors: Array<{ author: string; articles: number; views: number; completions: number }>
+    categories: Array<{ category: string; articles: number; views: number; completions: number }>
+  }
+  conversions?: {
+    ctaClicks: number
+    formStarts: number
+    validationErrors: number
+    formAbandons: number
+    formSubmissions: number
+    validationByField: Array<{ field: string; count: number }>
+    conversionPaths: Array<{ journey: string; channel: string; country: string }>
+    enquiryByService: Array<{ service: string; count: number }>
+  }
+  replays?: AnalyticsReplayMeta[]
+  intelligence?: Array<{
+    id: string
+    category: string
+    severity: 'positive' | 'attention' | 'info'
+    basis: 'measured' | 'pattern'
+    title: string
+    finding: string
+    recommendation: string
+  }>
+  settings?: AnalyticsSettings
 }
 
 export interface ArticleRevision {
@@ -312,8 +476,40 @@ export const cmsApi = {
     return requestJson<{ ok: boolean }>(`/api/admin/authors/${id}`, { method: 'DELETE' })
   },
 
-  adminGetAnalytics() {
-    return requestJson<AnalyticsSummary>('/api/admin/analytics')
+  adminGetAnalytics(filters?: AnalyticsFiltersQuery) {
+    const query = new URLSearchParams()
+    if (filters?.range) query.set('range', filters.range)
+    if (filters?.path && filters.path !== 'all') query.set('path', filters.path)
+    if (filters?.capability && filters.capability !== 'all') query.set('capability', filters.capability)
+    if (filters?.device && filters.device !== 'all') query.set('device', filters.device)
+    if (filters?.country && filters.country !== 'all') query.set('country', filters.country)
+    if (filters?.channel && filters.channel !== 'all') query.set('channel', filters.channel)
+    const suffix = query.toString() ? `?${query.toString()}` : ''
+    return requestJson<AnalyticsSummary>(`/api/admin/analytics${suffix}`)
+  },
+
+  adminGetReplay(sessionId: string) {
+    return requestJson<{ session: Record<string, unknown>; frames: ReplayFrame[] }>(
+      `/api/admin/analytics/replays/${encodeURIComponent(sessionId)}`,
+    )
+  },
+
+  adminUpdateAnalyticsSettings(payload: Partial<Pick<AnalyticsSettings, 'sessionReplayEnabled' | 'collectHeatmaps' | 'retentionDays'>>) {
+    return requestJson<{ settings: AnalyticsSettings; prunedRecords: number }>('/api/admin/analytics/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminPurgeAnalytics(scope: 'expired' | 'replays' | 'all') {
+    return requestJson<{ ok: boolean; deletedRecords: number }>('/api/admin/analytics/purge', {
+      method: 'POST',
+      body: JSON.stringify({ scope }),
+    })
+  },
+
+  adminGetAuditLogs() {
+    return requestJson<{ logs: AdminAuditLogRow[] }>('/api/admin/audit-logs')
   },
 
   submitPrivacyRequest(payload: {

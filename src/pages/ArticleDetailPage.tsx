@@ -23,7 +23,7 @@ import { findAuthorProfileUrl } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
-import { trackEvent } from '../lib/analytics'
+import { registerArticleContext, trackEvent } from '../lib/analytics'
 import { scrollToElement, scrollToTop, setupScrollReveal } from '../lib/motion'
 import {
   buildArticleJsonLd,
@@ -139,6 +139,7 @@ export default function ArticleDetailPage() {
         setMoreByAuthor(res.moreByAuthor ?? [])
         setLoading(false)
         if (!isPreview) {
+          registerArticleContext(res.article.slug, res.article.word_count)
           trackEvent('article_view', {
             path: `/insights/${res.article.slug}`,
             label: res.article.slug,
@@ -514,7 +515,16 @@ export default function ArticleDetailPage() {
                         <ul>
                           {moreByAuthor.map((item) => (
                             <li key={item.id}>
-                              <Link to={localizePath(`/insights/${item.slug}`)}>
+                              <Link
+                                to={localizePath(`/insights/${item.slug}`)}
+                                onClick={() =>
+                                  trackEvent('article_related_click', {
+                                    label: item.slug,
+                                    category: item.category_slug || 'insights',
+                                    metadata: { fromSlug: article.slug, source: 'more_by_author' },
+                                  })
+                                }
+                              >
                                 <strong>{item.title}</strong>
                                 <span className="mono-text">
                                   {item.reading_time_minutes} {ui.common.minRead}
@@ -562,7 +572,17 @@ export default function ArticleDetailPage() {
                             </span>
                           </div>
                           <h3>
-                            <Link to={localizePath(`/insights/${item.slug}`)} className="ent-cms-title-link">
+                            <Link
+                              to={localizePath(`/insights/${item.slug}`)}
+                              className="ent-cms-title-link"
+                              onClick={() =>
+                                trackEvent('article_related_click', {
+                                  label: item.slug,
+                                  category: item.category_slug || 'insights',
+                                  metadata: { fromSlug: article.slug, source: 'continue_reading' },
+                                })
+                              }
+                            >
                               {item.title}
                             </Link>
                           </h3>

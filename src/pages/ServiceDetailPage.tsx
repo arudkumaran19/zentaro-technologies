@@ -57,7 +57,12 @@ export default function ServiceDetailPage() {
 
   useEffect(() => {
     if (!matched) return
-    trackEvent('service_explore', { path: `/services/${service.id}`, label: service.id, category: 'service' })
+    trackEvent('service_explore', {
+      path: `/services/${service.id}`,
+      label: service.id,
+      category: 'service',
+      capabilitySlug: service.id,
+    })
     if (location.hash) {
       const targetId = location.hash.slice(1)
       const el = document.getElementById(targetId)
@@ -100,7 +105,11 @@ export default function ServiceDetailPage() {
                     type="button"
                     className="ent-pill-primary"
                     onClick={() => {
-                      trackEvent('cta_click', { label: `discuss_${service.id}`, category: 'service' })
+                      trackEvent('cta_click', {
+                        label: `discuss_${service.id}`,
+                        category: 'service',
+                        capabilitySlug: service.id,
+                      })
                       navigate(`${localizePath('/')}#contact`)
                     }}
                   >

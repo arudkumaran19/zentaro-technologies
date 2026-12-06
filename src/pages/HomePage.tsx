@@ -32,7 +32,7 @@ import { findAuthorProfileUrl } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
-import { trackEvent } from '../lib/analytics'
+import { recordReplayFormStage, trackEvent } from '../lib/analytics'
 import { EASE_EDITORIAL, EASE_UI, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
 import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebsiteJsonLd, useSeoMeta } from '../lib/seo'
 
@@ -110,6 +110,31 @@ export default function HomePage({
   const [descLength, setDescLength] = useState(0)
   const formLoadedAtRef = useRef<number>(Date.now())
   const lastSubmittedRef = useRef<string>('')
+  const formStartedRef = useRef<boolean>(false)
+  const formSubmittedRef = useRef<boolean>(false)
+  const selectedServiceRef = useRef<string>('')
+
+  selectedServiceRef.current = selectedService
+
+  useEffect(() => {
+    const emitAbandon = () => {
+      if (formStartedRef.current && !formSubmittedRef.current) {
+        formStartedRef.current = false
+        trackEvent('form_abandon', {
+          label: 'project_enquiry',
+          category: 'enquiry',
+          section: 'contact',
+          metadata: { selectedService: selectedServiceRef.current || 'none' },
+        })
+        recordReplayFormStage('#contact', 'abandoned')
+      }
+    }
+    window.addEventListener('pagehide', emitAbandon)
+    return () => {
+      window.removeEventListener('pagehide', emitAbandon)
+      emitAbandon()
+    }
+  }, [])
 
   useSeoMeta({
     title: ui.seo.homeTitle,
@@ -330,6 +355,13 @@ export default function HomePage({
       setFieldErrors(clientErrors)
       setFormState('error')
       setFormMessage(ui.contactSection.validation.fixFields)
+      trackEvent('form_validation_error', {
+        label: Object.keys(clientErrors).join(','),
+        category: 'enquiry',
+        section: 'contact',
+        metadata: { fields: Object.keys(clientErrors).join(','), source: 'client' },
+      })
+      recordReplayFormStage('#contact', 'validation_error')
       return
     }
 
@@ -354,12 +386,29 @@ export default function HomePage({
         if (body.fieldErrors && typeof body.fieldErrors === 'object') {
           setFieldErrors(body.fieldErrors)
         }
+        trackEvent('form_validation_error', {
+          label:
+            body.fieldErrors && typeof body.fieldErrors === 'object'
+              ? Object.keys(body.fieldErrors).join(',')
+              : 'server_error',
+          category: 'enquiry',
+          section: 'contact',
+          metadata: { status: response.status, source: 'server' },
+        })
         throw new Error(body.error || ui.contactSection.validation.submitErrorFallback)
       }
       lastSubmittedRef.current = submissionFingerprint
+      formSubmittedRef.current = true
+      const matchedCapability = services.find((s) => s.title === payload.service)
       setFormState('success')
       setFormMessage(ui.contactSection.validation.submitSuccessFallback)
-      trackEvent('enquiry_submit', { label: payload.service, category: 'enquiry' })
+      trackEvent('enquiry_submit', {
+        label: payload.service,
+        category: 'enquiry',
+        capabilitySlug: matchedCapability?.id,
+        section: 'contact',
+      })
+      recordReplayFormStage('#contact', 'submitted')
       form.reset()
       setSelectedService('')
       setDescLength(0)
@@ -373,7 +422,13 @@ export default function HomePage({
   const preselectAndScrollToContact = (serviceTitle: string) => {
     setSelectedService(serviceTitle)
     setFieldErrors((prev) => ({ ...prev, service: undefined }))
-    trackEvent('cta_click', { label: `preselect:${serviceTitle}`, category: 'enquiry' })
+    const matchedCapability = services.find((s) => s.title === serviceTitle)
+    trackEvent('cta_click', {
+      label: `preselect:${serviceTitle}`,
+      category: 'enquiry',
+      capabilitySlug: matchedCapability?.id,
+      section: 'capabilities',
+    })
     scrollToSection('#contact', reducedMotion)
   }
 
@@ -774,7 +829,12 @@ export default function HomePage({
                       onClick={() => {
                         setCapabilityPaused(true)
                         setActiveCapability(idx)
-                        trackEvent('service_explore', { label: service.id, category: 'capabilities_tab' })
+                        trackEvent('service_explore', {
+                          label: service.id,
+                          category: 'capabilities_tab',
+                          capabilitySlug: service.id,
+                          section: 'capabilities',
+                        })
                       }}
                     >
                       {isSelected && !reducedMotion && (
@@ -1425,7 +1485,24 @@ export default function HomePage({
                 </div>
               </div>
 
-              <form className="ent-contact-form" onSubmit={submitInquiry} noValidate>
+              <form
+                className="ent-contact-form"
+                data-clarity-mask="true"
+                onFocusCapture={() => {
+                  if (!formStartedRef.current && formState !== 'success') {
+                    formStartedRef.current = true
+                    formSubmittedRef.current = false
+                    trackEvent('form_start', {
+                      label: 'project_enquiry',
+                      category: 'enquiry',
+                      section: 'contact',
+                    })
+                    recordReplayFormStage('#contact', 'started')
+                  }
+                }}
+                onSubmit={submitInquiry}
+                noValidate
+              >
                   <div className="ent-form-header">
                     <h3>{ui.contactSection.formTitle}</h3>
                     <p>{ui.contactSection.formSubtitle}</p>

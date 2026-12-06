@@ -9,6 +9,7 @@ import { findAuthorProfileUrl } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle, type CmsCategory, type CmsTag } from '../lib/api'
+import { trackEvent } from '../lib/analytics'
 import { EASE_EDITORIAL, scrollToTop, setupScrollReveal, SPRING_PILL } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 
@@ -91,6 +92,19 @@ export default function InsightsPage() {
     }
   }, [selectedCategory, selectedTag, selectedAuthor, searchQuery, ui.insightsPage.loading])
 
+  useEffect(() => {
+    const trimmed = searchQuery.trim()
+    if (trimmed.length < 3) return
+    const timer = window.setTimeout(() => {
+      trackEvent('search_query', {
+        label: trimmed.slice(0, 80),
+        category: 'insights_search',
+        metadata: { resultCount: articles.length },
+      })
+    }, 650)
+    return () => window.clearTimeout(timer)
+  }, [searchQuery, articles.length])
+
   const featuredArticle = useMemo(() => {
     if (selectedCategory !== 'all' || selectedTag || selectedAuthor || searchQuery.trim() || isLatestFilter) return null
     return articles.find((a) => a.featured) ?? articles[0] ?? null
@@ -98,6 +112,10 @@ export default function InsightsPage() {
 
   const updateTagFilter = (slug: string) => {
     setSelectedTag(slug)
+    trackEvent('nav_engagement', {
+      label: `tag:${slug || 'all'}`,
+      category: 'insights_filter',
+    })
     const next = new URLSearchParams(searchParams)
     if (slug) next.set('tag', slug)
     else next.delete('tag')
@@ -106,6 +124,10 @@ export default function InsightsPage() {
 
   const updateAuthorFilter = (slug: string) => {
     setSelectedAuthor(slug)
+    trackEvent('nav_engagement', {
+      label: `author:${slug || 'all'}`,
+      category: 'insights_filter',
+    })
     const next = new URLSearchParams(searchParams)
     if (slug) next.set('author', slug)
     else next.delete('author')
@@ -114,6 +136,10 @@ export default function InsightsPage() {
 
   const updateCategoryFilter = (slug: string) => {
     setSelectedCategory(slug)
+    trackEvent('nav_engagement', {
+      label: `category:${slug || 'all'}`,
+      category: 'insights_filter',
+    })
     const next = new URLSearchParams(searchParams)
     if (slug && slug !== 'all') next.set('category', slug)
     else next.delete('category')
