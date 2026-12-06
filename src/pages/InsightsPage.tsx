@@ -11,7 +11,7 @@ import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle, type CmsCategory, type CmsTag } from '../lib/api'
 import { trackEvent } from '../lib/analytics'
 import { EASE_EDITORIAL, scrollToTop, setupScrollReveal, SPRING_PILL } from '../lib/motion'
-import { useSeoMeta } from '../lib/seo'
+import { buildBreadcrumbJsonLd, buildWebPageJsonLd, useSeoMeta } from '../lib/seo'
 
 export default function InsightsPage() {
   const reducedMotion = Boolean(useReducedMotion())
@@ -40,6 +40,18 @@ export default function InsightsPage() {
     title: ui.seo.insightsTitle,
     description: ui.seo.insightsDescription,
     canonicalPath: '/insights',
+    jsonLd: [
+      buildWebPageJsonLd({
+        title: ui.seo.insightsTitle,
+        description: ui.seo.insightsDescription,
+        path: localizePath('/insights'),
+        inLanguage: locale,
+      }),
+      buildBreadcrumbJsonLd([
+        { name: 'Zentaro Technologies', path: localizePath('/') },
+        { name: ui.nav.insights, path: localizePath('/insights') },
+      ]),
+    ],
   })
 
   useEffect(() => {
@@ -319,13 +331,12 @@ export default function InsightsPage() {
                               />
                               <div>
                                 {featuredArticle.author?.slug ? (
-                                  <button
-                                    type="button"
-                                    className="author-profile-link author-filter-link"
-                                    onClick={() => updateAuthorFilter(featuredArticle.author!.slug)}
+                                  <Link
+                                    to={localizePath(`/authors/${featuredArticle.author.slug}`)}
+                                    className="author-profile-link"
                                   >
                                     <strong>{featuredArticle.author_name}</strong>
-                                  </button>
+                                  </Link>
                                 ) : featuredAuthorUrl ? (
                                   <a
                                     href={featuredAuthorUrl}
@@ -401,13 +412,9 @@ export default function InsightsPage() {
                                     />
                                     <div className="ent-author-meta">
                                       {article.author?.slug ? (
-                                        <button
-                                          type="button"
-                                          className="author-filter-link"
-                                          onClick={() => updateAuthorFilter(article.author!.slug)}
-                                        >
+                                        <Link to={localizePath(`/authors/${article.author.slug}`)}>
                                           {article.author_name}
-                                        </button>
+                                        </Link>
                                       ) : authorUrl ? (
                                         <a href={authorUrl} target="_blank" rel="noopener noreferrer">
                                           {article.author_name}
