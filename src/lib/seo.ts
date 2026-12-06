@@ -39,9 +39,17 @@ export function resolveAbsoluteUrl(pathOrUrl: string): string {
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   const base =
     siteConfig.siteUrl ||
-    (typeof window !== 'undefined' && isLocal ? window.location.origin : 'https://zentarotechnologies.com')
+    (typeof window !== 'undefined' && isLocal ? window.location.origin : siteConfig.canonicalOrigin)
   const normalizedPath = clean.startsWith('/') ? clean : `/${clean}`
   return base ? `${base}${normalizedPath}` : normalizedPath
+}
+
+export function slugifyAuthorName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
 }
 
 export function useSeoMeta(options: SeoMetaOptions) {
@@ -165,28 +173,112 @@ export function buildOrganizationJsonLd(options: {
   description: string
   email?: string
   sameAs?: string[]
+  founders?: Array<{ name: string; role: string; linkedin?: string; focus?: string }>
 }) {
   const url = resolveAbsoluteUrl('/')
+  const orgId = `${url.replace(/\/+$/, '')}/#organization`
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'Zentaro Technologies',
+    '@id': orgId,
+    name: siteConfig.companyName,
+    alternateName: siteConfig.alternateNames,
     url,
-    logo: resolveAbsoluteUrl('/images/zentaro-mark.webp'),
+    logo: {
+      '@type': 'ImageObject',
+      url: resolveAbsoluteUrl('/images/zentaro-mark.webp'),
+    },
     description: options.description,
-    ...(options.email ? { email: options.email } : {}),
+    foundingLocation: {
+      '@type': 'Place',
+      name: 'Sri Lanka',
+    },
+    areaServed: 'Worldwide',
+    knowsAbout: [
+      'Artificial Intelligence',
+      'Machine Learning',
+      'Deep Learning',
+      'Computer Vision',
+      'Generative AI',
+      'Retrieval-Augmented Generation',
+      'AI Agents',
+      'Custom Software Engineering',
+      'Data Engineering and Analytics',
+      'Cybersecurity',
+      'Cloud and DevOps',
+      'Technical SEO and Digital Growth',
+      'Technology Consulting',
+    ],
+    ...(options.email
+      ? {
+          email: options.email,
+          contactPoint: [
+            {
+              '@type': 'ContactPoint',
+              contactType: 'technical consultation',
+              email: options.email,
+              url: resolveAbsoluteUrl('/#contact'),
+              availableLanguage: ['English', 'Sinhala', 'Tamil'],
+            },
+          ],
+        }
+      : {}),
     ...(options.sameAs && options.sameAs.length > 0 ? { sameAs: options.sameAs } : {}),
+    ...(options.founders && options.founders.length > 0
+      ? {
+          founder: options.founders.map((f) => ({
+            '@type': 'Person',
+            '@id': resolveAbsoluteUrl(`/authors/${slugifyAuthorName(f.name)}#person`),
+            name: f.name,
+            jobTitle: f.role,
+            ...(f.focus ? { knowsAbout: f.focus } : {}),
+            ...(f.linkedin ? { sameAs: [f.linkedin] } : {}),
+            url: resolveAbsoluteUrl(`/authors/${slugifyAuthorName(f.name)}`),
+          })),
+        }
+      : {}),
   }
 }
 
 export function buildWebsiteJsonLd(options: { description: string; inLanguage: string }) {
+  const url = resolveAbsoluteUrl('/')
+  const root = url.replace(/\/+$/, '')
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'Zentaro Technologies',
-    url: resolveAbsoluteUrl('/'),
+    '@id': `${root}/#website`,
+    name: siteConfig.companyName,
+    alternateName: siteConfig.shortName,
+    url,
     inLanguage: options.inLanguage,
     description: options.description,
+    publisher: { '@id': `${root}/#organization` },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${root}/insights?search={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  }
+}
+
+export function buildWebPageJsonLd(options: {
+  title: string
+  description: string
+  path: string
+  inLanguage?: string
+}) {
+  const pageUrl = resolveAbsoluteUrl(options.path)
+  const root = resolveAbsoluteUrl('/').replace(/\/+$/, '')
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${pageUrl}#webpage`,
+    url: pageUrl,
+    name: options.title,
+    description: options.description,
+    isPartOf: { '@id': `${root}/#website` },
+    about: { '@id': `${root}/#organization` },
+    ...(options.inLanguage ? { inLanguage: options.inLanguage } : {}),
   }
 }
 
@@ -223,18 +315,73 @@ export function buildServiceJsonLd(options: {
   description: string
   path: string
   image: string
+  serviceType?: string
+  offerings?: string[]
 }) {
+  const root = resolveAbsoluteUrl('/').replace(/\/+$/, '')
+  const serviceUrl = resolveAbsoluteUrl(options.path)
   return {
     '@context': 'https://schema.org',
     '@type': 'Service',
+    '@id': `${serviceUrl}#service`,
     name: options.name,
+    serviceType: options.serviceType || options.name,
     description: options.description,
-    url: resolveAbsoluteUrl(options.path),
+    url: serviceUrl,
     image: resolveAbsoluteUrl(options.image),
+    areaServed: 'Worldwide',
     provider: {
       '@type': 'Organization',
-      name: 'Zentaro Technologies',
+      '@id': `${root}/#organization`,
+      name: siteConfig.companyName,
       url: resolveAbsoluteUrl('/'),
+    },
+    ...(options.offerings && options.offerings.length > 0
+      ? {
+          hasOfferCatalog: {
+            '@type': 'OfferCatalog',
+            name: `${options.name} Capabilities`,
+            itemListElement: options.offerings.slice(0, 10).map((item) => ({
+              '@type': 'Offer',
+              itemOffered: {
+                '@type': 'Service',
+                name: item,
+              },
+            })),
+          },
+        }
+      : {}),
+  }
+}
+
+export function buildPersonJsonLd(options: {
+  name: string
+  slug: string
+  designation?: string
+  description?: string
+  image?: string
+  expertise?: string[]
+  sameAs?: string[]
+}) {
+  const root = resolveAbsoluteUrl('/').replace(/\/+$/, '')
+  const profileUrl = resolveAbsoluteUrl(`/authors/${options.slug}`)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    '@id': `${profileUrl}#webpage`,
+    url: profileUrl,
+    isPartOf: { '@id': `${root}/#website` },
+    mainEntity: {
+      '@type': 'Person',
+      '@id': `${profileUrl}#person`,
+      name: options.name,
+      ...(options.designation ? { jobTitle: options.designation } : {}),
+      ...(options.description ? { description: options.description } : {}),
+      ...(options.image ? { image: resolveAbsoluteUrl(options.image) } : {}),
+      ...(options.expertise && options.expertise.length > 0 ? { knowsAbout: options.expertise } : {}),
+      ...(options.sameAs && options.sameAs.length > 0 ? { sameAs: options.sameAs } : {}),
+      url: profileUrl,
+      worksFor: { '@id': `${root}/#organization` },
     },
   }
 }
@@ -247,23 +394,42 @@ export function buildArticleJsonLd(options: {
   datePublished?: string | null
   dateModified?: string | null
   authorName: string
+  authorSlug?: string | null
+  authorRole?: string | null
+  authorUrl?: string | null
+  articleSection?: string | null
+  keywords?: string[]
+  wordCount?: number
 }) {
+  const root = resolveAbsoluteUrl('/').replace(/\/+$/, '')
+  const articleUrl = resolveAbsoluteUrl(options.path)
+  const resolvedAuthorSlug = options.authorSlug || slugifyAuthorName(options.authorName)
   return {
     '@context': 'https://schema.org',
-    '@type': 'Article',
+    '@type': 'TechArticle',
+    '@id': `${articleUrl}#article`,
     headline: options.headline,
     description: options.description,
-    mainEntityOfPage: resolveAbsoluteUrl(options.path),
+    mainEntityOfPage: articleUrl,
+    isPartOf: { '@id': `${root}/#website` },
     ...(options.image ? { image: [resolveAbsoluteUrl(options.image)] } : {}),
     ...(options.datePublished ? { datePublished: options.datePublished } : {}),
     ...(options.dateModified ? { dateModified: options.dateModified } : {}),
+    ...(options.articleSection ? { articleSection: options.articleSection } : {}),
+    ...(options.keywords && options.keywords.length > 0 ? { keywords: options.keywords.join(', ') } : {}),
+    ...(options.wordCount && options.wordCount > 0 ? { wordCount: options.wordCount } : {}),
     author: {
       '@type': 'Person',
+      '@id': resolveAbsoluteUrl(`/authors/${resolvedAuthorSlug}#person`),
       name: options.authorName,
+      ...(options.authorRole ? { jobTitle: options.authorRole } : {}),
+      url: resolveAbsoluteUrl(`/authors/${resolvedAuthorSlug}`),
+      ...(options.authorUrl ? { sameAs: [options.authorUrl] } : {}),
     },
     publisher: {
       '@type': 'Organization',
-      name: 'Zentaro Technologies',
+      '@id': `${root}/#organization`,
+      name: siteConfig.companyName,
       logo: {
         '@type': 'ImageObject',
         url: resolveAbsoluteUrl('/images/zentaro-mark.webp'),
