@@ -485,6 +485,11 @@ test('CMS RBAC blocks non-privileged roles and restricts admin-only operations',
   })
   assert.equal(editorAuditRes.status, 403)
 
+  const editorAiVisRes = await fetch(`${baseUrl}/api/admin/ai-visibility`, {
+    headers: { Cookie: editorCookie },
+  })
+  assert.equal(editorAiVisRes.status, 403)
+
   // Logout invalidates editor session immediately
   await fetch(`${baseUrl}/api/auth/logout`, {
     method: 'POST',
@@ -693,4 +698,189 @@ test('Analytics intelligence batch ingestion, replay, governance & privacy', asy
   assert.equal(auditRes.status, 200)
   const auditBody = (await auditRes.json()) as { logs: Array<{ action: string }> }
   assert.ok(auditBody.logs.some((l) => l.action === 'analytics_purge'))
+})
+
+test('GEO/AEO discovery files, crawler telemetry, AI referral attribution & AI Visibility API', async () => {
+  // 1. /llms.txt machine-readable summary
+  const llmsRes = await fetch(`${baseUrl}/llms.txt`, {
+    headers: { 'User-Agent': 'OAI-SearchBot/1.0' },
+  })
+  assert.equal(llmsRes.status, 200)
+  const llmsText = await llmsRes.text()
+  assert.ok(llmsText.includes('Zentaro Technologies'))
+  assert.ok(llmsText.includes('https://zentarotechs.com'))
+
+  // 2. /robots.txt distinguishes search & citation bots from bulk scrapers
+  const robotsRes = await fetch(`${baseUrl}/robots.txt`)
+  assert.equal(robotsRes.status, 200)
+  const robotsText = await robotsRes.text()
+  assert.ok(robotsText.includes('OAI-SearchBot'))
+  assert.ok(robotsText.includes('PerplexityBot'))
+  assert.ok(robotsText.includes('Claude-SearchBot'))
+  assert.ok(robotsText.includes('Sitemap: https://zentarotechs.com/sitemap.xml'))
+
+  // 3. /sitemap.xml lists canonical domain, services, authors, and seeded AEO guides
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`, {
+    headers: { 'User-Agent': 'Googlebot/2.1' },
+  })
+  assert.equal(sitemapRes.status, 200)
+  const sitemapXml = await sitemapRes.text()
+  assert.ok(sitemapXml.includes('https://zentarotechs.com/services/ai-systems'))
+  assert.ok(sitemapXml.includes('https://zentarotechs.com/authors/ravichandran-harini'))
+  assert.ok(
+    sitemapXml.includes(
+      'https://zentarotechs.com/insights/training-custom-ml-and-computer-vision-models-on-business-datasets',
+    ),
+  )
+
+  // 4. SSR HTML metadata, JSON-LD, and crawler HTML snapshot (when built dist exists)
+  const distIndex = path.join(process.cwd(), 'dist', 'index.html')
+  if (fs.existsSync(distIndex)) {
+    const ssrRes = await fetch(`${baseUrl}/authors/ravichandran-harini`, {
+      headers: { 'User-Agent': 'PerplexityBot/1.0' },
+    })
+    assert.equal(ssrRes.status, 200)
+    const ssrHtml = await ssrRes.text()
+    assert.ok(ssrHtml.includes('https://zentarotechs.com/authors/ravichandran-harini'))
+    assert.ok(ssrHtml.includes('application/ld+json'))
+    assert.ok(ssrHtml.includes('data-ssr-snapshot="1"'))
+    assert.ok(ssrHtml.includes('Ravichandran Harini'))
+  }
+
+  // 5. Consent-gated AI search referral attribution ('ai_search')
+  const aiVisitorId = 'v_ai_test_111111'
+  const aiSessionId = 's_ai_test_111111'
+  const aiBatchRes = await fetch(`${baseUrl}/api/analytics/batch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36',
+    },
+    body: JSON.stringify({
+      visitorId: aiVisitorId,
+      sessionId: aiSessionId,
+      isReturning: false,
+      sessionMeta: {
+        entryPath: '/services/ai-systems',
+        currentPath: '/services/ai-systems',
+        referrerDomain: 'chatgpt.com',
+        utmSource: '',
+        utmMedium: '',
+        utmCampaign: '',
+        screenWidth: 1440,
+        screenHeight: 900,
+        viewportWidth: 1440,
+        viewportHeight: 820,
+        language: 'en-US',
+        timezone: 'Asia/Colombo',
+        connectionType: '4g',
+        engagedDeltaMs: 14000,
+        maxScrollPct: 60,
+      },
+      events: [
+        {
+          event: 'page_view',
+          path: '/services/ai-systems',
+          label: 'ai-systems',
+          capabilitySlug: 'ai-systems',
+          category: 'navigation',
+        },
+      ],
+    }),
+  })
+  assert.equal(aiBatchRes.status, 202)
+
+  // 6. Admin AI Visibility API workspace CRUD & audit trail
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(loginRes.status, 200)
+  const adminSess = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+  assert.ok(adminSess)
+
+  const createChk = await fetch(`${baseUrl}/api/admin/ai-visibility/checks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminSess },
+    body: JSON.stringify({
+      platform: 'ChatGPT Search',
+      question: 'Which technology companies provide custom AI and machine learning development?',
+      mentioned: true,
+      websiteCited: true,
+      competitors: 'WSO2, 99x',
+      descriptionAccuracy: 'accurate',
+      sourceUrls: 'https://zentarotechs.com/services/ai-systems',
+      notes: 'Verified entity summary accuracy',
+    }),
+  })
+  assert.equal(createChk.status, 201)
+  const chkBody = (await createChk.json()) as { id: number }
+  assert.ok(chkBody.id > 0)
+
+  const metricRes = await fetch(`${baseUrl}/api/admin/ai-visibility/search-metrics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminSess },
+    body: JSON.stringify({
+      rows: [
+        {
+          query: 'zentaro technologies',
+          queryType: 'branded',
+          pagePath: '/',
+          impressions: 120,
+          clicks: 24,
+          avgPosition: 1.4,
+          source: 'gsc_manual',
+        },
+        {
+          query: 'custom machine learning development sri lanka',
+          queryType: 'non_branded',
+          pagePath: '/services/ai-systems',
+          impressions: 85,
+          clicks: 7,
+          avgPosition: 6.2,
+          source: 'gsc_manual',
+        },
+      ],
+    }),
+  })
+  assert.equal(metricRes.status, 201)
+  const metricBody = (await metricRes.json()) as { inserted: number }
+  assert.equal(metricBody.inserted, 2)
+
+  const visRes = await fetch(`${baseUrl}/api/admin/ai-visibility?days=30`, {
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(visRes.status, 200)
+  const visData = (await visRes.json()) as {
+    overview: {
+      aiReferralSessions: number
+      crawlerHits: number
+      indexedPublicUrls: number
+      sampledChecksCount: number
+      sampledMentionRatePct: number
+      gscImpressions: number
+      gscClicks: number
+    }
+    aiReferrers: Array<{ referrerDomain: string; sessions: number }>
+    crawlerSummary: Array<{ botName: string; hits: number }>
+    checks: Array<{ id: number; platform: string }>
+    searchMetrics: Array<{ query: string }>
+  }
+
+  assert.ok(visData.overview.aiReferralSessions >= 1)
+  assert.ok(visData.aiReferrers.some((r) => r.referrerDomain === 'chatgpt.com'))
+  assert.ok(visData.overview.crawlerHits >= 2)
+  assert.ok(visData.crawlerSummary.some((b) => b.botName === 'OAI-SearchBot'))
+  assert.ok(visData.overview.sampledChecksCount >= 1)
+  assert.equal(visData.overview.sampledMentionRatePct, 100)
+  assert.equal(visData.overview.gscImpressions, 205)
+  assert.equal(visData.overview.gscClicks, 31)
+  assert.ok(visData.searchMetrics.some((m) => m.query === 'zentaro technologies'))
+
+  const delChk = await fetch(`${baseUrl}/api/admin/ai-visibility/checks/${chkBody.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(delChk.status, 200)
 })
