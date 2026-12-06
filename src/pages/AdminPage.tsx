@@ -38,6 +38,7 @@ import {
 } from '../lib/api'
 import { SPRING_PILL } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
+import AnalyticsWorkspace from '../components/cms/AnalyticsWorkspace'
 
 type AdminTab = 'articles' | 'authors' | 'media' | 'categories' | 'analytics'
 
@@ -583,12 +584,19 @@ export default function AdminPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {articles.map((article) => (
+                      {articles.map((article) => {
+                        const perf = analytics?.insightsContent?.articles?.find((a) => a.id === article.id)
+                        return (
                         <tr key={article.id}>
                           <td>
                             <div className="admin-article-cell">
                               <strong>{article.title}</strong>
-                              <small className="mono-text">/{article.slug}</small>
+                              <small className="mono-text">
+                                /{article.slug}
+                                {perf && (perf.views > 0 || perf.completions > 0)
+                                  ? ` | ${perf.views} views, ${perf.completions} reads`
+                                  : ''}
+                              </small>
                             </div>
                           </td>
                           <td>{article.category_name || 'Uncategorised'}</td>
@@ -634,7 +642,8 @@ export default function AdminPage() {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        )
+                      })}
                       {articles.length === 0 && (
                         <tr>
                           <td colSpan={5} className="admin-empty-cell">
@@ -1323,56 +1332,7 @@ export default function AdminPage() {
 
             {/* ANALYTICS */}
             {activeTab === 'analytics' && (
-              <section className="admin-panel">
-                <div className="admin-analytics-head">
-                  <h3>Consent-Gated Engagement Summary</h3>
-                  <p>
-                    Privacy-focused aggregate counts recorded only for visitors who opt in to engagement analytics. No
-                    PII, names, emails, or form messages are stored.
-                  </p>
-                </div>
-
-                {analytics ? (
-                  <div className="admin-analytics-grid">
-                    <div className="admin-side-box">
-                      <span className="mono-text">30-DAY CONSENSUAL EVENTS</span>
-                      <strong className="admin-stat-num">{analytics.last30DaysEvents}</strong>
-                      <small>Total recorded: {analytics.totalEvents}</small>
-                    </div>
-                    <div className="admin-side-box">
-                      <span className="mono-text">PROJECT ENQUIRIES RECEIVED</span>
-                      <strong className="admin-stat-num">{analytics.enquiryCount}</strong>
-                      <small>Stored securely in backend database</small>
-                    </div>
-                    <div className="admin-side-box">
-                      <h3>Events by Type</h3>
-                      <ul className="admin-revisions-list">
-                        {analytics.byEvent.map((row) => (
-                          <li key={row.event}>
-                            <span className="mono-text">{row.event}</span>
-                            <strong>{row.count}</strong>
-                          </li>
-                        ))}
-                        {analytics.byEvent.length === 0 && <li>No consented events recorded yet.</li>}
-                      </ul>
-                    </div>
-                    <div className="admin-side-box">
-                      <h3>Top Visited Paths</h3>
-                      <ul className="admin-revisions-list">
-                        {analytics.topPaths.map((row) => (
-                          <li key={row.path}>
-                            <span className="mono-text">{row.path}</span>
-                            <strong>{row.count}</strong>
-                          </li>
-                        ))}
-                        {analytics.topPaths.length === 0 && <li>No path views recorded yet.</li>}
-                      </ul>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="admin-empty-cell">Analytics summary is loading or unavailable.</p>
-                )}
-              </section>
+              <AnalyticsWorkspace initialAnalytics={analytics} userRole={user.role} />
             )}
           </div>
         )}
