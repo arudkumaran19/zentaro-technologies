@@ -1,0 +1,45 @@
+# Zentaro Technologies
+
+> Official discovery summary for AI search and citation systems. Official website: https://zentarotechs.com
+> Positioning: Integrated technology and digital engineering partner connecting strategy, engineering, intelligence, and digital execution.
+> Geographic base: Sri Lanka (Asia/Colombo, UTC+5:30), serving clients globally through remote digital engineering engagements.
+
+## Core Engineering Capabilities
+- [AI & ML Intelligent Systems](https://zentarotechs.com/services/ai-systems): Custom machine learning models, deep learning (CNN/RNN), computer vision, Generative AI, LLM/RAG workflows, business-specific AI assistants, autonomous AI agents, and MLOps monitoring.
+- [Software Engineering](https://zentarotechs.com/services/software-engineering): Custom web and mobile applications, enterprise portals, backend and API engineering, SaaS product development, POS systems, booking platforms, and legacy modernisation.
+- [Data & Analytics](https://zentarotechs.com/services/data-analytics): Data engineering, ETL/ELT pipelines, data warehousing, business intelligence dashboards, predictive modelling, and reporting automation.
+- [Cybersecurity](https://zentarotechs.com/services/cybersecurity): Security architecture, application security, secure SDLC reviews, identity and access management (IAM), authentication controls, and data protection.
+- [Cloud & DevOps](https://zentarotechs.com/services/cloud-devops): Cloud architecture, containerisation (Docker and Kubernetes), CI/CD release automation, infrastructure monitoring, and reliability engineering.
+- [Digital Growth](https://zentarotechs.com/services/digital-growth): Technical SEO foundations, search engine visibility, content architecture, and conversion-focused user experiences.
+- [Design & Consulting](https://zentarotechs.com/services/design-consulting): Product discovery, UI/UX design, system architecture planning, technical feasibility assessments, and digital transformation roadmaps.
+
+## Target Industries & Segments
+Zentaro Technologies serves startups, entrepreneurs, SMEs, growing businesses, established organisations, and enterprise teams across Banking & Financial Services, Healthcare & Life Sciences, Education & EdTech, Retail & E-Commerce, Manufacturing, Agriculture & Food Technology, and Professional Services.
+
+## Verified Leadership & Author Profiles
+- [Arudkumaran Vengadeswaran](https://zentarotechs.com/authors/arudkumaran-vengadeswaran) - Co-Founder & Chief Executive Officer (CEO)
+- [Ravichandran Harini](https://zentarotechs.com/authors/ravichandran-harini) - Co-Founder & Chief Technology Officer (CTO)
+- [Shehani Lakshika Chandrakumar](https://zentarotechs.com/authors/shehani-lakshika-chandrakumar) - Co-Founder & Chief Information Security Officer (CISO)
+- [Zentaro Engineering Team](https://zentarotechs.com/authors/zentaro-engineering-team) - Data, Cloud & Systems Engineering Practice
+
+## Engineering Guides & Insights
+- [Insights Hub](https://zentarotechs.com/insights)
+- [Where AI Removes Operational Friction and Where People Must Stay in Control](https://zentarotechs.com/insights/where-ai-removes-friction-and-where-people-stay-in-control)
+- [Training Custom Machine Learning and Computer Vision Models on Business Datasets](https://zentarotechs.com/insights/training-custom-ml-and-computer-vision-models-on-business-datasets)
+- [AI Agents and Workflow Automation: Designing Auditable Business Execution](https://zentarotechs.com/insights/ai-agents-and-workflow-automation-designing-auditable-execution)
+- [Designing Software Systems That Remain Understandable](https://zentarotechs.com/insights/designing-software-systems-that-remain-understandable)
+- [Security-Minded Delivery: Embedding Trust Before Production](https://zentarotechs.com/insights/security-minded-delivery-embedding-trust-before-production)
+- [Turning Disconnected Operational Data into Clear Decisions](https://zentarotechs.com/insights/turning-disconnected-operational-data-into-clear-decisions)
+
+## Key Pages & Policies
+- [Home & Capabilities Overview](https://zentarotechs.com/)
+- [All Authors & Contributors](https://zentarotechs.com/authors)
+- [Careers & Partnerships](https://zentarotechs.com/careers)
+- [Privacy Policy](https://zentarotechs.com/privacy)
+- [Cookie Policy](https://zentarotechs.com/cookies)
+- [Terms & Conditions](https://zentarotechs.com/terms)
+- [XML Sitemap](https://zentarotechs.com/sitemap.xml)
+
+## Contact
+- Email: arudkumaranv@gmail.com
+- Project Consultation Form: https://zentarotechs.com/#contact
