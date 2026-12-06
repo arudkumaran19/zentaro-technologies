@@ -61,6 +61,15 @@ function sanitizeOptionalUrl(raw: string): string {
   return ''
 }
 
+function sanitizeAssetOrCanonicalUrl(raw: string): string {
+  const val = raw.trim()
+  if (!val) return ''
+  if (val.startsWith('/') && !val.startsWith('//') && !/[\r\n]/.test(val)) {
+    return val
+  }
+  return sanitizeOptionalUrl(val)
+}
+
 const articleInputSchema = z.object({
   title: z.string().trim().min(3).max(200),
   slug: z.string().trim().max(120).optional().default(''),
@@ -213,6 +222,10 @@ router.post('/articles', (req: AuthedRequest, res) => {
   const wordCount = countWords(cleanHtml)
   const readTime = estimateReadingTimeMinutes(cleanHtml)
   const resolvedAuthor = resolveArticleAuthor(data.author_id, data.author_name, data.author_role, data.author_avatar)
+  const safeFeaturedUrl = sanitizeAssetOrCanonicalUrl(data.featured_image_url)
+  const safeAuthorAvatar = sanitizeAssetOrCanonicalUrl(resolvedAuthor.author_avatar)
+  const safeCanonicalUrl = sanitizeAssetOrCanonicalUrl(data.canonical_url)
+  const safeGallery = data.gallery.map((g) => ({ ...g, url: sanitizeAssetOrCanonicalUrl(g.url) })).filter((g) => Boolean(g.url))
   const publishedAt =
     data.status === 'published' ? data.published_at || new Date().toISOString() : data.published_at || null
 
@@ -236,21 +249,21 @@ router.post('/articles', (req: AuthedRequest, res) => {
       cleanHtml,
       data.status,
       data.featured ? 1 : 0,
-      data.featured_image_url,
+      safeFeaturedUrl,
       data.featured_image_alt,
       data.featured_image_caption,
       data.featured_image_position,
-      JSON.stringify(data.gallery),
+      JSON.stringify(safeGallery),
       data.category_id,
       resolvedAuthor.author_id,
       resolvedAuthor.author_name,
       resolvedAuthor.author_role,
-      resolvedAuthor.author_avatar,
+      safeAuthorAvatar,
       wordCount,
       readTime,
       data.seo_title || data.title,
       data.seo_description || data.excerpt,
-      data.canonical_url,
+      safeCanonicalUrl,
       publishedAt,
       data.scheduled_for || null,
     )
@@ -299,6 +312,10 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
   const wordCount = countWords(cleanHtml)
   const readTime = estimateReadingTimeMinutes(cleanHtml)
   const resolvedAuthor = resolveArticleAuthor(data.author_id, data.author_name, data.author_role, data.author_avatar)
+  const safeFeaturedUrl = sanitizeAssetOrCanonicalUrl(data.featured_image_url)
+  const safeAuthorAvatar = sanitizeAssetOrCanonicalUrl(resolvedAuthor.author_avatar)
+  const safeCanonicalUrl = sanitizeAssetOrCanonicalUrl(data.canonical_url)
+  const safeGallery = data.gallery.map((g) => ({ ...g, url: sanitizeAssetOrCanonicalUrl(g.url) })).filter((g) => Boolean(g.url))
   const publishedAt =
     data.status === 'published'
       ? data.published_at || existing.published_at || new Date().toISOString()
@@ -323,21 +340,21 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
     cleanHtml,
     data.status,
     data.featured ? 1 : 0,
-    data.featured_image_url,
+    safeFeaturedUrl,
     data.featured_image_alt,
     data.featured_image_caption,
     data.featured_image_position,
-    JSON.stringify(data.gallery),
+    JSON.stringify(safeGallery),
     data.category_id,
     resolvedAuthor.author_id,
     resolvedAuthor.author_name,
     resolvedAuthor.author_role,
-    resolvedAuthor.author_avatar,
+    safeAuthorAvatar,
     wordCount,
     readTime,
     data.seo_title || data.title,
     data.seo_description || data.excerpt,
-    data.canonical_url,
+    safeCanonicalUrl,
     publishedAt,
     data.scheduled_for || null,
     id,
@@ -464,7 +481,7 @@ router.get('/authors', (_req, res) => {
   })
 })
 
-router.post('/authors', (req, res) => {
+router.post('/authors', (req: AuthedRequest, res) => {
   const parsed = authorInputSchema.safeParse(req.body)
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid author details' })
@@ -472,6 +489,7 @@ router.post('/authors', (req, res) => {
   }
   const d = parsed.data
   const slug = ensureUniqueAuthorSlug(d.name)
+  const safeAvatar = sanitizeAssetOrCanonicalUrl(d.avatar_url)
   try {
     const result = db
       .prepare(
@@ -482,21 +500,30 @@ router.post('/authors', (req, res) => {
         d.name,
         slug,
         d.designation,
-        d.avatar_url,
+        safeAvatar,
         d.biography,
         d.expertise,
         d.background,
         sanitizeOptionalUrl(d.linkedin_url),
         sanitizeOptionalUrl(d.website_url),
       )
-    const author = db.prepare('SELECT * FROM authors WHERE id = ?').get(Number(result.lastInsertRowid))
+    const authorId = Number(result.lastInsertRowid)
+    const author = db.prepare('SELECT * FROM authors WHERE id = ?').get(authorId)
+    recordAdminAudit({
+      userId: req.user?.id,
+      userEmail: req.user?.email,
+      action: 'author_create',
+      resourceType: 'author',
+      resourceId: authorId,
+      details: d.name,
+    })
     res.status(201).json({ author })
   } catch {
     res.status(409).json({ error: 'An author with that name already exists.' })
   }
 })
 
-router.put('/authors/:id', (req, res) => {
+router.put('/authors/:id', (req: AuthedRequest, res) => {
   const id = Number(req.params.id)
   const existing = db.prepare('SELECT * FROM authors WHERE id = ?').get(id) as AuthorRecord | undefined
   if (!existing) {
@@ -510,6 +537,7 @@ router.put('/authors/:id', (req, res) => {
   }
   const d = parsed.data
   const slug = ensureUniqueAuthorSlug(d.name, id)
+  const safeAvatar = sanitizeAssetOrCanonicalUrl(d.avatar_url)
   try {
     db.prepare(
       `UPDATE authors SET
@@ -521,7 +549,7 @@ router.put('/authors/:id', (req, res) => {
       d.name,
       slug,
       d.designation,
-      d.avatar_url,
+      safeAvatar,
       d.biography,
       d.expertise,
       d.background,
@@ -532,9 +560,17 @@ router.put('/authors/:id', (req, res) => {
     // Sync linked articles so updated designation/avatar/name propagate consistently
     db.prepare(
       `UPDATE articles SET author_name = ?, author_role = ?, author_avatar = ? WHERE author_id = ?`,
-    ).run(d.name, d.designation, d.avatar_url, id)
+    ).run(d.name, d.designation, safeAvatar, id)
 
     const updated = db.prepare('SELECT * FROM authors WHERE id = ?').get(id)
+    recordAdminAudit({
+      userId: req.user?.id,
+      userEmail: req.user?.email,
+      action: 'author_update',
+      resourceType: 'author',
+      resourceId: id,
+      details: d.name,
+    })
     res.json({ author: updated })
   } catch {
     res.status(409).json({ error: 'An author with that name already exists.' })
