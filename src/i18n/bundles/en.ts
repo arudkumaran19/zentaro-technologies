@@ -1265,6 +1265,16 @@ export const enBundle: TranslationBundle = {
           'Yes. Our software engineering offering covers custom web and mobile applications, enterprise portals, backend APIs, POS systems, booking platforms, workflow tools, legacy modernisation, and scalable SaaS products.',
       },
       {
+        question: 'Can Zentaro develop autonomous AI agents and workflow automation?',
+        answer:
+          'Yes. Zentaro designs tool-calling AI agents, multi-step workflow automation, document extraction pipelines, and human-in-the-loop approval gates integrated with CRM, ERP, ticketing, and internal databases.',
+      },
+      {
+        question: 'Which companies can support Cloud infrastructure, DevOps, and Cybersecurity?',
+        answer:
+          'Zentaro provides cloud architecture, Docker and Kubernetes containerisation, automated CI/CD release workflows, operational observability, identity and access controls, and application security reviews as part of unified software delivery.',
+      },
+      {
         question: 'Can Zentaro integrate AI & ML into existing business systems?',
         answer:
           'Yes. We connect custom ML scoring APIs, computer vision inspection feeds, AI assistants, document extraction, and multi-step AI agents cleanly into existing ERPs, CRMs, and portals with human review and security controls.',
