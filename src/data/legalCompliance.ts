@@ -107,6 +107,28 @@ export const COOKIE_INVENTORY: CookieInventoryRow[] = [
     domain: 'plausible.io',
     consentRequirement: 'Prior opt-in consent required; unconfigured by default in current production build',
   },
+  {
+    name: 'zentaro_vid_v1, zentaro_sid_v1',
+    provider: 'Zentaro Technologies (First-Party)',
+    purpose:
+      'Random pseudonymous identifiers used solely when Analytics consent is enabled to distinguish new vs returning sessions, compute active dwell time, and group structured privacy-masked replay timelines.',
+    category: 'Analytics & Performance',
+    storageType: 'First-party localStorage (zentaro_vid_v1) & sessionStorage (zentaro_sid_v1)',
+    duration: 'Session duration / persistent until browser cleared or Analytics consent withdrawn (deleted immediately upon opt-out)',
+    domain: 'First-party application origin',
+    consentRequirement: 'Prior opt-in consent required under Analytics & Performance category',
+  },
+  {
+    name: '_clck, _clsk (Conditional: Microsoft Clarity)',
+    provider: 'Microsoft Corporation (clarity.ms, optional)',
+    purpose:
+      'Optional third-party heatmaps and session replay only if VITE_CLARITY_PROJECT_ID is configured and Analytics consent is granted. Contact forms are masked via data-clarity-mask.',
+    category: 'Analytics & Performance',
+    storageType: 'First-party HTTP Cookies set by clarity.ms when enabled',
+    duration: '1 day to 1 year when enabled; expired dynamically upon consent withdrawal',
+    domain: 'Site domain (first-party context via clarity.ms)',
+    consentRequirement: 'Prior opt-in consent required; unconfigured by default in current production build',
+  },
 ]
 
 export const THIRD_PARTY_AUDIT: ThirdPartyAuditRow[] = [
@@ -142,6 +164,14 @@ export const THIRD_PARTY_AUDIT: ThirdPartyAuditRow[] = [
     purpose: 'Optional privacy-focused analytics if configured for a deployment.',
     dataShared: 'Only activated if VITE_PLAUSIBLE_DOMAIN is populated and visitor enables Analytics.',
     consentControl: 'Strictly gated behind Analytics consent.',
+  },
+  {
+    service: 'Microsoft Clarity',
+    provider: 'Microsoft Corporation (clarity.ms)',
+    statusInBuild: 'Dormant / Unconfigured by default (VITE_CLARITY_PROJECT_ID is empty)',
+    purpose: 'Optional third-party visual heatmaps and session playback if configured in deployment variables.',
+    dataShared: 'Only activated if VITE_CLARITY_PROJECT_ID is populated and visitor grants Analytics consent; sensitive inputs are masked.',
+    consentControl: 'Consent-gated initialisation, consent(false) revocation, and _clck/_clsk cookie expiration on withdrawal.',
   },
   {
     service: 'Outbound LinkedIn Links & Share Intents',
@@ -246,7 +276,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
       'Privacy & Rights Request Data: Request category, requester name, email address, optional organisation name, optional country/jurisdiction, request explanation, and server-side SHA-256 deduplication digest.',
       'Authorised CMS & Editorial Data: Account email, display name, role, and salted password hash solely for internal CMS editors signing in to /admin, plus published author profile details (name, role, biography, portrait, optional LinkedIn/website URL).',
       'Consent Preference & Audit Metadata: Non-identifying random consent identifier (UUID), selected cookie categories (Functional, Analytics, Advertising), consent schema/policy version, action type, and ISO timestamp. No IP address, browser fingerprint, or email is logged to the consent audit table.',
-      'Technical & Consent-Gated Usage Metadata: Standard HTTP headers transmitted during page/font delivery by infrastructure providers; optional non-PII event telemetry (/api/analytics) containing only event type, sanitised route path without query parameters, and capability label when Analytics consent is explicitly granted.',
+      'Technical & Consent-Gated Usage Metadata: Standard HTTP headers transmitted during page/font delivery by infrastructure providers; when Analytics consent is explicitly granted, first-party telemetry (/api/analytics and /api/analytics/batch) records sanitised route paths (without query strings), active dwell time, scroll milestones, capability/article engagement, aggregated interaction heatmap buckets (20x40 grid), friction indicators (dead/rage clicks), coarse device/browser attributes, approximate country/city inferred from reverse-proxy headers or browser timezone, and structured privacy-masked replay timelines. IP addresses are truncated/hashed via keyed HMAC-SHA256 in memory and raw visitor IPs, keystrokes, passwords, clipboard contents, and form values are never stored or exposed.',
     ],
   },
   {
@@ -319,8 +349,9 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     id: 'analytics-monitoring',
     heading: '12. Analytics and Website Performance Monitoring',
     paragraphs: [
-      'When Analytics & Performance consent is disabled (the default state on first visit), this website blocks both first-party event logging (/api/analytics) and optional third-party analytics providers.',
-      'If optional Google Analytics 4 is configured for a deployment via environment variables, Google Consent Mode v2 defaults all advertising and analytics signals to "denied" until affirmative user consent is recorded. Plausible Analytics (if configured) and GA4 remain completely dormant in the current default build.',
+      'When Analytics & Performance consent is disabled (the default state on first visit), this website blocks first-party event batching (/api/analytics, /api/analytics/batch), heatmap bucketing, structured replay recording, and optional third-party analytics providers.',
+      'Structured session timelines record only navigation changes, scroll depth, viewport bounds, form stage transitions (started, validation_error, abandoned, submitted), and relative click coordinates so operators can diagnose usability friction without ever capturing keystrokes, passwords, form field text, or personal information. Administrators can also disable session replay or heatmaps globally inside the protected CMS governance settings.',
+      'If optional Google Analytics 4, Plausible Analytics, or Microsoft Clarity are configured via environment variables, Google Consent Mode v2 defaults all advertising and analytics signals to "denied" until affirmative consent is recorded. All third-party analytics remain dormant when unconfigured.',
     ],
   },
   {
@@ -355,7 +386,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     bullets: [
       'CMS Editor Sessions (zentaro_session): Automatically expire 7 days after sign-in or immediately upon logout.',
       'Consent Preference Storage (zentaro_consent_v1): Stored locally until cleared or overwritten when you modify preferences or a policy version update occurs.',
-      'Consent Audit Logs & Aggregate Analytics: Contain no names, emails, or IP addresses; retained for compliance evidence and service diagnostics pending formal retention schedule sign-off.',
+      'Consent Audit Logs & First-Party Analytics: Contain no raw IP addresses, names, emails, or form message contents. First-party session telemetry, heatmaps, and masked replay timelines follow the configurable administrator retention policy (default 180 days, configurable 30 to 730 days) with automated and manual purge controls inside the CMS.',
       'Project Enquiries & Privacy Requests: Retained only as long as required to respond, evaluate potential engagements, or satisfy legal accountability obligations, subject to final founder/legal retention policy approval.',
     ],
   },
@@ -450,7 +481,7 @@ export const COOKIE_POLICY_SECTIONS: LegalSection[] = [
     id: 'first-vs-third-party',
     heading: '3. First-Party vs Third-Party & Session vs Persistent Storage',
     paragraphs: [
-      'First-party storage is controlled directly by Zentaro Technologies on our site domain (such as zentaro_consent_v1, zentaro_session, and zentaro_locale_v1). Third-party services involve external domains requested by your browser.',
+      'First-party storage is controlled directly by Zentaro Technologies on our site domain (such as zentaro_consent_v1, zentaro_session, zentaro_locale_v1, and, only after Analytics opt-in, zentaro_vid_v1 and zentaro_sid_v1). Third-party services involve external domains requested by your browser.',
       'Session storage or short-lived cookies expire automatically when closed or after their fixed Max-Age window (7 days for CMS admin logins), while persistent localStorage keys remain until you withdraw consent, clear browser data, or a policy update requires re-confirmation.',
     ],
   },
@@ -463,7 +494,7 @@ export const COOKIE_POLICY_SECTIONS: LegalSection[] = [
     bullets: [
       'A. Strictly Necessary Cookies: Always active. Cannot be disabled because they are essential to persist your consent decision cleanly and protect /admin CMS authentication.',
       'B. Functional Cookies: Disabled by default. Enabling this category saves your chosen language key (zentaro_locale_v1) across visits. Even when disabled, language routing via URLs (/en/, /si/, /ta/, etc.) and in-tab switching continue working normally.',
-      'C. Analytics and Performance Cookies: Disabled by default. Enabling this category permits aggregate non-PII event telemetry to /api/analytics and, if configured in deployment settings, Consent-Mode-governed GA4 or cookieless Plausible.',
+      'C. Analytics and Performance Cookies: Disabled by default. Enabling this category permits consent-gated telemetry to /api/analytics and /api/analytics/batch (including first-party zentaro_vid_v1 and zentaro_sid_v1 session identifiers, aggregated heatmap buckets, and structured privacy-masked replay timelines) and, if configured in deployment settings, Consent-Mode-governed GA4, cookieless Plausible, or consent-gated Microsoft Clarity.',
       'D. Advertising and Targeting Cookies: Disabled by default. Currently no advertising, remarketing, or social pixel scripts exist anywhere in this website codebase.',
     ],
   },
@@ -472,7 +503,7 @@ export const COOKIE_POLICY_SECTIONS: LegalSection[] = [
     heading: '5. How to Manage Preferences, Withdraw Consent & Browser Controls',
     paragraphs: [
       'You can accept all categories, reject non-essential storage, or customise individual toggles on first visit or anytime later via the Cookie Preferences link in the footer or the button at the top of this page.',
-      'When you disable or withdraw Analytics or Functional consent, the application stops sending analytics requests, clears zentaro_locale_v1 immediately, activates Google Analytics opt-out flags, expires client-accessible _ga cookies where present, and updates Google Consent Mode v2 without needing manual browser resets.',
+      'When you disable or withdraw Analytics or Functional consent, the application immediately stops sending analytics requests, clears zentaro_locale_v1, zentaro_vid_v1, and zentaro_sid_v1, activates Google Analytics opt-out flags, revokes Clarity consent where active, removes dynamically injected analytics scripts, expires client-accessible _ga and _clck/_clsk cookies where present, and updates Google Consent Mode v2 without needing manual browser resets.',
       'You can also block or delete cookies and site data at browser level via privacy settings in Chrome, Edge, Firefox, or Safari. Blocking strictly necessary storage prevents your consent decision from persisting between page reloads, causing the consent notice to reappear.',
     ],
     ctaTarget: 'preferences',
