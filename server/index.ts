@@ -567,6 +567,39 @@ export function createApp() {
   app.use(cookieParser())
   app.use(express.json({ limit: '1mb' }))
 
+  // Defense-in-depth CSRF check on browser state-changing authenticated API calls
+  app.use((req, res, next) => {
+    const isMutating = req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE'
+    const isProtectedPath = req.path.startsWith('/api/admin') || req.path === '/api/auth/logout'
+    if (isMutating && isProtectedPath) {
+      const origin = req.get('origin')
+      if (origin) {
+        try {
+          const parsed = new URL(origin)
+          const reqHost = (req.get('host') || '').toLowerCase()
+          const allowedOrigins = new Set<string>([
+            serverConfig.canonicalDomain.toLowerCase(),
+            ...(serverConfig.publicSiteUrl ? [serverConfig.publicSiteUrl.toLowerCase()] : []),
+            ...(serverConfig.corsOrigin ? [serverConfig.corsOrigin.toLowerCase()] : []),
+          ])
+          const isSameHost = reqHost !== '' && parsed.host.toLowerCase() === reqHost
+          const isAllowedConfig = allowedOrigins.has(parsed.origin.toLowerCase())
+          const isLocalDev =
+            !serverConfig.isProduction &&
+            (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+          if (!isSameHost && !isAllowedConfig && !isLocalDev) {
+            res.status(403).json({ error: 'Cross-origin mutation rejected' })
+            return
+          }
+        } catch {
+          res.status(403).json({ error: 'Invalid origin header' })
+          return
+        }
+      }
+    }
+    next()
+  })
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'zentaro-cms' })
   })
