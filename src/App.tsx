@@ -11,6 +11,7 @@ import { useSmoothScroll } from './lib/motion'
 
 const InsightsPage = lazy(() => import('./pages/InsightsPage'))
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'))
+const AuthorPage = lazy(() => import('./pages/AuthorPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const ServiceDetailPage = lazy(() => import('./pages/ServiceDetailPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
@@ -56,6 +57,8 @@ function PublicRouteTree({
       <Route path="services/:slug" element={<ServiceDetailPage />} />
       <Route path="insights" element={<InsightsPage />} />
       <Route path="insights/:slug" element={<ArticleDetailPage />} />
+      <Route path="authors" element={<AuthorPage />} />
+      <Route path="authors/:slug" element={<AuthorPage />} />
       <Route path="privacy" element={<PrivacyPage />} />
       <Route path="cookies" element={<CookiePolicyPage />} />
       <Route path="terms" element={<TermsPage />} />
@@ -108,6 +111,8 @@ function App() {
             <Route path="/services/:slug" element={<ServiceDetailPage />} />
             <Route path="/insights" element={<InsightsPage />} />
             <Route path="/insights/:slug" element={<ArticleDetailPage />} />
+            <Route path="/authors" element={<AuthorPage />} />
+            <Route path="/authors/:slug" element={<AuthorPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/cookies" element={<CookiePolicyPage />} />
