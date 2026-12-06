@@ -10,7 +10,7 @@ import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { trackEvent } from '../lib/analytics'
 import { scrollToElement, scrollToTop, setupScrollReveal } from '../lib/motion'
-import { buildBreadcrumbJsonLd, buildServiceJsonLd, useSeoMeta } from '../lib/seo'
+import { buildBreadcrumbJsonLd, buildServiceJsonLd, buildWebPageJsonLd, useSeoMeta } from '../lib/seo'
 
 function toDisciplineSlug(title: string): string {
   return `discipline-${title
@@ -40,11 +40,18 @@ export default function ServiceDetailPage() {
     noindex: !matched,
     jsonLd: matched
       ? [
+          buildWebPageJsonLd({
+            title: `${service.title} | Zentaro Technologies`,
+            description: `${service.line}. ${service.detail}`,
+            path: localizePath(`/services/${service.id}`),
+          }),
           buildServiceJsonLd({
             name: service.title,
+            serviceType: service.shortTitle,
             description: `${service.line}. ${service.detail}`,
             path: localizePath(`/services/${service.id}`),
             image: service.image,
+            offerings: service.offerings,
           }),
           buildBreadcrumbJsonLd([
             { name: 'Zentaro Technologies', path: localizePath('/') },
