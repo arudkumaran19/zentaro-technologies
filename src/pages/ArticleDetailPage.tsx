@@ -45,6 +45,22 @@ function buildArticleOutlineAndHtml(sanitizedHtml: string): { html: string; head
   }
   const parser = new DOMParser()
   const doc = parser.parseFromString(sanitizedHtml, 'text/html')
+  const allowedEmbedHosts = new Set([
+    'www.youtube.com',
+    'youtube.com',
+    'www.youtube-nocookie.com',
+    'player.vimeo.com',
+  ])
+  doc.body.querySelectorAll('iframe').forEach((frame) => {
+    try {
+      const parsed = new URL(frame.getAttribute('src') || '')
+      if (!allowedEmbedHosts.has(parsed.hostname)) {
+        frame.remove()
+      }
+    } catch {
+      frame.remove()
+    }
+  })
   const usedIds = new Map<string, number>()
   const headings: TocHeading[] = []
 
