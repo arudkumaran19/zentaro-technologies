@@ -132,6 +132,9 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
                   <Link to={localizePath('/insights')}>{ui.footer.insights}</Link>
                 </li>
                 <li>
+                  <Link to={localizePath('/authors')}>Authors &amp; Contributors</Link>
+                </li>
+                <li>
                   <Link to={localizePath('/insights?filter=latest')}>{ui.footer.articles}</Link>
                 </li>
                 <li>
