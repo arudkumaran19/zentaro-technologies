@@ -28,6 +28,8 @@ import { scrollToElement, scrollToTop, setupScrollReveal } from '../lib/motion'
 import {
   buildArticleJsonLd,
   buildBreadcrumbJsonLd,
+  buildWebPageJsonLd,
+  slugifyAuthorName,
   useSeoMeta,
 } from '../lib/seo'
 
@@ -107,6 +109,12 @@ export default function ArticleDetailPage() {
     jsonLd:
       article && !isPreview && !error
         ? [
+            buildWebPageJsonLd({
+              title: `${article.seo_title || article.title} | Zentaro Insights`,
+              description: article.seo_description || article.excerpt,
+              path: localizePath(`/insights/${article.slug}`),
+              inLanguage: locale,
+            }),
             buildArticleJsonLd({
               headline: article.seo_title || article.title,
               description: article.seo_description || article.excerpt,
@@ -115,6 +123,12 @@ export default function ArticleDetailPage() {
               datePublished: article.published_at,
               dateModified: article.updated_at,
               authorName: article.author_name,
+              authorSlug: article.author?.slug || slugifyAuthorName(article.author_name),
+              authorRole: article.author_role,
+              authorUrl: article.author?.linkedin_url || findAuthorProfileUrl(article.author_name),
+              articleSection: article.category_name,
+              keywords: article.tags?.map((t) => t.name) ?? [],
+              wordCount: article.word_count,
             }),
             buildBreadcrumbJsonLd([
               { name: 'Zentaro Technologies', path: localizePath('/') },
@@ -219,9 +233,18 @@ export default function ArticleDetailPage() {
   const authorProfile = article?.author
   const authorLinkedIn = authorProfile?.linkedin_url || (article ? findAuthorProfileUrl(article.author_name) : null)
   const authorWebsite = authorProfile?.website_url || ''
+  const authorProfileHref = authorProfile?.slug
+    ? localizePath(`/authors/${authorProfile.slug}`)
+    : localizePath(`/authors/${slugifyAuthorName(article?.author_name || '')}`)
   const authorFilterHref = authorProfile?.slug
     ? `${localizePath('/insights')}?author=${encodeURIComponent(authorProfile.slug)}`
     : localizePath('/insights')
+  const showUpdatedDate = Boolean(
+    article?.updated_at &&
+      article?.published_at &&
+      new Date(article.updated_at).toISOString().slice(0, 10) !==
+        new Date(article.published_at).toISOString().slice(0, 10),
+  )
   const authorExpertiseList = authorProfile?.expertise
     ? authorProfile.expertise
         .split(',')
@@ -314,6 +337,17 @@ export default function ArticleDetailPage() {
                         })}
                       </time>
                     )}
+                    {showUpdatedDate && article.updated_at && (
+                      <time className="mono-text" dateTime={article.updated_at}>
+                        Updated{' '}
+                        {new Date(article.updated_at).toLocaleDateString(locale, {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </time>
+                    )}
+                    <span className="mono-text article-editorial-type">Technical Guide</span>
                   </div>
 
                   <h1>{article.title}</h1>
@@ -329,7 +363,7 @@ export default function ArticleDetailPage() {
                         decoding="async"
                       />
                       <div>
-                        <Link to={authorFilterHref} className="author-profile-link">
+                        <Link to={authorProfileHref} className="author-profile-link">
                           <strong>{article.author_name}</strong>
                         </Link>
                         {article.author_role && <small>{article.author_role}</small>}
@@ -501,11 +535,18 @@ export default function ArticleDetailPage() {
                     )}
 
                     <div className="article-author-footer">
+                      <Link className="article-author-all-link" to={authorProfileHref}>
+                        View full contributor profile <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
                       <Link className="article-author-all-link" to={authorFilterHref}>
                         {ui.articlePage.allByAuthor || 'Explore all articles by this author'}{' '}
                         <ArrowRight size={14} aria-hidden="true" />
                       </Link>
                     </div>
+                    <p className="article-editorial-disclaimer">
+                      Editorial note: Educational engineering guidance by Zentaro Technologies contributors; illustrative
+                      architectures are separated from confidential or client-specific project outcomes.
+                    </p>
 
                     {moreByAuthor.length > 0 && (
                       <div className="article-more-by-author">
