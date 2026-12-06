@@ -331,11 +331,11 @@ export function createApp() {
     }
     const cspDirectives = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://plausible.io https://www.googletagmanager.com",
+      "script-src 'self' 'unsafe-inline' https://plausible.io https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' https://plausible.io https://www.google-analytics.com https:",
+      "connect-src 'self' https://plausible.io https://www.google-analytics.com https://*.clarity.ms https://c.clarity.ms https:",
       "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
       "object-src 'none'",
       "base-uri 'self'",

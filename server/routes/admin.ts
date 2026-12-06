@@ -5,7 +5,8 @@ import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
 import { serverConfig } from '../config.ts'
-import { db } from '../db.ts'
+import { db, getAnalyticsSettings, pruneExpiredAnalytics, recordAdminAudit } from '../db.ts'
+import { buildAnalyticsWorkspaceData } from '../intelligence.ts'
 import { requireAdmin, requireRole, type AuthedRequest } from '../middleware.ts'
 import {
   countWords,
@@ -265,6 +266,14 @@ router.post('/articles', (req: AuthedRequest, res) => {
     .prepare(`${ARTICLE_SELECT_SQL} WHERE a.id = ?`)
     .get(articleId) as unknown as ArticleRow
 
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'article_create',
+    resourceType: 'article',
+    resourceId: articleId,
+    details: `${data.status}: ${data.title}`,
+  })
   res.status(201).json({ article: attachTags([created])[0] })
 })
 
@@ -344,10 +353,18 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
     .prepare(`${ARTICLE_SELECT_SQL} WHERE a.id = ?`)
     .get(id) as unknown as ArticleRow
 
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'article_update',
+    resourceType: 'article',
+    resourceId: id,
+    details: `${updated.status}: ${updated.title}`,
+  })
   res.json({ article: attachTags([updated])[0] })
 })
 
-router.patch('/articles/:id/status', (req, res) => {
+router.patch('/articles/:id/status', (req: AuthedRequest, res) => {
   const id = Number(req.params.id)
   const parsed = z.object({ status: z.enum(['draft', 'published', 'scheduled', 'unpublished']) }).safeParse(req.body)
   if (!parsed.success) {
@@ -372,16 +389,31 @@ router.patch('/articles/:id/status', (req, res) => {
     id,
   )
 
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'article_status_change',
+    resourceType: 'article',
+    resourceId: id,
+    details: `Status -> ${parsed.data.status}`,
+  })
   res.json({ ok: true, status: parsed.data.status, published_at: publishedAt })
 })
 
-router.delete('/articles/:id', requireRole('admin'), (req, res) => {
+router.delete('/articles/:id', requireRole('admin'), (req: AuthedRequest, res) => {
   const id = Number(req.params.id)
   const info = db.prepare('DELETE FROM articles WHERE id = ?').run(id)
   if (info.changes === 0) {
     res.status(404).json({ error: 'Article not found' })
     return
   }
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'article_delete',
+    resourceType: 'article',
+    resourceId: id,
+  })
   res.json({ ok: true })
 })
 
@@ -509,18 +541,25 @@ router.put('/authors/:id', (req, res) => {
   }
 })
 
-router.delete('/authors/:id', requireRole('admin'), (req, res) => {
+router.delete('/authors/:id', requireRole('admin'), (req: AuthedRequest, res) => {
   const id = Number(req.params.id)
   const info = db.prepare('DELETE FROM authors WHERE id = ?').run(id)
   if (info.changes === 0) {
     res.status(404).json({ error: 'Author not found' })
     return
   }
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'author_delete',
+    resourceType: 'author',
+    resourceId: id,
+  })
   res.json({ ok: true })
 })
 
 // Categories
-router.post('/categories', (req, res) => {
+router.post('/categories', (req: AuthedRequest, res) => {
   const parsed = z
     .object({
       name: z.string().trim().min(2).max(80),
@@ -540,9 +579,18 @@ router.post('/categories', (req, res) => {
     const result = db
       .prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)')
       .run(parsed.data.name, slug, parsed.data.description)
+    const id = Number(result.lastInsertRowid)
+    recordAdminAudit({
+      userId: req.user?.id,
+      userEmail: req.user?.email,
+      action: 'category_create',
+      resourceType: 'category',
+      resourceId: id,
+      details: parsed.data.name,
+    })
     res.status(201).json({
       category: {
-        id: Number(result.lastInsertRowid),
+        id,
         name: parsed.data.name,
         slug,
         description: parsed.data.description,
@@ -553,9 +601,16 @@ router.post('/categories', (req, res) => {
   }
 })
 
-router.delete('/categories/:id', requireRole('admin'), (req, res) => {
+router.delete('/categories/:id', requireRole('admin'), (req: AuthedRequest, res) => {
   const id = Number(req.params.id)
   db.prepare('DELETE FROM categories WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'category_delete',
+    resourceType: 'category',
+    resourceId: id,
+  })
   res.json({ ok: true })
 })
 
@@ -607,11 +662,19 @@ router.post('/media', (req: AuthedRequest, res) => {
       )
 
     const item = db.prepare('SELECT * FROM media WHERE id = ?').get(Number(result.lastInsertRowid))
+    recordAdminAudit({
+      userId: req.user?.id,
+      userEmail: req.user?.email,
+      action: 'media_upload',
+      resourceType: 'media',
+      resourceId: Number(result.lastInsertRowid),
+      details: file.originalname.slice(0, 120),
+    })
     res.status(201).json({ media: item })
   })
 })
 
-router.delete('/media/:id', requireRole('admin'), (req, res) => {
+router.delete('/media/:id', requireRole('admin'), (req: AuthedRequest, res) => {
   const id = Number(req.params.id)
   const item = db.prepare('SELECT filename FROM media WHERE id = ?').get(id) as { filename: string } | undefined
   if (!item) {
@@ -621,6 +684,14 @@ router.delete('/media/:id', requireRole('admin'), (req, res) => {
   const filePath = path.join(serverConfig.uploadDir, path.basename(item.filename))
   if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
   db.prepare('DELETE FROM media WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'media_delete',
+    resourceType: 'media',
+    resourceId: id,
+    details: item.filename,
+  })
   res.json({ ok: true })
 })
 
@@ -642,41 +713,143 @@ router.get('/privacy-requests', requireRole('admin'), (_req, res) => {
   res.json({ privacyRequests })
 })
 
-router.get('/analytics', requireRole('admin'), (_req, res) => {
-  const totalEvents = (db.prepare('SELECT COUNT(*) as c FROM analytics_events').get() as { c: number }).c
-  const last30DaysEvents = (
-    db
-      .prepare(`SELECT COUNT(*) as c FROM analytics_events WHERE created_at >= datetime('now', '-30 days')`)
-      .get() as { c: number }
-  ).c
-  const enquiryCount = (db.prepare('SELECT COUNT(*) as c FROM enquiries').get() as { c: number }).c
-  const byEvent = db
-    .prepare(
-      `SELECT event, COUNT(*) as count
-       FROM analytics_events
-       WHERE created_at >= datetime('now', '-30 days')
-       GROUP BY event
-       ORDER BY count DESC`,
-    )
-    .all()
-  const topPaths = db
-    .prepare(
-      `SELECT path, COUNT(*) as count
-       FROM analytics_events
-       WHERE event = 'page_view' AND created_at >= datetime('now', '-30 days')
-       GROUP BY path
-       ORDER BY count DESC
-       LIMIT 10`,
-    )
-    .all()
-
-  res.json({
-    totalEvents,
-    last30DaysEvents,
-    enquiryCount,
-    byEvent,
-    topPaths,
+router.get('/analytics', requireRole('admin'), (req, res) => {
+  const data = buildAnalyticsWorkspaceData({
+    range: String(req.query.range ?? '30d'),
+    path: String(req.query.path ?? ''),
+    capability: String(req.query.capability ?? ''),
+    device: String(req.query.device ?? ''),
+    country: String(req.query.country ?? ''),
+    channel: String(req.query.channel ?? ''),
   })
+  res.json(data)
+})
+
+router.get('/analytics/replays/:sessionId', requireRole('admin'), (req, res) => {
+  const sessionId = String(req.params.sessionId ?? '').trim()
+  const session = db
+    .prepare(
+      `SELECT session_id as sessionId, entry_path as entryPath, exit_path as exitPath,
+              page_count as pageCount, engaged_ms as engagedMs, max_scroll_pct as maxScrollPct,
+              converted, abandoned_enquiry as abandonedEnquiry,
+              country_code as country, region, city, geo_source as geoSource,
+              device_type as deviceType, browser, browser_version as browserVersion,
+              os, os_version as osVersion, screen_res as screenRes, viewport_res as viewportRes,
+              language, channel, referrer_domain as referrerDomain, started_at as startedAt, last_seen_at as lastSeenAt
+       FROM analytics_sessions WHERE session_id = ?`,
+    )
+    .get(sessionId) as Record<string, unknown> | undefined
+
+  if (!session) {
+    res.status(404).json({ error: 'Session recording not found' })
+    return
+  }
+
+  const replayRow = db
+    .prepare('SELECT frames_json, frame_count FROM analytics_replays WHERE session_id = ?')
+    .get(sessionId) as { frames_json: string; frame_count: number } | undefined
+
+  let frames: unknown[] = []
+  if (replayRow?.frames_json) {
+    try {
+      const parsed = JSON.parse(replayRow.frames_json)
+      if (Array.isArray(parsed)) frames = parsed
+    } catch {
+      frames = []
+    }
+  }
+
+  res.json({ session, frames })
+})
+
+router.patch('/analytics/settings', requireRole('admin'), (req: AuthedRequest, res) => {
+  const parsed = z
+    .object({
+      sessionReplayEnabled: z.boolean().optional(),
+      collectHeatmaps: z.boolean().optional(),
+      retentionDays: z.number().int().min(7).max(730).optional(),
+    })
+    .safeParse(req.body)
+
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid analytics settings payload' })
+    return
+  }
+
+  const current = getAnalyticsSettings()
+  const nextReplay = parsed.data.sessionReplayEnabled ?? current.sessionReplayEnabled
+  const nextHeatmaps = parsed.data.collectHeatmaps ?? current.collectHeatmaps
+  const nextRetention = parsed.data.retentionDays ?? current.retentionDays
+
+  db.prepare(
+    `UPDATE analytics_settings SET
+       session_replay_enabled = ?,
+       collect_heatmaps = ?,
+       retention_days = ?,
+       updated_by = ?,
+       updated_at = datetime('now')
+     WHERE id = 1`,
+  ).run(nextReplay ? 1 : 0, nextHeatmaps ? 1 : 0, nextRetention, req.user?.email ?? 'admin')
+
+  const pruned = pruneExpiredAnalytics(nextRetention)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'analytics_settings_update',
+    resourceType: 'analytics_settings',
+    resourceId: 1,
+    details: `replay=${nextReplay}, heatmaps=${nextHeatmaps}, retention=${nextRetention}d, pruned=${pruned}`,
+  })
+
+  res.json({ settings: getAnalyticsSettings(), prunedRecords: pruned })
+})
+
+router.post('/analytics/purge', requireRole('admin'), (req: AuthedRequest, res) => {
+  const parsed = z
+    .object({
+      scope: z.enum(['expired', 'all', 'replays']).default('expired'),
+    })
+    .safeParse(req.body)
+
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid purge request' })
+    return
+  }
+
+  let deleted = 0
+  if (parsed.data.scope === 'all') {
+    const r1 = db.prepare('DELETE FROM analytics_replays').run()
+    const r2 = db.prepare('DELETE FROM analytics_heatmaps').run()
+    const r3 = db.prepare('DELETE FROM analytics_events').run()
+    const r4 = db.prepare('DELETE FROM analytics_sessions').run()
+    deleted = Number(r1.changes || 0) + Number(r2.changes || 0) + Number(r3.changes || 0) + Number(r4.changes || 0)
+  } else if (parsed.data.scope === 'replays') {
+    const r1 = db.prepare('DELETE FROM analytics_replays').run()
+    deleted = Number(r1.changes || 0)
+  } else {
+    deleted = pruneExpiredAnalytics(getAnalyticsSettings().retentionDays)
+  }
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'analytics_purge',
+    resourceType: 'analytics',
+    details: `scope=${parsed.data.scope}, deleted=${deleted}`,
+  })
+  res.json({ ok: true, deletedRecords: deleted })
+})
+
+router.get('/audit-logs', requireRole('admin'), (_req, res) => {
+  const logs = db
+    .prepare(
+      `SELECT id, user_id, user_email, action, resource_type, resource_id, details, created_at
+       FROM admin_audit_logs
+       ORDER BY id DESC
+       LIMIT 150`,
+    )
+    .all()
+  res.json({ logs })
 })
 
 export default router

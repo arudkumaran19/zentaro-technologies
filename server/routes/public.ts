@@ -1,12 +1,22 @@
 import crypto from 'node:crypto'
 import { Router } from 'express'
 import { z } from 'zod'
-import { db } from '../db.ts'
+import { db, getAnalyticsSettings } from '../db.ts'
+import {
+  detectArticleSlugFromPath,
+  detectCapabilitySlugFromPath,
+  hashVisitorIp,
+  normalizePagePath,
+  parseUserAgent,
+  resolveChannel,
+  resolveCoarseGeo,
+  sanitizeText,
+} from '../intelligence.ts'
 import { createRateLimiter, isPrivilegedCmsRole, resolveSessionUser } from '../middleware.ts'
 
 const router = Router()
 const enquiryLimiter = createRateLimiter(8, 15 * 60 * 1000)
-const analyticsLimiter = createRateLimiter(120, 60 * 1000)
+const analyticsLimiter = createRateLimiter(240, 60 * 1000)
 
 function sanitizePlainField(input: string): string {
   return input
@@ -430,19 +440,112 @@ router.post('/enquiries', enquiryLimiter, (req, res) => {
   })
 })
 
+const ALLOWED_ANALYTICS_EVENTS = [
+  'page_view',
+  'page_leave',
+  'section_view',
+  'section_engage',
+  'scroll_depth',
+  'service_explore',
+  'cta_click',
+  'cta_hesitation',
+  'ui_click',
+  'dead_click',
+  'rage_click',
+  'nav_engagement',
+  'search_query',
+  'language_change',
+  'file_download',
+  'external_click',
+  'article_view',
+  'article_complete',
+  'article_related_click',
+  'contact_interaction',
+  'form_start',
+  'form_validation_error',
+  'form_abandon',
+  'enquiry_submit',
+] as const
+
 const analyticsEventSchema = z.object({
-  event: z.enum([
-    'page_view',
-    'service_explore',
-    'cta_click',
-    'enquiry_submit',
-    'contact_interaction',
-    'article_view',
-    'nav_engagement',
-  ]),
+  event: z.enum(ALLOWED_ANALYTICS_EVENTS),
   path: z.string().trim().min(1).max(180),
-  label: z.string().trim().max(100).optional().default(''),
+  label: z.string().trim().max(120).optional().default(''),
   category: z.string().trim().max(60).optional().default(''),
+  section: z.string().trim().max(80).optional().default(''),
+  targetSelector: z.string().trim().max(120).optional().default(''),
+  targetText: z.string().trim().max(100).optional().default(''),
+  capabilitySlug: z.string().trim().max(60).optional().default(''),
+  articleSlug: z.string().trim().max(120).optional().default(''),
+  searchQuery: z.string().trim().max(120).optional().default(''),
+  locale: z.string().trim().max(16).optional().default(''),
+  scrollPct: z.number().int().min(0).max(100).optional().default(0),
+  durationMs: z.number().int().min(0).max(3_600_000).optional().default(0),
+  xPct: z.number().min(0).max(100).nullable().optional(),
+  yPct: z.number().min(0).max(100).nullable().optional(),
+  isDeadClick: z.boolean().optional().default(false),
+  isRageClick: z.boolean().optional().default(false),
+  metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+})
+
+const replayFrameSchema = z.object({
+  t: z.number().int().min(0).max(86_400_000),
+  type: z.enum(['nav', 'scroll', 'click', 'rage_click', 'dead_click', 'hover', 'section', 'form_stage', 'resize', 'error']),
+  path: z.string().trim().max(180),
+  section: z.string().trim().max(80).optional().default(''),
+  label: z.string().trim().max(100).optional().default(''),
+  scrollY: z.number().int().min(0).max(100000).optional().default(0),
+  maxScrollY: z.number().int().min(0).max(100000).optional().default(0),
+  viewportW: z.number().int().min(0).max(10000).optional().default(0),
+  viewportH: z.number().int().min(0).max(10000).optional().default(0),
+  xPct: z.number().min(0).max(100).nullable().optional(),
+  yPct: z.number().min(0).max(100).nullable().optional(),
+  durationMs: z.number().int().min(0).max(3_600_000).optional().default(0),
+})
+
+const analyticsBatchSchema = z.object({
+  sessionId: z
+    .string()
+    .trim()
+    .min(8)
+    .max(80)
+    .regex(/^[a-zA-Z0-9_-]+$/),
+  visitorId: z
+    .string()
+    .trim()
+    .min(8)
+    .max(80)
+    .regex(/^[a-zA-Z0-9_-]+$/),
+  isReturning: z.boolean().optional().default(false),
+  sessionMeta: z
+    .object({
+      entryPath: z.string().trim().max(180).optional().default('/'),
+      currentPath: z.string().trim().max(180).optional().default('/'),
+      screenWidth: z.number().int().min(0).max(12000).optional().default(0),
+      screenHeight: z.number().int().min(0).max(12000).optional().default(0),
+      viewportWidth: z.number().int().min(0).max(12000).optional().default(0),
+      viewportHeight: z.number().int().min(0).max(12000).optional().default(0),
+      language: z.string().trim().max(32).optional().default(''),
+      timezone: z.string().trim().max(80).optional().default(''),
+      connectionType: z.string().trim().max(32).optional().default(''),
+      referrerDomain: z.string().trim().max(140).optional().default(''),
+      utmSource: z.string().trim().max(80).optional().default(''),
+      utmMedium: z.string().trim().max(80).optional().default(''),
+      utmCampaign: z.string().trim().max(100).optional().default(''),
+      engagedDeltaMs: z.number().int().min(0).max(300_000).optional().default(0),
+      maxScrollPct: z.number().int().min(0).max(100).optional().default(0),
+    })
+    .optional(),
+  events: z.array(analyticsEventSchema).max(40).optional().default([]),
+  replayFrames: z.array(replayFrameSchema).max(60).optional().default([]),
+})
+
+router.get('/analytics/config', (_req, res) => {
+  const settings = getAnalyticsSettings()
+  res.json({
+    sessionReplayEnabled: settings.sessionReplayEnabled,
+    collectHeatmaps: settings.collectHeatmaps,
+  })
 })
 
 router.post('/analytics', analyticsLimiter, (req, res) => {
@@ -451,14 +554,263 @@ router.post('/analytics', analyticsLimiter, (req, res) => {
     res.status(400).json({ error: 'Invalid analytics event' })
     return
   }
-  const cleanPath = parsed.data.path.split('?')[0].slice(0, 180) || '/'
-  db.prepare(`INSERT INTO analytics_events (event, path, label, category) VALUES (?, ?, ?, ?)`).run(
-    parsed.data.event,
+  const d = parsed.data
+  const cleanPath = normalizePagePath(d.path)
+  const capSlug = detectCapabilitySlugFromPath(cleanPath, d.capabilitySlug)
+  const artSlug = detectArticleSlugFromPath(cleanPath, d.articleSlug)
+  db.prepare(
+    `INSERT INTO analytics_events (
+       event, path, label, category, section, target_selector, target_text,
+       capability_slug, article_slug, search_query, locale, scroll_pct, duration_ms,
+       x_pct, y_pct, is_dead_click, is_rage_click
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    d.event,
     cleanPath,
-    sanitizePlainField(parsed.data.label),
-    sanitizePlainField(parsed.data.category),
+    sanitizeText(d.label, 120),
+    sanitizeText(d.category, 60),
+    sanitizeText(d.section, 80),
+    sanitizeText(d.targetSelector, 120),
+    sanitizeText(d.targetText, 100),
+    capSlug,
+    artSlug,
+    sanitizeText(d.searchQuery, 120),
+    sanitizeText(d.locale, 16),
+    d.scrollPct,
+    d.durationMs,
+    typeof d.xPct === 'number' ? d.xPct : null,
+    typeof d.yPct === 'number' ? d.yPct : null,
+    d.isDeadClick ? 1 : 0,
+    d.isRageClick ? 1 : 0,
   )
   res.status(202).json({ ok: true })
+})
+
+router.post('/analytics/batch', analyticsLimiter, (req, res) => {
+  const parsed = analyticsBatchSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid analytics batch payload' })
+    return
+  }
+
+  const { sessionId, visitorId, isReturning, sessionMeta, events, replayFrames } = parsed.data
+  const settings = getAnalyticsSettings()
+  const entryPath = normalizePagePath(sessionMeta?.entryPath || events[0]?.path || '/')
+  const currentPath = normalizePagePath(sessionMeta?.currentPath || events[events.length - 1]?.path || entryPath)
+  const ua = parseUserAgent(String(req.get('user-agent') ?? ''), sessionMeta?.screenWidth)
+  const geo = resolveCoarseGeo(req, sessionMeta?.timezone || '')
+  const refDomain = sanitizeText(sessionMeta?.referrerDomain, 140)
+  const utmSource = sanitizeText(sessionMeta?.utmSource, 80)
+  const utmMedium = sanitizeText(sessionMeta?.utmMedium, 80)
+  const utmCampaign = sanitizeText(sessionMeta?.utmCampaign, 100)
+  const channel = resolveChannel(refDomain, utmSource, utmMedium)
+  const screenRes =
+    sessionMeta && sessionMeta.screenWidth > 0 && sessionMeta.screenHeight > 0
+      ? `${sessionMeta.screenWidth}x${sessionMeta.screenHeight}`
+      : ''
+  const viewportRes =
+    sessionMeta && sessionMeta.viewportWidth > 0 && sessionMeta.viewportHeight > 0
+      ? `${sessionMeta.viewportWidth}x${sessionMeta.viewportHeight}`
+      : ''
+
+  const hasConversion = events.some((ev) => ev.event === 'enquiry_submit')
+  const hasAbandon = events.some((ev) => ev.event === 'form_abandon')
+  const pageViewCount = events.filter((ev) => ev.event === 'page_view').length
+  const maxEventScroll = events.reduce((m, ev) => Math.max(m, ev.scrollPct || 0), 0)
+  const maxScrollPct = Math.max(sessionMeta?.maxScrollPct || 0, maxEventScroll)
+  const engagedDeltaMs = Math.min(300_000, Math.max(0, sessionMeta?.engagedDeltaMs || 0))
+  const ipHash = hashVisitorIp(req)
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const vpBucket = ua.deviceType === 'mobile' ? 'mobile' : 'desktop'
+
+  db.exec('BEGIN')
+  try {
+    const existingSess = db
+      .prepare('SELECT session_id FROM analytics_sessions WHERE session_id = ?')
+      .get(sessionId) as { session_id: string } | undefined
+
+    if (!existingSess) {
+      db.prepare(
+        `INSERT INTO analytics_sessions (
+           session_id, visitor_id, is_returning, entry_path, exit_path, page_count, event_count,
+           engaged_ms, max_scroll_pct, converted, abandoned_enquiry,
+           country_code, region, city, geo_source,
+           device_type, browser, browser_version, os, os_version,
+           screen_res, viewport_res, language, timezone, connection_type,
+           referrer_domain, utm_source, utm_medium, utm_campaign, channel, ip_hash
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        sessionId,
+        visitorId,
+        isReturning ? 1 : 0,
+        entryPath,
+        currentPath,
+        Math.max(1, pageViewCount),
+        events.length,
+        engagedDeltaMs,
+        maxScrollPct,
+        hasConversion ? 1 : 0,
+        hasAbandon && !hasConversion ? 1 : 0,
+        geo.countryCode,
+        geo.region,
+        geo.city,
+        geo.geoSource,
+        ua.deviceType,
+        ua.browser,
+        ua.browserVersion,
+        ua.os,
+        ua.osVersion,
+        screenRes,
+        viewportRes,
+        sanitizeText(sessionMeta?.language, 32),
+        sanitizeText(sessionMeta?.timezone, 80),
+        sanitizeText(sessionMeta?.connectionType, 32),
+        refDomain,
+        utmSource,
+        utmMedium,
+        utmCampaign,
+        channel,
+        ipHash,
+      )
+    } else {
+      db.prepare(
+        `UPDATE analytics_sessions SET
+           exit_path = ?,
+           page_count = page_count + ?,
+           event_count = event_count + ?,
+           engaged_ms = engaged_ms + ?,
+           max_scroll_pct = MAX(max_scroll_pct, ?),
+           converted = CASE WHEN ? = 1 THEN 1 ELSE converted END,
+           abandoned_enquiry = CASE WHEN ? = 1 OR converted = 1 THEN 0 WHEN ? = 1 THEN 1 ELSE abandoned_enquiry END,
+           viewport_res = CASE WHEN ? != '' THEN ? ELSE viewport_res END,
+           last_seen_at = datetime('now')
+         WHERE session_id = ?`,
+      ).run(
+        currentPath,
+        pageViewCount,
+        events.length,
+        engagedDeltaMs,
+        maxScrollPct,
+        hasConversion ? 1 : 0,
+        hasConversion ? 1 : 0,
+        hasAbandon ? 1 : 0,
+        viewportRes,
+        viewportRes,
+        sessionId,
+      )
+    }
+
+    const recentDupCheck = db.prepare(
+      `SELECT id FROM analytics_events
+       WHERE session_id = ? AND event = ? AND path = ? AND created_at >= datetime('now', '-2 seconds')
+       LIMIT 1`,
+    )
+    const insertEventStmt = db.prepare(
+      `INSERT INTO analytics_events (
+         event, path, label, category, session_id, visitor_id, section,
+         target_selector, target_text, capability_slug, article_slug, search_query,
+         locale, scroll_pct, duration_ms, x_pct, y_pct, is_dead_click, is_rage_click, metadata_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    const upsertHeatmapStmt = db.prepare(
+      `INSERT INTO analytics_heatmaps (bucket_date, path, viewport_bucket, gx, gy, kind, hits)
+       VALUES (?, ?, ?, ?, ?, ?, 1)
+       ON CONFLICT (bucket_date, path, viewport_bucket, gx, gy, kind)
+       DO UPDATE SET hits = hits + 1`,
+    )
+
+    for (const ev of events) {
+      const cleanPath = normalizePagePath(ev.path)
+      if ((ev.event === 'page_view' || ev.event === 'article_view') && recentDupCheck.get(sessionId, ev.event, cleanPath)) {
+        continue
+      }
+      const capSlug = detectCapabilitySlugFromPath(cleanPath, ev.capabilitySlug)
+      const artSlug = detectArticleSlugFromPath(cleanPath, ev.articleSlug)
+      const safeMeta = ev.metadata ? JSON.stringify(ev.metadata).slice(0, 500) : '{}'
+      insertEventStmt.run(
+        ev.event,
+        cleanPath,
+        sanitizeText(ev.label, 120),
+        sanitizeText(ev.category, 60),
+        sessionId,
+        visitorId,
+        sanitizeText(ev.section, 80),
+        sanitizeText(ev.targetSelector, 120),
+        sanitizeText(ev.targetText, 100),
+        capSlug,
+        artSlug,
+        sanitizeText(ev.searchQuery, 120),
+        sanitizeText(ev.locale, 16),
+        ev.scrollPct,
+        ev.durationMs,
+        typeof ev.xPct === 'number' ? Math.round(ev.xPct * 10) / 10 : null,
+        typeof ev.yPct === 'number' ? Math.round(ev.yPct * 10) / 10 : null,
+        ev.isDeadClick ? 1 : 0,
+        ev.isRageClick ? 1 : 0,
+        safeMeta,
+      )
+
+      if (settings.collectHeatmaps && typeof ev.xPct === 'number' && typeof ev.yPct === 'number') {
+        const gx = Math.min(24, Math.max(0, Math.floor((ev.xPct / 100) * 25)))
+        const gy = Math.min(49, Math.max(0, Math.floor((ev.yPct / 100) * 50)))
+        if (ev.isRageClick || ev.event === 'rage_click') {
+          upsertHeatmapStmt.run(todayStr, cleanPath, vpBucket, gx, gy, 'rage')
+        } else if (ev.isDeadClick || ev.event === 'dead_click') {
+          upsertHeatmapStmt.run(todayStr, cleanPath, vpBucket, gx, gy, 'dead')
+        } else if (ev.event === 'cta_hesitation') {
+          upsertHeatmapStmt.run(todayStr, cleanPath, vpBucket, gx, gy, 'hover')
+        } else if (ev.event === 'ui_click' || ev.event === 'cta_click') {
+          upsertHeatmapStmt.run(todayStr, cleanPath, vpBucket, gx, gy, 'click')
+        }
+      }
+    }
+
+    if (settings.sessionReplayEnabled && replayFrames.length > 0) {
+      const existingReplay = db
+        .prepare('SELECT frames_json FROM analytics_replays WHERE session_id = ?')
+        .get(sessionId) as { frames_json: string } | undefined
+      let merged: Array<Record<string, unknown>> = []
+      if (existingReplay) {
+        try {
+          const parsedFrames = JSON.parse(existingReplay.frames_json)
+          if (Array.isArray(parsedFrames)) merged = parsedFrames
+        } catch {
+          merged = []
+        }
+      }
+      if (merged.length < 250) {
+        const sanitizedNew = replayFrames.slice(0, 250 - merged.length).map((f) => ({
+          t: f.t,
+          type: f.type,
+          path: normalizePagePath(f.path),
+          section: sanitizeText(f.section, 80),
+          label: sanitizeText(f.label, 100),
+          scrollY: f.scrollY,
+          maxScrollY: f.maxScrollY,
+          viewportW: f.viewportW,
+          viewportH: f.viewportH,
+          xPct: typeof f.xPct === 'number' ? Math.round(f.xPct * 10) / 10 : null,
+          yPct: typeof f.yPct === 'number' ? Math.round(f.yPct * 10) / 10 : null,
+          durationMs: f.durationMs,
+        }))
+        merged = merged.concat(sanitizedNew)
+        db.prepare(
+          `INSERT INTO analytics_replays (session_id, frames_json, frame_count, updated_at)
+           VALUES (?, ?, ?, datetime('now'))
+           ON CONFLICT(session_id) DO UPDATE SET
+             frames_json = excluded.frames_json,
+             frame_count = excluded.frame_count,
+             updated_at = datetime('now')`,
+        ).run(sessionId, JSON.stringify(merged), merged.length)
+      }
+    }
+
+    db.exec('COMMIT')
+    res.status(202).json({ ok: true })
+  } catch (err) {
+    db.exec('ROLLBACK')
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to record telemetry batch' })
+  }
 })
 
 const privacyRequestSchema = z.object({

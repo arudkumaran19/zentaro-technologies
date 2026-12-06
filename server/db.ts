@@ -138,6 +138,97 @@ CREATE TABLE IF NOT EXISTS analytics_events (
   path TEXT NOT NULL DEFAULT '/',
   label TEXT NOT NULL DEFAULT '',
   category TEXT NOT NULL DEFAULT '',
+  session_id TEXT NOT NULL DEFAULT '',
+  visitor_id TEXT NOT NULL DEFAULT '',
+  section TEXT NOT NULL DEFAULT '',
+  target_selector TEXT NOT NULL DEFAULT '',
+  target_text TEXT NOT NULL DEFAULT '',
+  capability_slug TEXT NOT NULL DEFAULT '',
+  article_slug TEXT NOT NULL DEFAULT '',
+  search_query TEXT NOT NULL DEFAULT '',
+  locale TEXT NOT NULL DEFAULT '',
+  scroll_pct INTEGER NOT NULL DEFAULT 0,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  x_pct REAL,
+  y_pct REAL,
+  is_dead_click INTEGER NOT NULL DEFAULT 0,
+  is_rage_click INTEGER NOT NULL DEFAULT 0,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS analytics_sessions (
+  session_id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  is_returning INTEGER NOT NULL DEFAULT 0,
+  entry_path TEXT NOT NULL DEFAULT '/',
+  exit_path TEXT NOT NULL DEFAULT '/',
+  page_count INTEGER NOT NULL DEFAULT 1,
+  event_count INTEGER NOT NULL DEFAULT 0,
+  engaged_ms INTEGER NOT NULL DEFAULT 0,
+  max_scroll_pct INTEGER NOT NULL DEFAULT 0,
+  converted INTEGER NOT NULL DEFAULT 0,
+  abandoned_enquiry INTEGER NOT NULL DEFAULT 0,
+  country_code TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  geo_source TEXT NOT NULL DEFAULT 'unknown',
+  device_type TEXT NOT NULL DEFAULT 'desktop',
+  browser TEXT NOT NULL DEFAULT '',
+  browser_version TEXT NOT NULL DEFAULT '',
+  os TEXT NOT NULL DEFAULT '',
+  os_version TEXT NOT NULL DEFAULT '',
+  screen_res TEXT NOT NULL DEFAULT '',
+  viewport_res TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT '',
+  timezone TEXT NOT NULL DEFAULT '',
+  connection_type TEXT NOT NULL DEFAULT '',
+  referrer_domain TEXT NOT NULL DEFAULT '',
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT 'direct',
+  ip_hash TEXT NOT NULL DEFAULT '',
+  started_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+  ended_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS analytics_heatmaps (
+  bucket_date TEXT NOT NULL,
+  path TEXT NOT NULL,
+  viewport_bucket TEXT NOT NULL DEFAULT 'desktop',
+  gx INTEGER NOT NULL,
+  gy INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'click',
+  hits INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (bucket_date, path, viewport_bucket, gx, gy, kind)
+);
+
+CREATE TABLE IF NOT EXISTS analytics_replays (
+  session_id TEXT PRIMARY KEY REFERENCES analytics_sessions(session_id) ON DELETE CASCADE,
+  frames_json TEXT NOT NULL DEFAULT '[]',
+  frame_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS analytics_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  session_replay_enabled INTEGER NOT NULL DEFAULT 1,
+  collect_heatmaps INTEGER NOT NULL DEFAULT 1,
+  retention_days INTEGER NOT NULL DEFAULT 90,
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER,
+  user_email TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  resource_type TEXT NOT NULL DEFAULT '',
+  resource_id TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -174,12 +265,111 @@ for (const alterSql of [
   `ALTER TABLE articles ADD COLUMN featured_image_position TEXT NOT NULL DEFAULT 'center center'`,
   `ALTER TABLE articles ADD COLUMN author_id INTEGER REFERENCES authors(id) ON DELETE SET NULL`,
   `ALTER TABLE articles ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE analytics_events ADD COLUMN session_id TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN visitor_id TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN section TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN target_selector TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN target_text TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN capability_slug TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN article_slug TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN search_query TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN locale TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analytics_events ADD COLUMN scroll_pct INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE analytics_events ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE analytics_events ADD COLUMN x_pct REAL`,
+  `ALTER TABLE analytics_events ADD COLUMN y_pct REAL`,
+  `ALTER TABLE analytics_events ADD COLUMN is_dead_click INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE analytics_events ADD COLUMN is_rage_click INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE analytics_events ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'`,
 ]) {
   try {
     db.exec(alterSql)
   } catch {
     // Column already exists
   }
+}
+
+db.exec(`
+CREATE INDEX IF NOT EXISTS idx_ae_created_at ON analytics_events(created_at);
+CREATE INDEX IF NOT EXISTS idx_ae_event_created ON analytics_events(event, created_at);
+CREATE INDEX IF NOT EXISTS idx_ae_path_created ON analytics_events(path, created_at);
+CREATE INDEX IF NOT EXISTS idx_ae_session ON analytics_events(session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_ae_capability ON analytics_events(capability_slug, created_at);
+CREATE INDEX IF NOT EXISTS idx_ae_article ON analytics_events(article_slug, created_at);
+CREATE INDEX IF NOT EXISTS idx_as_started ON analytics_sessions(started_at);
+CREATE INDEX IF NOT EXISTS idx_as_last_seen ON analytics_sessions(last_seen_at);
+CREATE INDEX IF NOT EXISTS idx_as_visitor ON analytics_sessions(visitor_id);
+CREATE INDEX IF NOT EXISTS idx_as_dims ON analytics_sessions(country_code, device_type, channel, started_at);
+CREATE INDEX IF NOT EXISTS idx_ah_lookup ON analytics_heatmaps(path, viewport_bucket, bucket_date);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_enquiries_created ON enquiries(created_at);
+`)
+
+export function recordAdminAudit(entry: {
+  userId?: number | null
+  userEmail?: string
+  action: string
+  resourceType: string
+  resourceId?: string | number
+  details?: string
+}) {
+  try {
+    db.prepare(
+      `INSERT INTO admin_audit_logs (user_id, user_email, action, resource_type, resource_id, details)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      entry.userId ?? null,
+      (entry.userEmail ?? '').slice(0, 180),
+      entry.action.slice(0, 80),
+      entry.resourceType.slice(0, 60),
+      String(entry.resourceId ?? '').slice(0, 80),
+      (entry.details ?? '').slice(0, 400),
+    )
+  } catch {
+    // Audit write must never break primary transaction flow
+  }
+}
+
+export function getAnalyticsSettings() {
+  db.prepare(
+    `INSERT OR IGNORE INTO analytics_settings (id, session_replay_enabled, collect_heatmaps, retention_days)
+     VALUES (1, 1, 1, 90)`,
+  ).run()
+  const row = db
+    .prepare(
+      `SELECT session_replay_enabled, collect_heatmaps, retention_days, updated_by, updated_at
+       FROM analytics_settings WHERE id = 1`,
+    )
+    .get() as {
+    session_replay_enabled: number
+    collect_heatmaps: number
+    retention_days: number
+    updated_by: string
+    updated_at: string
+  }
+  return {
+    sessionReplayEnabled: Boolean(row.session_replay_enabled),
+    collectHeatmaps: Boolean(row.collect_heatmaps),
+    retentionDays: row.retention_days,
+    updatedBy: row.updated_by,
+    updatedAt: row.updated_at,
+  }
+}
+
+export function pruneExpiredAnalytics(retentionDays: number): number {
+  const days = Math.max(7, Math.min(730, Math.floor(retentionDays)))
+  const cutoffModifier = `-${days} days`
+  const r1 = db.prepare(`DELETE FROM analytics_events WHERE created_at < datetime('now', ?)`).run(cutoffModifier)
+  const r2 = db
+    .prepare(`DELETE FROM analytics_sessions WHERE COALESCE(last_seen_at, started_at) < datetime('now', ?)`)
+    .run(cutoffModifier)
+  const r3 = db
+    .prepare(`DELETE FROM analytics_heatmaps WHERE bucket_date < date('now', ?)`)
+    .run(cutoffModifier)
+  const r4 = db
+    .prepare(`DELETE FROM admin_audit_logs WHERE created_at < datetime('now', '-365 days')`)
+    .run()
+  return Number(r1.changes || 0) + Number(r2.changes || 0) + Number(r3.changes || 0) + Number(r4.changes || 0)
 }
 
 export function seedDatabase() {
@@ -366,6 +556,8 @@ export function seedDatabase() {
   db.prepare(`UPDATE articles SET author_avatar = '/images/ravichandran-harini.webp' WHERE author_avatar = '/images/ravichandran-harini.png'`).run()
   db.prepare(`UPDATE articles SET author_avatar = '/images/arudkumaran-vengadeswaran.webp' WHERE author_avatar = '/images/arudkumaran-vengadeswaran.jpg'`).run()
   db.prepare(`UPDATE articles SET author_avatar = '/images/shehani-lakshika.webp' WHERE author_avatar = '/images/shehani-lakshika.png'`).run()
+  const settings = getAnalyticsSettings()
+  pruneExpiredAnalytics(settings.retentionDays)
 }
 
 seedDatabase()
