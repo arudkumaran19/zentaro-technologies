@@ -255,6 +255,43 @@ CREATE TABLE IF NOT EXISTS consent_audits (
   action TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS crawler_activity_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  bot_name TEXT NOT NULL,
+  bot_category TEXT NOT NULL,
+  path TEXT NOT NULL,
+  status_code INTEGER NOT NULL DEFAULT 200,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ai_visibility_checks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  platform TEXT NOT NULL,
+  question TEXT NOT NULL,
+  checked_at TEXT NOT NULL DEFAULT (date('now')),
+  mentioned INTEGER NOT NULL DEFAULT 0,
+  website_cited INTEGER NOT NULL DEFAULT 0,
+  competitors TEXT NOT NULL DEFAULT '',
+  description_accuracy TEXT NOT NULL DEFAULT 'not_applicable',
+  source_urls TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  recorded_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS search_console_metrics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  snapshot_date TEXT NOT NULL DEFAULT (date('now')),
+  query TEXT NOT NULL,
+  query_type TEXT NOT NULL DEFAULT 'non_branded',
+  page_path TEXT NOT NULL DEFAULT '/',
+  impressions INTEGER NOT NULL DEFAULT 0,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  avg_position REAL NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'gsc_manual',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `)
 
 for (const alterSql of [
@@ -303,6 +340,9 @@ CREATE INDEX IF NOT EXISTS idx_as_dims ON analytics_sessions(country_code, devic
 CREATE INDEX IF NOT EXISTS idx_ah_lookup ON analytics_heatmaps(path, viewport_bucket, bucket_date);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_enquiries_created ON enquiries(created_at);
+CREATE INDEX IF NOT EXISTS idx_crawler_created ON crawler_activity_logs(bot_name, created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_checks_date ON ai_visibility_checks(checked_at, platform);
+CREATE INDEX IF NOT EXISTS idx_gsc_date ON search_console_metrics(snapshot_date, query_type);
 `)
 
 export function recordAdminAudit(entry: {
