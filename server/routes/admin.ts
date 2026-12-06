@@ -6,7 +6,7 @@ import multer from 'multer'
 import { z } from 'zod'
 import { serverConfig } from '../config.ts'
 import { db, getAnalyticsSettings, pruneExpiredAnalytics, recordAdminAudit } from '../db.ts'
-import { buildAnalyticsWorkspaceData } from '../intelligence.ts'
+import { buildAiVisibilityData, buildAnalyticsWorkspaceData } from '../intelligence.ts'
 import { requireAdmin, requireRole, type AuthedRequest } from '../middleware.ts'
 import {
   countWords,
@@ -850,6 +850,168 @@ router.get('/audit-logs', requireRole('admin'), (_req, res) => {
     )
     .all()
   res.json({ logs })
+})
+
+const aiVisibilityCheckSchema = z.object({
+  platform: z.enum([
+    'ChatGPT Search',
+    'Google Gemini',
+    'Google AI Overviews',
+    'Perplexity',
+    'Microsoft Copilot',
+    'Claude',
+    'Other',
+  ]),
+  question: z.string().trim().min(5).max(320),
+  checkedAt: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  mentioned: z.boolean().default(false),
+  websiteCited: z.boolean().default(false),
+  competitors: z.string().trim().max(300).optional().default(''),
+  descriptionAccuracy: z
+    .enum(['accurate', 'partial', 'outdated', 'not_mentioned', 'not_applicable'])
+    .default('not_applicable'),
+  sourceUrls: z.string().trim().max(600).optional().default(''),
+  notes: z.string().trim().max(800).optional().default(''),
+})
+
+const searchMetricRowSchema = z.object({
+  snapshotDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  query: z.string().trim().min(1).max(240),
+  queryType: z.enum(['branded', 'non_branded']).default('non_branded'),
+  pagePath: z.string().trim().min(1).max(240).default('/'),
+  impressions: z.number().int().min(0).max(10_000_000),
+  clicks: z.number().int().min(0).max(10_000_000),
+  avgPosition: z.number().min(0).max(1000).default(0),
+  source: z.enum(['gsc_manual', 'gsc_csv', 'bing_manual', 'bing_csv']).default('gsc_manual'),
+})
+
+router.get('/ai-visibility', requireRole('admin'), (req, res) => {
+  const rawDays = Number(req.query.days ?? 30)
+  const days = Number.isFinite(rawDays) && rawDays >= 1 && rawDays <= 365 ? Math.round(rawDays) : 30
+  res.json(buildAiVisibilityData(days))
+})
+
+router.post('/ai-visibility/checks', requireRole('admin'), (req: AuthedRequest, res) => {
+  const parsed = aiVisibilityCheckSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid AI visibility check observation', issues: parsed.error.issues })
+    return
+  }
+
+  const d = parsed.data
+  const checkedAt = d.checkedAt || new Date().toISOString().slice(0, 10)
+  const result = db
+    .prepare(
+      `INSERT INTO ai_visibility_checks (
+         platform, question, checked_at, mentioned, website_cited,
+         competitors, description_accuracy, source_urls, notes, recorded_by
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      d.platform,
+      d.question,
+      checkedAt,
+      d.mentioned ? 1 : 0,
+      d.websiteCited ? 1 : 0,
+      d.competitors,
+      d.descriptionAccuracy,
+      d.sourceUrls,
+      d.notes,
+      req.user?.email ?? 'admin',
+    )
+
+  const checkId = Number(result.lastInsertRowid)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'ai_visibility_check_create',
+    resourceType: 'ai_visibility_check',
+    resourceId: checkId,
+    details: `platform=${d.platform}, mentioned=${d.mentioned}, cited=${d.websiteCited}`,
+  })
+
+  res.status(201).json({ id: checkId, ok: true })
+})
+
+router.delete('/ai-visibility/checks/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid check id' })
+    return
+  }
+
+  const result = db.prepare('DELETE FROM ai_visibility_checks WHERE id = ?').run(id)
+  if (!result.changes) {
+    res.status(404).json({ error: 'Observation record not found' })
+    return
+  }
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'ai_visibility_check_delete',
+    resourceType: 'ai_visibility_check',
+    resourceId: id,
+    details: 'Removed sampled AI visibility check',
+  })
+
+  res.json({ ok: true })
+})
+
+router.post('/ai-visibility/search-metrics', requireRole('admin'), (req: AuthedRequest, res) => {
+  const bodyObj = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>
+  const rawRows = Array.isArray(bodyObj.rows) ? bodyObj.rows : [req.body]
+  const parsed = z.array(searchMetricRowSchema).min(1).max(200).safeParse(rawRows)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid Search Console metric payload', issues: parsed.error.issues })
+    return
+  }
+
+  const today = new Date().toISOString().slice(0, 10)
+  const insertStmt = db.prepare(
+    `INSERT INTO search_console_metrics (
+       snapshot_date, query, query_type, page_path, impressions, clicks, avg_position, source
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+
+  db.exec('BEGIN')
+  let inserted = 0
+  try {
+    for (const r of parsed.data) {
+      insertStmt.run(
+        r.snapshotDate || today,
+        r.query,
+        r.queryType,
+        r.pagePath.startsWith('/') ? r.pagePath : `/${r.pagePath}`,
+        r.impressions,
+        r.clicks,
+        Math.round(r.avgPosition * 10) / 10,
+        r.source,
+      )
+      inserted += 1
+    }
+    db.exec('COMMIT')
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'search_metrics_import',
+    resourceType: 'search_console_metrics',
+    details: `rows=${inserted}`,
+  })
+
+  res.status(201).json({ ok: true, inserted })
 })
 
 export default router
