@@ -461,6 +461,30 @@ test('CMS RBAC blocks non-privileged roles and restricts admin-only operations',
   })
   assert.equal(editorEnquiriesRes.status, 403)
 
+  const editorAnalyticsRes = await fetch(`${baseUrl}/api/admin/analytics`, {
+    headers: { Cookie: editorCookie },
+  })
+  assert.equal(editorAnalyticsRes.status, 403)
+
+  const editorSettingsRes = await fetch(`${baseUrl}/api/admin/analytics/settings`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: editorCookie },
+    body: JSON.stringify({ retentionDays: 90 }),
+  })
+  assert.equal(editorSettingsRes.status, 403)
+
+  const editorPurgeRes = await fetch(`${baseUrl}/api/admin/analytics/purge`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: editorCookie },
+    body: JSON.stringify({ scope: 'expired' }),
+  })
+  assert.equal(editorPurgeRes.status, 403)
+
+  const editorAuditRes = await fetch(`${baseUrl}/api/admin/audit-logs`, {
+    headers: { Cookie: editorCookie },
+  })
+  assert.equal(editorAuditRes.status, 403)
+
   // Logout invalidates editor session immediately
   await fetch(`${baseUrl}/api/auth/logout`, {
     method: 'POST',
@@ -470,4 +494,203 @@ test('CMS RBAC blocks non-privileged roles and restricts admin-only operations',
     headers: { Cookie: editorCookie },
   })
   assert.equal(postLogoutRes.status, 401)
+})
+
+test('Analytics intelligence batch ingestion, replay, governance & privacy', async () => {
+  const cfgRes = await fetch(`${baseUrl}/api/analytics/config`)
+  assert.equal(cfgRes.status, 200)
+  const cfgData = (await cfgRes.json()) as {
+    sessionReplayEnabled: boolean
+    collectHeatmaps: boolean
+  }
+  assert.equal(cfgData.sessionReplayEnabled, true)
+  assert.equal(cfgData.collectHeatmaps, true)
+
+  const sessionId = 'test_sess_intel_001'
+  const visitorId = 'test_vis_intel_001'
+
+  const batchRes = await fetch(`${baseUrl}/api/analytics/batch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+    },
+    body: JSON.stringify({
+      visitorId,
+      sessionId,
+      isReturning: false,
+      sessionMeta: {
+        entryPath: '/',
+        currentPath: '/services/ai-systems',
+        referrerDomain: 'linkedin.com',
+        utmSource: 'linkedin',
+        utmMedium: 'social',
+        utmCampaign: 'q4_enterprise',
+        screenWidth: 1440,
+        screenHeight: 900,
+        viewportWidth: 1440,
+        viewportHeight: 820,
+        language: 'en-US',
+        timezone: 'Asia/Colombo',
+        connectionType: '4g',
+        engagedDeltaMs: 24500,
+        maxScrollPct: 85,
+      },
+      events: [
+        {
+          event: 'page_view',
+          path: '/',
+          label: 'home',
+          category: 'navigation',
+        },
+        {
+          event: 'service_explore',
+          path: '/services/ai-systems',
+          label: 'ai-systems',
+          capabilitySlug: 'ai-systems',
+          category: 'service',
+          durationMs: 12000,
+        },
+        {
+          event: 'ui_click',
+          path: '/',
+          label: 'hero_card',
+          section: 'capabilities',
+          xPct: 36,
+          yPct: 28,
+        },
+        {
+          event: 'rage_click',
+          path: '/',
+          label: 'hero_card',
+          section: 'capabilities',
+          xPct: 36,
+          yPct: 28,
+          isRageClick: true,
+        },
+        {
+          event: 'search_query',
+          path: '/',
+          label: 'cybersecurity',
+          searchQuery: 'cybersecurity',
+          category: 'navbar_search',
+        },
+        {
+          event: 'form_start',
+          path: '/',
+          label: 'project_enquiry',
+          section: 'contact',
+          category: 'enquiry',
+        },
+        {
+          event: 'enquiry_submit',
+          path: '/',
+          label: 'AI & Intelligent Systems',
+          capabilitySlug: 'ai-systems',
+          category: 'enquiry',
+        },
+      ],
+      replayFrames: [
+        {
+          t: 0,
+          type: 'nav',
+          path: '/',
+          section: 'top',
+          label: 'entry',
+          scrollY: 0,
+          maxScrollY: 4200,
+          viewportW: 1440,
+          viewportH: 900,
+          xPct: null,
+          yPct: null,
+          durationMs: 0,
+        },
+        {
+          t: 4200,
+          type: 'click',
+          path: '/',
+          section: 'capabilities',
+          label: 'button:Discuss AI',
+          scrollY: 1280,
+          maxScrollY: 4200,
+          viewportW: 1440,
+          viewportH: 900,
+          xPct: 42,
+          yPct: 54,
+          durationMs: 0,
+        },
+      ],
+    }),
+  })
+  assert.equal(batchRes.status, 202)
+  const batchBody = (await batchRes.json()) as { ok: boolean }
+  assert.equal(batchBody.ok, true)
+
+  // Admin logs in and reads filtered analytics workspace
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(adminLogin.status, 200)
+  const adminSessionCookie = (adminLogin.headers.get('set-cookie') ?? '').split(';')[0]
+  assert.ok(adminSessionCookie)
+
+  const analyticsRes = await fetch(`${baseUrl}/api/admin/analytics?range=30d&device=desktop`, {
+    headers: { Cookie: adminSessionCookie },
+  })
+  assert.equal(analyticsRes.status, 200)
+  const workspace = (await analyticsRes.json()) as {
+    overview: { uniqueVisitors: number; convertedSessions: number }
+    visitors: { countries: Array<{ geoSource: string }>; channels: Array<{ label: string }> }
+    behaviour: {
+      heatmap: { cells: Array<{ kind: string; hits: number }> }
+      searchQueries: Array<{ query: string; count: number }>
+    }
+    capabilities: Array<{ slug: string; explorations: number; enquiriesCount: number }>
+    intelligence: Array<{ basis: string; title: string }>
+    replays: Array<{ sessionId: string }>
+  }
+
+  assert.ok(workspace.overview.uniqueVisitors >= 1)
+  assert.ok(workspace.overview.convertedSessions >= 1)
+  assert.ok(workspace.behaviour.searchQueries.some((q) => q.query === 'cybersecurity'))
+  assert.ok(workspace.behaviour.heatmap.cells.some((c) => c.kind === 'rage' && c.hits >= 1))
+  const aiCap = workspace.capabilities.find((c) => c.slug === 'ai-systems')
+  assert.ok(aiCap && aiCap.explorations >= 1 && aiCap.enquiriesCount >= 1)
+  assert.ok(workspace.intelligence.length >= 1)
+  assert.ok(!JSON.stringify(workspace).includes('127.0.0.1'))
+
+  // Fetch privacy-masked replay timeline
+  const replayRes = await fetch(`${baseUrl}/api/admin/analytics/replays/${sessionId}`, {
+    headers: { Cookie: adminSessionCookie },
+  })
+  assert.equal(replayRes.status, 200)
+  const replayData = (await replayRes.json()) as { frames: Array<{ type: string; label: string }> }
+  assert.equal(replayData.frames.length, 2)
+
+  // Update analytics governance settings & purge replays
+  const updateSettingsRes = await fetch(`${baseUrl}/api/admin/analytics/settings`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: adminSessionCookie },
+    body: JSON.stringify({ sessionReplayEnabled: false, retentionDays: 90 }),
+  })
+  assert.equal(updateSettingsRes.status, 200)
+
+  const purgeRes = await fetch(`${baseUrl}/api/admin/analytics/purge`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminSessionCookie },
+    body: JSON.stringify({ scope: 'replays' }),
+  })
+  assert.equal(purgeRes.status, 200)
+  const purgeBody = (await purgeRes.json()) as { ok: boolean; deletedRecords: number }
+  assert.equal(purgeBody.ok, true)
+  assert.ok(purgeBody.deletedRecords >= 1)
+
+  const auditRes = await fetch(`${baseUrl}/api/admin/audit-logs`, {
+    headers: { Cookie: adminSessionCookie },
+  })
+  assert.equal(auditRes.status, 200)
+  const auditBody = (await auditRes.json()) as { logs: Array<{ action: string }> }
+  assert.ok(auditBody.logs.some((l) => l.action === 'analytics_purge'))
 })
