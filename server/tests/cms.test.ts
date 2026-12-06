@@ -884,3 +884,55 @@ test('GEO/AEO discovery files, crawler telemetry, AI referral attribution & AI V
   })
   assert.equal(delChk.status, 200)
 })
+
+test('Security hardening: blocks cross-origin mutations and strips unsafe asset/canonical URLs', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(loginRes.status, 200)
+  const adminSess = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+  assert.ok(adminSess)
+
+  // Cross-origin CSRF attempt on authenticated mutation is rejected with 403
+  const csrfRes = await fetch(`${baseUrl}/api/admin/ai-visibility/checks`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: adminSess,
+      Origin: 'https://malicious.example.com',
+    },
+    body: JSON.stringify({
+      platform: 'ChatGPT Search',
+      question: 'Should CSRF cross-origin POST fail cleanly?',
+    }),
+  })
+  assert.equal(csrfRes.status, 403)
+
+  // Unsafe javascript: scheme in featured_image_url / canonical_url / gallery is stripped cleanly
+  const xssArticleRes = await fetch(`${baseUrl}/api/admin/articles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminSess },
+    body: JSON.stringify({
+      title: 'Security Sanitation Test Entry',
+      excerpt: 'Testing strict URL protocol sanitization for editorial metadata.',
+      content_html: '<p>Clean article content body validated cleanly for security check.</p>',
+      status: 'draft',
+      featured_image_url: 'javascript:alert(1)',
+      canonical_url: 'javascript:alert(2)',
+      author_name: 'Zentaro Engineering Team',
+    }),
+  })
+  assert.equal(xssArticleRes.status, 201)
+  const created = (await xssArticleRes.json()) as {
+    article: { id: number; featured_image_url: string; canonical_url: string }
+  }
+  assert.equal(created.article.featured_image_url, '')
+  assert.equal(created.article.canonical_url, '')
+
+  await fetch(`${baseUrl}/api/admin/articles/${created.article.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+})
