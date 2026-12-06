@@ -19,7 +19,7 @@ export const serverConfig = {
   trustProxy: isProduction || process.env.TRUST_PROXY === 'true',
   forceHttps: isProduction && process.env.FORCE_HTTPS !== 'false',
   publicSiteUrl: (process.env.PUBLIC_SITE_URL ?? '').trim().replace(/\/+$/, ''),
-  canonicalDomain: 'https://zentarotechnologies.com',
+  canonicalDomain: 'https://zentarotechs.com',
   dbPath: path.resolve(process.cwd(), process.env.DB_PATH ?? 'server/data/zentaro.db'),
   uploadDir: path.resolve(process.cwd(), process.env.UPLOAD_DIR ?? 'server/uploads'),
   sessionSecret:
