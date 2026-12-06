@@ -34,7 +34,7 @@ import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
 import { recordReplayFormStage, trackEvent } from '../lib/analytics'
 import { EASE_EDITORIAL, EASE_UI, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
-import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebsiteJsonLd, useSeoMeta } from '../lib/seo'
+import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebPageJsonLd, buildWebsiteJsonLd, useSeoMeta } from '../lib/seo'
 
 const HeroScene = lazy(() => import('../components/three/HeroScene'))
 
@@ -146,9 +146,21 @@ export default function HomePage({
         description: ui.seo.homeDescription,
         email: site.contactEmail,
         sameAs: leadership.map((p) => p.linkedin).filter((href): href is string => Boolean(href)),
+        founders: leadership.map((p) => ({
+          name: p.name,
+          role: p.role,
+          linkedin: p.linkedin,
+          focus: p.focus,
+        })),
       }),
       buildWebsiteJsonLd({
         description: ui.seo.homeDescription,
+        inLanguage: locale,
+      }),
+      buildWebPageJsonLd({
+        title: ui.seo.homeTitle,
+        description: ui.seo.homeDescription,
+        path: localizePath('/'),
         inLanguage: locale,
       }),
       buildFaqJsonLd(faqs),
