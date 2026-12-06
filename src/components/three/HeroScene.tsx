@@ -95,6 +95,7 @@ interface RuntimeNode {
 }
 
 interface RuntimeSlot {
+  roleKind: 'capability' | 'principle'
   side: number
   yo: number
   band: number
@@ -106,6 +107,7 @@ interface RuntimeSlot {
   path: SVGPathElement
   node: RuntimeNode | null
   freeAt: number
+  lastSwapAt: number
   w: number
   h: number
   kx: number
@@ -314,24 +316,6 @@ vec3 evalLowerMarkLinear(vec2 px) {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
   return t * t * (3 - 2 * t)
-}
-
-function segmentsCross(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  cx: number,
-  cy: number,
-  dx: number,
-  dy: number,
-): boolean {
-  const ccw = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) =>
-    (ry - py) * (qx - px) > (qy - py) * (rx - px)
-  return (
-    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
-    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
-  )
 }
 
 function damp(a: number, b: number, lambda: number, dt: number): number {
@@ -771,7 +755,7 @@ export default function HeroScene({
       nodes.push(nd)
     })
 
-    // ---- Label slots (desktop left/right + compact top/bottom 2-column grids) ----
+    // ---- Label slots: strictly 4 simultaneous labels (2 Capabilities on globe sides + 2 Philosophies on orbital rings) ----
     const SLOTS: RuntimeSlot[] = []
     const PSLOTS: RuntimeSlot[] = []
     let hov: RuntimeNode | null = null
@@ -779,6 +763,13 @@ export default function HeroScene({
     let labelHoveredNode: RuntimeNode | null = null
     let tscale = 1
     let lastCardKey = ''
+    let capCycle = 0
+    let philCycle = 0
+    let lastCapCycleAt = performance.now()
+    let lastPhilCycleAt = performance.now()
+
+    const capNodes = nodes.filter((n) => !n.ph)
+    const philNodes = nodes.filter((n) => n.ph)
 
     const syncSeedContent = () => {
       const { capabilitySeeds: caps, principleSeeds: princs, copySeed: copy } = seedRef.current
@@ -822,10 +813,10 @@ export default function HeroScene({
       if (!disposed) renderer.render(scene, camera)
     }
 
-    const mkSlot = (side: number, yo: number, cls: string): RuntimeSlot => {
+    const mkSlot = (roleKind: 'capability' | 'principle', side: number, yo: number, cls: string): RuntimeSlot => {
       const el = document.createElement('button')
       el.type = 'button'
-      el.className = `hero-sculpt-lab ${cls}`
+      el.className = `hero-sculpt-lab ${cls}${roleKind === 'principle' ? ' ph' : ''}`
       el.tabIndex = -1
       el.setAttribute('aria-hidden', 'true')
       const kEl = document.createElement('span')
@@ -838,6 +829,7 @@ export default function HeroScene({
       leadersEl.appendChild(path)
 
       const slot: RuntimeSlot = {
+        roleKind,
         side,
         yo,
         band: 0,
@@ -849,6 +841,7 @@ export default function HeroScene({
         path,
         node: null,
         freeAt: 0,
+        lastSwapAt: 0,
         w: 0,
         h: 0,
         kx: 0,
@@ -870,22 +863,24 @@ export default function HeroScene({
       return slot
     }
 
-    const SLOT_Y = [-0.56, 0.02, 0.62]
-    ;[-1, 1].forEach((side) => {
-      SLOT_Y.forEach((y) => {
-        SLOTS.push(mkSlot(side, y, side < 0 ? 'l' : 'r'))
-      })
-    })
-    ;[-1, 1].forEach((band) => {
-      ;[-1, 1].forEach((side) => {
-        ;[0, 1].forEach((row) => {
-          const sl = mkSlot(side, 0, side < 0 ? 'l' : 'r')
-          sl.band = band
-          sl.row = row
-          PSLOTS.push(sl)
-        })
-      })
-    })
+    // Desktop: 2 capability slots flanking the 3D globe equator + 2 philosophy slots around outer orbital rings
+    SLOTS.push(
+      mkSlot('capability', -1, 0.14, 'l'),
+      mkSlot('capability', 1, -0.14, 'r'),
+      mkSlot('principle', -1, -0.74, 'l'),
+      mkSlot('principle', 1, 0.74, 'r'),
+    )
+
+    // Compact / mobile: single clean row above + single row below (2 capabilities + 2 philosophies)
+    const cpTop = mkSlot('capability', -1, 0, 'l')
+    cpTop.band = -1
+    const cpBot = mkSlot('capability', 1, 0, 'r')
+    cpBot.band = 1
+    const phTop = mkSlot('principle', 1, 0, 'r')
+    phTop.band = -1
+    const phBot = mkSlot('principle', -1, 0, 'l')
+    phBot.band = 1
+    PSLOTS.push(cpTop, cpBot, phTop, phBot)
 
     syncSeedContent()
 
@@ -917,12 +912,25 @@ export default function HeroScene({
 
     const assignSlot = (sl: RuntimeSlot, n: RuntimeNode, now: number) => {
       const copy = seedRef.current.copySeed
+      const changed = sl.node !== n
+      if (sl.node && sl.node !== n) {
+        if (labelHoveredNode === sl.node) labelHoveredNode = null
+        if (sl.node.slot === sl) sl.node.slot = null
+      }
       sl.node = n
       n.slot = sl
       sl.kEl.textContent = n.ph ? copy.principleKicker : copy.capabilityKicker
       sl.nEl.textContent = n.name
       sl.el.classList.toggle('ph', n.ph)
+      sl.el.classList.toggle('l', sl.side < 0)
+      sl.el.classList.toggle('r', sl.side > 0)
       sl.path.setAttribute('stroke', n.ph ? '#d8bc94' : '#7aa2ff')
+      if (changed && sl.lastSwapAt > 0 && now - sl.lastSwapAt > 600) {
+        sl.el.classList.remove('is-changing')
+        void sl.el.offsetWidth
+        sl.el.classList.add('is-changing')
+      }
+      if (changed) sl.lastSwapAt = now
       measureSlot(sl)
       sl.el.style.opacity = '1'
       sl.el.style.pointerEvents = 'auto'
@@ -935,15 +943,18 @@ export default function HeroScene({
     const releaseSlot = (sl: RuntimeSlot, now: number) => {
       if (sl.node) {
         if (labelHoveredNode === sl.node) labelHoveredNode = null
-        sl.node.slot = null
+        if (sl.node.slot === sl) sl.node.slot = null
       }
       sl.node = null
-      sl.freeAt = now + 520
+      sl.freeAt = now
+      sl.el.classList.remove('is-changing')
       sl.el.style.opacity = '0'
       sl.el.style.pointerEvents = 'none'
+      sl.el.style.transform = 'translate3d(0px, 0px, 0px)'
       sl.el.tabIndex = -1
       sl.el.setAttribute('aria-hidden', 'true')
       sl.path.style.opacity = '0'
+      sl.path.setAttribute('d', '')
     }
 
     const placeSlot = (sl: RuntimeSlot, n: RuntimeNode, kx: number, ys: number, w: number, pad = 10) => {
@@ -953,12 +964,37 @@ export default function HeroScene({
       const top = ys - 5 - sl.h
       sl.kx = kx
       sl.ys = ys
-      sl.el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
+      sl.el.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`
       const endx = sl.side > 0 ? Math.min(w - edge, left + sl.w + 2) : Math.max(edge, left - 2)
       sl.path.setAttribute(
         'd',
         `M${n.ax.toFixed(1)} ${n.ay.toFixed(1)} L${kx.toFixed(1)} ${ys.toFixed(1)} L${endx.toFixed(1)} ${ys.toFixed(1)}`,
       )
+    }
+
+    const selectCapabilityPair = (): [RuntimeNode, RuntimeNode] => {
+      const frontLeft = capNodes.filter((n) => n.f > 0.04 && n.vx < 0)
+      const frontRight = capNodes.filter((n) => n.f > 0.04 && n.vx >= 0)
+      const ordered = Array.from({ length: capNodes.length }, (_, k) => capNodes[(capCycle + k) % capNodes.length])
+
+      const pickFrom = (pool: RuntimeNode[], exclude?: RuntimeNode): RuntimeNode | undefined =>
+        ordered.find((n) => n !== exclude && pool.includes(n)) ?? pool.find((n) => n !== exclude)
+
+      let leftNode = pickFrom(frontLeft) ?? pickFrom(capNodes)
+      let rightNode = pickFrom(frontRight, leftNode) ?? pickFrom(capNodes, leftNode)
+      if (!leftNode) leftNode = capNodes[0]
+      if (!rightNode) rightNode = capNodes[1] ?? capNodes[0]
+      if (leftNode.vx > rightNode.vx) {
+        return [rightNode, leftNode]
+      }
+      return [leftNode, rightNode]
+    }
+
+    const selectPrinciplePair = (): [RuntimeNode, RuntimeNode] => {
+      const a = philNodes[philCycle % philNodes.length]
+      const b = philNodes[(philCycle + 2) % philNodes.length] ?? philNodes[(philCycle + 1) % philNodes.length]
+      if (a.vy <= b.vy) return [a, b]
+      return [b, a]
     }
 
     // ---- Ambient datum coordinate field ----
@@ -1217,131 +1253,85 @@ export default function HeroScene({
         n.zz = Math.hypot(n.vx / (0.7 * Rg), n.vy / (0.5 * Rg))
       })
 
+      if (!staticModeRef.current && !pinned && !hov && !labelHoveredNode) {
+        if (now - lastCapCycleAt >= 5600) {
+          capCycle = (capCycle + 1) % capCount
+          lastCapCycleAt = now
+        }
+        if (now - lastPhilCycleAt >= 6400) {
+          philCycle = (philCycle + 1) % ORBITS.length
+          lastPhilCycleAt = now
+        }
+      }
+
       let maxW = 0
       SLOTS.concat(PSLOTS).forEach((sl) => {
         if (sl.w > maxW) maxW = sl.w
       })
-      const compact = w < 560 || Math.min(w - (cx0 + 2.15 * Rg), cx0 - 2.15 * Rg) - 16 < maxW
+      const compact = w < 580 || Math.min(w - (cx0 + 2.05 * Rg), cx0 - 2.05 * Rg) - 14 < Math.max(115, maxW)
       rootEl.dataset.compact = compact ? '1' : '0'
 
+      const [capLeftNode, capRightNode] = selectCapabilityPair()
+      const [philUpperNode, philLowerNode] = selectPrinciplePair()
+
       if (compact) {
-        SLOTS.forEach((sl) => {
-          if (sl.node) releaseSlot(sl, now)
-        })
-        const gap = w < 460 ? 8 : 12
-        const edge = w < 460 ? 6 : 8
-        const colLimit = Math.max(88, Math.floor((w - 3 * edge - 14) / 2))
-        const bottomReserve = w < 520 ? 44 : 34
-        const ringEdge = Math.min(h * 0.23, 1.35 * Rg + Math.max(8, Math.round(h * 0.018)))
-        PSLOTS.forEach((sl) => {
-          const ww = Math.min(colLimit, sl.node ? sl.el.offsetWidth || sl.w : maxW)
-          const hh = sl.node ? sl.el.offsetHeight || sl.h : sl.h || 30
-          const step = hh + gap
-          sl.ys = sl.band < 0 ? cy0 - ringEdge - sl.row * step : cy0 + ringEdge + hh + sl.row * step
-          sl.kx = sl.side < 0 ? edge + ww + 8 : w - edge - ww - 8
-          sl.fit = (sl.band < 0 ? sl.ys - 4 - hh >= edge : sl.ys <= h - bottomReserve) && 2 * edge + 14 <= w
-        })
-        PSLOTS.forEach((sl) => {
-          const n = sl.node
-          if (
-            n &&
-            !(
-              sl.fit &&
-              n.f > 0.06 &&
-              n.zz > 0.9 &&
-              n.vx * sl.side > -0.05 * Rg &&
-              (sl.band < 0 ? n.vy < 0.2 * Rg : n.vy > -0.2 * Rg)
-            )
-          ) {
-            releaseSlot(sl, now)
-          }
-        })
-        PSLOTS.forEach((a) => {
-          PSLOTS.forEach((b) => {
-            if (!a.node || !b.node || a === b) return
-            if (segmentsCross(a.node.ax, a.node.ay, a.kx, a.ys, b.node.ax, b.node.ay, b.kx, b.ys)) {
-              releaseSlot(a.node.f < b.node.f ? a : b, now)
-            }
-          })
-        })
-        const pc = nodes
-          .filter((n) => !n.slot && n.f > 0.22 && n.zz > 1.05)
-          .sort((a, b) => b.f - a.f)
-        pc.forEach((n) => {
-          const band = n.vy < 0 ? -1 : 1
-          const side = n.vx < 0 ? -1 : 1
-          let bestS: RuntimeSlot | null = null
-          let bd = 1e9
-          PSLOTS.forEach((sl) => {
-            if (!sl.fit || sl.node || now < sl.freeAt || sl.band !== band || sl.side !== side) return
-            let ok = true
-            PSLOTS.forEach((o) => {
-              if (o.node && segmentsCross(n.ax, n.ay, sl.kx, sl.ys, o.node.ax, o.node.ay, o.kx, o.ys)) ok = false
-            })
-            const d = Math.hypot(sl.kx - n.ax, sl.ys - n.ay)
-            if (ok && d < bd) {
-              bd = d
-              bestS = sl
-            }
-          })
-          if (bestS) assignSlot(bestS, n, now)
-        })
+        SLOTS.forEach((sl) => releaseSlot(sl, now))
+        const edge = w < 420 ? 6 : 10
+        const colLimit = Math.max(96, Math.floor((w - 3 * edge - 14) / 2))
+        const bottomReserve = w < 520 ? 34 : 30
+        const ringEdge = Math.min(h * 0.25, 1.32 * Rg + Math.max(6, Math.round(h * 0.015)))
+
+        const [slotCapTopLeft, slotCapBotRight, slotPhilTopRight, slotPhilBotLeft] = PSLOTS
+        // Assign upper vs lower capability based on vertical balance so leaders stay crisp
+        const capUpper = capLeftNode.vy <= capRightNode.vy ? capLeftNode : capRightNode
+        const capLower = capUpper === capLeftNode ? capRightNode : capLeftNode
+        slotCapTopLeft.side = -1
+        slotCapBotRight.side = 1
+        slotPhilTopRight.side = 1
+        slotPhilBotLeft.side = -1
+
+        assignSlot(slotCapTopLeft, capUpper, now)
+        assignSlot(slotCapBotRight, capLower, now)
+        assignSlot(slotPhilTopRight, philUpperNode, now)
+        assignSlot(slotPhilBotLeft, philLowerNode, now)
+
         PSLOTS.forEach((sl) => {
           const n = sl.node
           if (!n) return
           sl.w = Math.min(colLimit, sl.el.offsetWidth || sl.w)
-          sl.h = sl.el.offsetHeight || sl.h
-          const step = sl.h + gap
-          const ys = sl.band < 0 ? cy0 - ringEdge - sl.row * step : cy0 + ringEdge + sl.h + sl.row * step
+          sl.h = sl.el.offsetHeight || sl.h || 28
+          const ysRaw = sl.band < 0 ? cy0 - ringEdge : cy0 + ringEdge + sl.h
+          const ys = sl.band < 0 ? Math.max(edge + sl.h + 4, ysRaw) : Math.min(h - bottomReserve, ysRaw)
           const kx = sl.side < 0 ? edge + sl.w + 8 : w - edge - sl.w - 8
-          placeSlot(sl, n, kx, ys, w, 8)
+          placeSlot(sl, n, kx, ys, w, 6)
         })
       } else {
-        PSLOTS.forEach((sl) => {
-          if (sl.node) releaseSlot(sl, now)
-        })
-        SLOTS.forEach((sl) => {
-          const n = sl.node
-          if (n && !(n.f > 0.06 && n.zz > 0.9 && n.vx * sl.side > 0.06 * Rg && Math.abs(sl.yo * Rg * 1.65 - n.vy) < 1.6 * Rg)) {
-            releaseSlot(sl, now)
-          }
-        })
-        SLOTS.forEach((a) => {
-          SLOTS.forEach((b) => {
-            if (!a.node || !b.node || a === b || a.side !== b.side || a.yo >= b.yo) return
-            if (a.node.vy > b.node.vy) releaseSlot(a.node.f < b.node.f ? a : b, now)
-          })
-        })
-        const cands = nodes
-          .filter((n) => !n.slot && n.f > 0.22 && n.zz > 1.05)
-          .sort((a, b) => b.f - a.f)
-        cands.forEach((n) => {
-          const side = n.vx >= 0 ? 1 : -1
-          let bestS: RuntimeSlot | null = null
-          let bd = 1e9
-          SLOTS.forEach((sl) => {
-            if (sl.side !== side || sl.node || now < sl.freeAt) return
-            const d = Math.abs(sl.yo * Rg * 1.65 - n.vy)
-            if (d > 0.95 * Rg || d >= bd) return
-            let ok = true
-            SLOTS.forEach((o) => {
-              if (o.node && o.side === side && (o.yo - sl.yo) * (o.node.vy - n.vy) < 0) ok = false
-            })
-            if (ok) {
-              bd = d
-              bestS = sl
-            }
-          })
-          if (bestS) assignSlot(bestS, n, now)
-        })
+        PSLOTS.forEach((sl) => releaseSlot(sl, now))
+        const [slotCapL, slotCapR, slotPhilUpper, slotPhilLower] = SLOTS
+
+        slotCapL.side = -1
+        slotCapR.side = 1
+        slotPhilUpper.side = philUpperNode.vx >= 0 ? 1 : -1
+        slotPhilLower.side = philLowerNode.vx >= 0 ? 1 : -1
+        // Keep the two philosophy orbital labels on opposite horizontal halves when their Y difference is subtle
+        if (slotPhilUpper.side === slotPhilLower.side && Math.abs(philUpperNode.vy - philLowerNode.vy) < 0.7 * Rg) {
+          slotPhilLower.side = -slotPhilUpper.side
+        }
+
+        assignSlot(slotCapL, capLeftNode, now)
+        assignSlot(slotCapR, capRightNode, now)
+        assignSlot(slotPhilUpper, philUpperNode, now)
+        assignSlot(slotPhilLower, philLowerNode, now)
+
         SLOTS.forEach((sl) => {
           const n = sl.node
           if (!n) return
           sl.w = sl.el.offsetWidth || sl.w
           sl.h = sl.el.offsetHeight || sl.h
-          const room = Math.max(80, sl.side > 0 ? w - 16 - sl.w - cx0 : cx0 - 16 - sl.w)
-          const kx = cx0 + sl.side * Math.min(2.38 * Rg, room)
-          const ys = Math.min(h - 38, Math.max(8 + sl.h + 6, cy0 + sl.yo * Rg * 1.65))
+          const room = Math.max(80, sl.side > 0 ? w - 14 - sl.w - cx0 : cx0 - 14 - sl.w)
+          const orbitMultiplier = sl.roleKind === 'principle' ? 2.48 : 2.18
+          const kx = cx0 + sl.side * Math.min(orbitMultiplier * Rg, room)
+          const ys = Math.min(h - 36, Math.max(8 + sl.h + 6, cy0 + sl.yo * Rg * 1.62))
           placeSlot(sl, n, kx, ys, w)
         })
       }
