@@ -93,7 +93,7 @@
   --font-display: 'Manrope', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
   --font-sans: 'Manrope', 'Noto Sans Devanagari', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
-  --text-hero: clamp(32px, 3.75vw, 54px);
+  --text-hero: clamp(28px, 1.25rem + 2.65vw, 54px);
   --text-section-h2: clamp(25px, 2.7vw, 38px);
   --text-sub-h3: clamp(20px, 2vw, 28px);
   --text-card-h3: clamp(17.5px, 1.35vw, 20px);
