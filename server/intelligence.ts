@@ -197,13 +197,21 @@ export function resolveCoarseGeo(req: Request, timezone: string) {
 export function resolveChannel(referrerDomain: string, utmSource: string, utmMedium: string): string {
   const med = utmMedium.toLowerCase()
   const src = utmSource.toLowerCase()
+  const ref = referrerDomain.toLowerCase()
+  if (
+    /(chatgpt\.com|chat\.openai\.com|perplexity\.ai|labs\.perplexity\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|claude\.ai|you\.com|phind\.com)/.test(
+      ref,
+    ) ||
+    /(chatgpt|openai|perplexity|gemini|copilot|claude|ai_search)/.test(src)
+  ) {
+    return 'ai_search'
+  }
   if (med || src) {
     if (/(cpc|ppc|paid|adwords|meta_ads|linkedin_ads)/.test(med) || /(cpc|paid)/.test(src)) return 'paid'
     if (/(email|newsletter)/.test(med) || /(newsletter)/.test(src)) return 'email'
     if (/(social)/.test(med)) return 'social'
     return 'campaign'
   }
-  const ref = referrerDomain.toLowerCase()
   if (!ref) return 'direct'
   if (/(google\.|bing\.|duckduckgo\.|yahoo\.|ecosia\.|search\.|yandex\.|baidu\.)/.test(ref)) {
     return 'organic_search'
@@ -1136,4 +1144,369 @@ function generateIntelligenceInsights(input: {
   }
 
   return items
+}
+
+export interface AiVisibilityData {
+  generatedAt: string
+  windowDays: number
+  overview: {
+    aiReferralSessions: number
+    aiConvertedSessions: number
+    crawlerHits: number
+    indexedPublicUrls: number
+    publishedArticlesCount: number
+    authorProfilesCount: number
+    sampledChecksCount: number
+    sampledMentionRatePct: number
+    sampledCitationRatePct: number
+    gscImpressions: number
+    gscClicks: number
+    gscBrandedClicks: number
+    gscNonBrandedClicks: number
+  }
+  aiReferrers: Array<{
+    referrerDomain: string
+    sessions: number
+    enquiries: number
+    avgEngagedSec: number
+  }>
+  aiLandingPages: Array<{
+    entryPath: string
+    sessions: number
+    enquiries: number
+  }>
+  crawlerSummary: Array<{
+    botName: string
+    botCategory: string
+    hits: number
+    lastSeenAt: string
+  }>
+  recentCrawlers: Array<{
+    id: number
+    botName: string
+    botCategory: string
+    path: string
+    statusCode: number
+    createdAt: string
+  }>
+  checks: Array<{
+    id: number
+    platform: string
+    question: string
+    checkedAt: string
+    mentioned: boolean
+    websiteCited: boolean
+    competitors: string
+    descriptionAccuracy: string
+    sourceUrls: string
+    notes: string
+    recordedBy: string
+    createdAt: string
+  }>
+  platformSummary: Array<{
+    platform: string
+    checks: number
+    mentions: number
+    citations: number
+  }>
+  searchMetrics: Array<{
+    id: number
+    snapshotDate: string
+    query: string
+    queryType: string
+    pagePath: string
+    impressions: number
+    clicks: number
+    avgPosition: number
+    source: string
+    createdAt: string
+  }>
+  searchTotals: {
+    brandedImpressions: number
+    brandedClicks: number
+    nonBrandedImpressions: number
+    nonBrandedClicks: number
+  }
+}
+
+export function buildAiVisibilityData(days = 30): AiVisibilityData {
+  const safeDays = Math.min(365, Math.max(1, Math.round(days)))
+  const windowModifier = `-${safeDays} days`
+
+  const aiSessionRow = db
+    .prepare(
+      `SELECT
+         COUNT(*) AS sessions,
+         COALESCE(SUM(CASE WHEN converted = 1 THEN 1 ELSE 0 END), 0) AS converted
+       FROM analytics_sessions
+       WHERE channel = 'ai_search'
+         AND started_at >= datetime('now', ?)`,
+    )
+    .get(windowModifier) as { sessions?: number; converted?: number } | undefined
+
+  const aiReferrersRaw = db
+    .prepare(
+      `SELECT
+         CASE WHEN COALESCE(referrer_domain, '') = '' THEN '(AI Referral / UTM)' ELSE referrer_domain END AS referrer_domain,
+         COUNT(*) AS sessions,
+         COALESCE(SUM(CASE WHEN converted = 1 THEN 1 ELSE 0 END), 0) AS enquiries,
+         ROUND(AVG(COALESCE(engaged_ms, 0)) / 1000.0) AS avg_engaged_sec
+       FROM analytics_sessions
+       WHERE channel = 'ai_search'
+         AND started_at >= datetime('now', ?)
+       GROUP BY 1
+       ORDER BY sessions DESC
+       LIMIT 20`,
+    )
+    .all(windowModifier) as Array<{
+      referrer_domain: string
+      sessions: number
+      enquiries: number
+      avg_engaged_sec: number | null
+    }>
+
+  const aiLandingRaw = db
+    .prepare(
+      `SELECT
+         COALESCE(NULLIF(entry_path, ''), '/') AS entry_path,
+         COUNT(*) AS sessions,
+         COALESCE(SUM(CASE WHEN converted = 1 THEN 1 ELSE 0 END), 0) AS enquiries
+       FROM analytics_sessions
+       WHERE channel = 'ai_search'
+         AND started_at >= datetime('now', ?)
+       GROUP BY 1
+       ORDER BY sessions DESC
+       LIMIT 15`,
+    )
+    .all(windowModifier) as Array<{
+      entry_path: string
+      sessions: number
+      enquiries: number
+    }>
+
+  const crawlerHitsRow = db
+    .prepare(
+      `SELECT COUNT(*) AS hits
+       FROM crawler_activity_logs
+       WHERE created_at >= datetime('now', ?)`,
+    )
+    .get(windowModifier) as { hits?: number } | undefined
+
+  const crawlerSummaryRaw = db
+    .prepare(
+      `SELECT
+         bot_name,
+         bot_category,
+         COUNT(*) AS hits,
+         MAX(created_at) AS last_seen_at
+       FROM crawler_activity_logs
+       WHERE created_at >= datetime('now', ?)
+       GROUP BY bot_name, bot_category
+       ORDER BY hits DESC, last_seen_at DESC
+       LIMIT 30`,
+    )
+    .all(windowModifier) as Array<{
+      bot_name: string
+      bot_category: string
+      hits: number
+      last_seen_at: string
+    }>
+
+  const recentCrawlersRaw = db
+    .prepare(
+      `SELECT id, bot_name, bot_category, path, status_code, created_at
+       FROM crawler_activity_logs
+       ORDER BY id DESC
+       LIMIT 40`,
+    )
+    .all() as Array<{
+      id: number
+      bot_name: string
+      bot_category: string
+      path: string
+      status_code: number
+      created_at: string
+    }>
+
+  const pubCountRow = db
+    .prepare(`SELECT COUNT(*) AS count FROM articles WHERE status = 'published'`)
+    .get() as { count?: number } | undefined
+  const authorCountRow = db
+    .prepare(`SELECT COUNT(*) AS count FROM authors`)
+    .get() as { count?: number } | undefined
+
+  const publishedArticlesCount = Number(pubCountRow?.count ?? 0)
+  const authorProfilesCount = Number(authorCountRow?.count ?? 0)
+  const indexedPublicUrls = 5 + CAPABILITY_CATALOG.length + publishedArticlesCount + authorProfilesCount
+
+  const checksRaw = db
+    .prepare(
+      `SELECT id, platform, question, checked_at, mentioned, website_cited, competitors,
+              description_accuracy, source_urls, notes, recorded_by, created_at
+       FROM ai_visibility_checks
+       ORDER BY checked_at DESC, id DESC
+       LIMIT 100`,
+    )
+    .all() as Array<{
+      id: number
+      platform: string
+      question: string
+      checked_at: string
+      mentioned: number
+      website_cited: number
+      competitors: string
+      description_accuracy: string
+      source_urls: string
+      notes: string
+      recorded_by: string
+      created_at: string
+    }>
+
+  const platformSummaryRaw = db
+    .prepare(
+      `SELECT
+         platform,
+         COUNT(*) AS checks,
+         COALESCE(SUM(CASE WHEN mentioned = 1 THEN 1 ELSE 0 END), 0) AS mentions,
+         COALESCE(SUM(CASE WHEN website_cited = 1 THEN 1 ELSE 0 END), 0) AS citations
+       FROM ai_visibility_checks
+       GROUP BY platform
+       ORDER BY checks DESC, platform ASC`,
+    )
+    .all() as Array<{
+      platform: string
+      checks: number
+      mentions: number
+      citations: number
+    }>
+
+  const sampledChecksCount = checksRaw.length
+  const totalMentions = checksRaw.filter((c) => Number(c.mentioned) === 1).length
+  const totalCitations = checksRaw.filter((c) => Number(c.website_cited) === 1).length
+  const sampledMentionRatePct = sampledChecksCount > 0 ? Math.round((totalMentions / sampledChecksCount) * 100) : 0
+  const sampledCitationRatePct = sampledChecksCount > 0 ? Math.round((totalCitations / sampledChecksCount) * 100) : 0
+
+  const searchMetricsRaw = db
+    .prepare(
+      `SELECT id, snapshot_date, query, query_type, page_path, impressions, clicks, avg_position, source, created_at
+       FROM search_console_metrics
+       ORDER BY snapshot_date DESC, clicks DESC, impressions DESC, id DESC
+       LIMIT 100`,
+    )
+    .all() as Array<{
+      id: number
+      snapshot_date: string
+      query: string
+      query_type: string
+      page_path: string
+      impressions: number
+      clicks: number
+      avg_position: number
+      source: string
+      created_at: string
+    }>
+
+  const searchAggRaw = db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN query_type = 'branded' THEN impressions ELSE 0 END), 0) AS branded_imp,
+         COALESCE(SUM(CASE WHEN query_type = 'branded' THEN clicks ELSE 0 END), 0) AS branded_clicks,
+         COALESCE(SUM(CASE WHEN query_type != 'branded' THEN impressions ELSE 0 END), 0) AS non_branded_imp,
+         COALESCE(SUM(CASE WHEN query_type != 'branded' THEN clicks ELSE 0 END), 0) AS non_branded_clicks
+       FROM search_console_metrics`,
+    )
+    .get() as {
+      branded_imp?: number
+      branded_clicks?: number
+      non_branded_imp?: number
+      non_branded_clicks?: number
+    } | undefined
+
+  const brandedImpressions = Number(searchAggRaw?.branded_imp ?? 0)
+  const brandedClicks = Number(searchAggRaw?.branded_clicks ?? 0)
+  const nonBrandedImpressions = Number(searchAggRaw?.non_branded_imp ?? 0)
+  const nonBrandedClicks = Number(searchAggRaw?.non_branded_clicks ?? 0)
+
+  return {
+    generatedAt: new Date().toISOString(),
+    windowDays: safeDays,
+    overview: {
+      aiReferralSessions: Number(aiSessionRow?.sessions ?? 0),
+      aiConvertedSessions: Number(aiSessionRow?.converted ?? 0),
+      crawlerHits: Number(crawlerHitsRow?.hits ?? 0),
+      indexedPublicUrls,
+      publishedArticlesCount,
+      authorProfilesCount,
+      sampledChecksCount,
+      sampledMentionRatePct,
+      sampledCitationRatePct,
+      gscImpressions: brandedImpressions + nonBrandedImpressions,
+      gscClicks: brandedClicks + nonBrandedClicks,
+      gscBrandedClicks: brandedClicks,
+      gscNonBrandedClicks: nonBrandedClicks,
+    },
+    aiReferrers: aiReferrersRaw.map((row) => ({
+      referrerDomain: row.referrer_domain,
+      sessions: Number(row.sessions ?? 0),
+      enquiries: Number(row.enquiries ?? 0),
+      avgEngagedSec: Number(row.avg_engaged_sec ?? 0),
+    })),
+    aiLandingPages: aiLandingRaw.map((row) => ({
+      entryPath: row.entry_path,
+      sessions: Number(row.sessions ?? 0),
+      enquiries: Number(row.enquiries ?? 0),
+    })),
+    crawlerSummary: crawlerSummaryRaw.map((row) => ({
+      botName: row.bot_name,
+      botCategory: row.bot_category,
+      hits: Number(row.hits ?? 0),
+      lastSeenAt: row.last_seen_at,
+    })),
+    recentCrawlers: recentCrawlersRaw.map((row) => ({
+      id: row.id,
+      botName: row.bot_name,
+      botCategory: row.bot_category,
+      path: row.path,
+      statusCode: Number(row.status_code ?? 200),
+      createdAt: row.created_at,
+    })),
+    checks: checksRaw.map((row) => ({
+      id: row.id,
+      platform: row.platform,
+      question: row.question,
+      checkedAt: row.checked_at,
+      mentioned: Boolean(row.mentioned),
+      websiteCited: Boolean(row.website_cited),
+      competitors: row.competitors,
+      descriptionAccuracy: row.description_accuracy,
+      sourceUrls: row.source_urls,
+      notes: row.notes,
+      recordedBy: row.recorded_by,
+      createdAt: row.created_at,
+    })),
+    platformSummary: platformSummaryRaw.map((row) => ({
+      platform: row.platform,
+      checks: Number(row.checks ?? 0),
+      mentions: Number(row.mentions ?? 0),
+      citations: Number(row.citations ?? 0),
+    })),
+    searchMetrics: searchMetricsRaw.map((row) => ({
+      id: row.id,
+      snapshotDate: row.snapshot_date,
+      query: row.query,
+      queryType: row.query_type,
+      pagePath: row.page_path,
+      impressions: Number(row.impressions ?? 0),
+      clicks: Number(row.clicks ?? 0),
+      avgPosition: Number(row.avg_position ?? 0),
+      source: row.source,
+      createdAt: row.created_at,
+    })),
+    searchTotals: {
+      brandedImpressions,
+      brandedClicks,
+      nonBrandedImpressions,
+      nonBrandedClicks,
+    },
+  }
 }
