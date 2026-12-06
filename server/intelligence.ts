@@ -1337,7 +1337,7 @@ export function buildAiVisibilityData(days = 30): AiVisibilityData {
 
   const publishedArticlesCount = Number(pubCountRow?.count ?? 0)
   const authorProfilesCount = Number(authorCountRow?.count ?? 0)
-  const indexedPublicUrls = 5 + CAPABILITY_CATALOG.length + publishedArticlesCount + authorProfilesCount
+  const indexedPublicUrls = 8 + CAPABILITY_CATALOG.length + publishedArticlesCount + authorProfilesCount
 
   const checksRaw = db
     .prepare(
