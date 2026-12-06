@@ -86,6 +86,11 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
     description:
       'Grounded essays and technical guides from Zentaro Technologies on AI & ML, software architecture, cybersecurity, and operational data systems.',
   },
+  '/authors': {
+    title: 'Authors & Engineering Leadership | Zentaro Technologies',
+    description:
+      'Verified co-founders and engineering authors contributing technical perspectives and architectural guides at Zentaro Technologies.',
+  },
   '/privacy': {
     title: 'Privacy Policy | Zentaro Technologies',
     description:
@@ -129,11 +134,11 @@ function escapeHtmlAttr(val: string): string {
 function getBaseUrl(req: Request): string {
   if (serverConfig.publicSiteUrl) return serverConfig.publicSiteUrl
   const proto = req.get('x-forwarded-proto')?.split(',')[0].trim() || req.protocol || 'http'
-  const host = req.get('host') || `localhost:${serverConfig.port}`
-  if (!host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
+  const host = req.get('host') || ''
+  if (host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
     return `${proto}://${host}`
   }
-  return `${proto}://${host}`
+  return serverConfig.canonicalDomain
 }
 
 const LOCALE_PREFIXES = ['en', 'si', 'ta', 'ja', 'zh', 'ko', 'es', 'no', 'it', 'de', 'nl', 'hi'] as const
@@ -161,24 +166,123 @@ interface RouteResolution {
   ogType: 'website' | 'article'
   ogImage: string
   noindex: boolean
+  ssrHeading?: string
+  ssrSummary?: string
+  ssrExtraHtml?: string
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>
+}
+
+const BOT_SIGNATURES: Array<{ name: string; category: 'search_engine' | 'ai_search' | 'ai_training' | 'social_preview'; rx: RegExp }> = [
+  { name: 'OAI-SearchBot', category: 'ai_search', rx: /OAI-SearchBot/i },
+  { name: 'ChatGPT-User', category: 'ai_search', rx: /ChatGPT-User/i },
+  { name: 'GPTBot', category: 'ai_training', rx: /GPTBot/i },
+  { name: 'PerplexityBot', category: 'ai_search', rx: /PerplexityBot/i },
+  { name: 'Perplexity-User', category: 'ai_search', rx: /Perplexity-User/i },
+  { name: 'Claude-SearchBot', category: 'ai_search', rx: /Claude-SearchBot/i },
+  { name: 'Claude-User', category: 'ai_search', rx: /Claude-User/i },
+  { name: 'ClaudeBot', category: 'ai_training', rx: /ClaudeBot/i },
+  { name: 'anthropic-ai', category: 'ai_training', rx: /anthropic-ai/i },
+  { name: 'Google-Extended', category: 'ai_training', rx: /Google-Extended/i },
+  { name: 'Googlebot', category: 'search_engine', rx: /Googlebot|Google-InspectionTool/i },
+  { name: 'Bingbot', category: 'search_engine', rx: /Bingbot|bingpreview/i },
+  { name: 'Applebot', category: 'search_engine', rx: /Applebot/i },
+  { name: 'DuckAssistBot', category: 'ai_search', rx: /DuckAssistBot/i },
+  { name: 'DuckDuckBot', category: 'search_engine', rx: /DuckDuckBot/i },
+  { name: 'CCBot', category: 'ai_training', rx: /CCBot/i },
+  { name: 'Bytespider', category: 'ai_training', rx: /Bytespider/i },
+  { name: 'LinkedInBot', category: 'social_preview', rx: /LinkedInBot/i },
+  { name: 'Twitterbot', category: 'social_preview', rx: /Twitterbot/i },
+  { name: 'Slackbot', category: 'social_preview', rx: /Slackbot/i },
+]
+
+function recordCrawlerHit(req: Request, statusCode = 200) {
+  try {
+    const ua = String(req.get('user-agent') ?? '')
+    if (!ua) return
+    const match = BOT_SIGNATURES.find((b) => b.rx.test(ua))
+    if (!match) return
+    const cleanPath = String(req.path || '/').slice(0, 180)
+    db.prepare(
+      `INSERT INTO crawler_activity_logs (bot_name, bot_category, path, status_code) VALUES (?, ?, ?, ?)`,
+    ).run(match.name, match.category, cleanPath, statusCode)
+  } catch {
+    // Never interrupt crawler responses
+  }
 }
 
 function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
-  const { locale, basePath } = stripServerLocalePrefix(req.path)
+  const { locale, basePath, explicitLocale } = stripServerLocalePrefix(req.path)
+  const localePrefix = explicitLocale ? `/${locale}` : ''
+  const orgId = `${baseUrl}/#organization`
+  const webId = `${baseUrl}/#website`
 
   if (STATIC_ROUTE_META[basePath]) {
     const m = STATIC_ROUTE_META[basePath]
-    const canonicalPath = m.noindex ? basePath : basePath === '/' ? `/${locale}/` : `/${locale}${basePath}`
+    const canonicalPath = m.noindex
+      ? basePath
+      : basePath === '/'
+        ? explicitLocale
+          ? `/${locale}/`
+          : '/'
+        : `${localePrefix}${basePath}`
+    const canonicalUrl = `${baseUrl}${canonicalPath}`
+    const baseJsonLd: Array<Record<string, unknown>> = m.noindex
+      ? []
+      : [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Organization',
+            '@id': orgId,
+            name: 'Zentaro Technologies',
+            alternateName: ['Zentaro', 'ZENTARO Technologies'],
+            url: `${baseUrl}/`,
+            logo: `${baseUrl}/images/zentaro-mark.webp`,
+            description: STATIC_ROUTE_META['/'].description,
+            email: 'arudkumaranv@gmail.com',
+            foundingLocation: { '@type': 'Place', name: 'Sri Lanka' },
+            areaServed: 'Worldwide',
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebSite',
+            '@id': webId,
+            name: 'Zentaro Technologies',
+            url: `${baseUrl}/`,
+            publisher: { '@id': orgId },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            '@id': `${canonicalUrl}#webpage`,
+            url: canonicalUrl,
+            name: m.title,
+            description: m.description,
+            isPartOf: { '@id': webId },
+            about: { '@id': orgId },
+          },
+        ]
+
+    const ssrExtraHtml =
+      basePath === '/'
+        ? `<section><h2>Core Capabilities</h2><ul>${SERVICE_META.map(
+            (s) => `<li><a href="${escapeHtmlAttr(`${localePrefix}/services/${s.slug}`)}">${escapeHtmlAttr(s.title)}</a>: ${escapeHtmlAttr(s.description)}</li>`,
+          ).join('')}</ul><p><a href="${escapeHtmlAttr(`${localePrefix}/insights`)}">Read Zentaro Insights</a> | <a href="${escapeHtmlAttr(`${localePrefix}/authors`)}">Leadership &amp; Authors</a></p></section>`
+        : undefined
+
     return {
       status: 200,
       locale,
       basePath,
       title: m.title,
       description: m.description,
-      canonicalUrl: `${baseUrl}${canonicalPath}`,
+      canonicalUrl,
       ogType: 'website',
       ogImage: `${baseUrl}/images/capabilities/ai-systems.webp`,
       noindex: Boolean(m.noindex),
+      ssrHeading: m.title.split('|')[0].trim(),
+      ssrSummary: m.description,
+      ssrExtraHtml,
+      jsonLd: baseJsonLd,
     }
   }
 
@@ -186,16 +290,78 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     const slug = basePath.slice('/services/'.length)
     const service = SERVICE_META_MAP.get(slug)
     if (service) {
+      const canonicalUrl = `${baseUrl}${localePrefix}/services/${service.slug}`
       return {
         status: 200,
         locale,
         basePath,
         title: service.title,
         description: service.description,
-        canonicalUrl: `${baseUrl}/${locale}/services/${service.slug}`,
+        canonicalUrl,
         ogType: 'website',
         ogImage: `${baseUrl}${service.image}`,
         noindex: false,
+        ssrHeading: service.title.split('|')[0].trim(),
+        ssrSummary: service.description,
+        ssrExtraHtml: `<p>Service division of <a href="${escapeHtmlAttr(`${localePrefix}/`)}">Zentaro Technologies</a>. <a href="${escapeHtmlAttr(`${localePrefix}/insights`)}">Related Engineering Guides</a></p>`,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Service',
+            '@id': `${canonicalUrl}#service`,
+            name: service.title.split('|')[0].trim(),
+            description: service.description,
+            url: canonicalUrl,
+            areaServed: 'Worldwide',
+            provider: { '@type': 'Organization', '@id': orgId, name: 'Zentaro Technologies', url: `${baseUrl}/` },
+          },
+        ],
+      }
+    }
+  }
+
+  if (basePath.startsWith('/authors/')) {
+    const slug = decodeURIComponent(basePath.slice('/authors/'.length))
+    const author = db
+      .prepare('SELECT name, slug, designation, biography, avatar_url, linkedin_url FROM authors WHERE slug = ?')
+      .get(slug) as
+      | {
+          name: string
+          slug: string
+          designation: string
+          biography: string
+          avatar_url: string
+          linkedin_url: string
+        }
+      | undefined
+    if (author) {
+      const canonicalUrl = `${baseUrl}${localePrefix}/authors/${encodeURIComponent(author.slug)}`
+      return {
+        status: 200,
+        locale,
+        basePath,
+        title: `${author.name}${author.designation ? ` - ${author.designation}` : ''} | Zentaro Technologies`,
+        description: author.biography || `${author.name} contributor profile at Zentaro Technologies.`,
+        canonicalUrl,
+        ogType: 'website',
+        ogImage: author.avatar_url ? `${baseUrl}${author.avatar_url}` : `${baseUrl}/images/zentaro-mark.webp`,
+        noindex: false,
+        ssrHeading: author.name,
+        ssrSummary: author.biography || author.designation,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'ProfilePage',
+          url: canonicalUrl,
+          mainEntity: {
+            '@type': 'Person',
+            '@id': `${canonicalUrl}#person`,
+            name: author.name,
+            jobTitle: author.designation,
+            description: author.biography,
+            ...(author.linkedin_url ? { sameAs: [author.linkedin_url] } : {}),
+            worksFor: { '@id': orgId },
+          },
+        },
       }
     }
   }
@@ -210,8 +376,8 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     const article = db
       .prepare(
         adminUser
-          ? `SELECT title, excerpt, seo_title, seo_description, canonical_url, featured_image_url FROM articles WHERE slug = ?`
-          : `SELECT title, excerpt, seo_title, seo_description, canonical_url, featured_image_url
+          ? `SELECT title, excerpt, content_html, author_name, author_role, published_at, updated_at, seo_title, seo_description, canonical_url, featured_image_url FROM articles WHERE slug = ?`
+          : `SELECT title, excerpt, content_html, author_name, author_role, published_at, updated_at, seo_title, seo_description, canonical_url, featured_image_url
              FROM articles
              WHERE slug = ? AND (status = 'published' OR (status = 'scheduled' AND scheduled_for IS NOT NULL AND scheduled_for <= ?))`,
       )
@@ -219,6 +385,11 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
       | {
           title: string
           excerpt: string
+          content_html: string
+          author_name: string
+          author_role: string
+          published_at: string | null
+          updated_at: string | null
           seo_title: string
           seo_description: string
           canonical_url: string
@@ -232,16 +403,38 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           ? article.featured_image_url
           : `${baseUrl}${article.featured_image_url}`
         : `${baseUrl}/images/capabilities/ai-systems.webp`
+      const canonicalUrl = article.canonical_url || `${baseUrl}${localePrefix}/insights/${encodeURIComponent(slug)}`
+      const cleanParagraphs = article.content_html
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 1200)
       return {
         status: 200,
         locale,
         basePath,
         title: `${article.seo_title || article.title} | Zentaro Insights`,
         description: article.seo_description || article.excerpt,
-        canonicalUrl: article.canonical_url || `${baseUrl}/${locale}/insights/${encodeURIComponent(slug)}`,
+        canonicalUrl,
         ogType: 'article',
         ogImage: img,
         noindex: Boolean(adminUser && preview),
+        ssrHeading: article.title,
+        ssrSummary: article.excerpt,
+        ssrExtraHtml: `<p>By ${escapeHtmlAttr(article.author_name)} (${escapeHtmlAttr(article.author_role)})</p><p>${escapeHtmlAttr(cleanParagraphs)}</p>`,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'TechArticle',
+          headline: article.seo_title || article.title,
+          description: article.seo_description || article.excerpt,
+          mainEntityOfPage: canonicalUrl,
+          image: [img],
+          ...(article.published_at ? { datePublished: article.published_at } : {}),
+          ...(article.updated_at ? { dateModified: article.updated_at } : {}),
+          author: { '@type': 'Person', name: article.author_name },
+          publisher: { '@type': 'Organization', '@id': orgId, name: 'Zentaro Technologies' },
+        },
       }
     }
   }
@@ -256,6 +449,8 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     ogType: 'website',
     ogImage: `${baseUrl}/images/capabilities/ai-systems.webp`,
     noindex: true,
+    ssrHeading: 'Page Not Found',
+    ssrSummary: 'The requested page could not be found on Zentaro Technologies.',
   }
 }
 
@@ -279,9 +474,18 @@ function injectHtmlSeo(template: string, seo: RouteResolution, baseUrl: string):
     .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:description" content="${safeDesc}" />`)
     .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image" content="${safeImg}" />`)
 
-  if (!/<link\s+rel="canonical"/i.test(html)) {
+  if (/<link\s+rel="canonical"[^>]*>/i.test(html)) {
+    html = html.replace(/<link\s+rel="canonical"[^>]*>/i, `<link rel="canonical" href="${safeUrl}" />`)
+  } else {
     html = html.replace(/<\/head>/i, `  <link rel="canonical" href="${safeUrl}" />\n  </head>`)
   }
+
+  if (/<meta\s+property="og:url"[^>]*>/i.test(html)) {
+    html = html.replace(/<meta\s+property="og:url"[^>]*>/i, `<meta property="og:url" content="${safeUrl}" />`)
+  } else {
+    html = html.replace(/<\/head>/i, `  <meta property="og:url" content="${safeUrl}" />\n  </head>`)
+  }
+
   if (!seo.noindex) {
     const suffix = seo.basePath === '/' ? '/' : seo.basePath
     const altLinks = [
@@ -291,7 +495,21 @@ function injectHtmlSeo(template: string, seo: RouteResolution, baseUrl: string):
       `  <link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(`${baseUrl}/en${suffix}`)}" data-zentaro-hreflang="1" />`,
     ].join('\n')
     html = html.replace(/<\/head>/i, `${altLinks}\n  </head>`)
+
+    if (seo.jsonLd) {
+      const ldTag = `  <script type="application/ld+json" data-zentaro-ldjson="1">${JSON.stringify(seo.jsonLd).replace(/</g, '\\u003c')}</script>\n`
+      html = html.replace(/<\/head>/i, `${ldTag}  </head>`)
+    }
   }
+
+  // Provide clean semantic HTML inside #root so non-JS search and AI crawlers parse heading/summary immediately
+  if (seo.ssrHeading && /<div id="root"><\/div>/i.test(html)) {
+    const snapshot = `<main data-ssr-snapshot="1" style="font-family:system-ui,sans-serif;max-width:860px;margin:40px auto;padding:0 20px;color:#f8f9fa"><h1>${escapeHtmlAttr(
+      seo.ssrHeading,
+    )}</h1><p>${safeDesc}</p>${seo.ssrExtraHtml || ''}</main>`
+    html = html.replace(/<div id="root"><\/div>/i, `<div id="root">${snapshot}</div>`)
+  }
+
   return html
 }
 
@@ -355,8 +573,49 @@ export function createApp() {
 
   app.get('/robots.txt', (req, res) => {
     const baseUrl = getBaseUrl(req)
+    recordCrawlerHit(req, 200)
     res.type('text/plain; charset=utf-8').send(
       [
+        '# Zentaro Technologies - Search & AI Crawler Governance Policy',
+        'User-agent: Googlebot',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: Bingbot',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: OAI-SearchBot',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: ChatGPT-User',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: PerplexityBot',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: Claude-SearchBot',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: CCBot',
+        'Disallow: /',
+        '',
+        'User-agent: Bytespider',
+        'Disallow: /',
+        '',
+        'User-agent: PetalBot',
+        'Disallow: /',
+        '',
         'User-agent: *',
         'Allow: /',
         'Disallow: /admin',
@@ -367,9 +626,62 @@ export function createApp() {
     )
   })
 
+  app.get('/llms.txt', (req, res) => {
+    const baseUrl = getBaseUrl(req)
+    recordCrawlerHit(req, 200)
+    const nowIso = new Date().toISOString()
+    const authors = db.prepare('SELECT name, slug, designation FROM authors ORDER BY id ASC').all() as Array<{
+      name: string
+      slug: string
+      designation: string
+    }>
+    const articles = db
+      .prepare(
+        `SELECT title, slug, excerpt FROM articles
+         WHERE status = 'published' OR (status = 'scheduled' AND scheduled_for IS NOT NULL AND scheduled_for <= ?)
+         ORDER BY COALESCE(published_at, created_at) DESC`,
+      )
+      .all(nowIso) as Array<{ title: string; slug: string; excerpt: string }>
+
+    const content = [
+      '# Zentaro Technologies',
+      '',
+      `> Official discovery summary for AI search and answer engines. Official website: ${baseUrl}`,
+      '> Positioning: Integrated technology and digital engineering partner connecting strategy, engineering, intelligence, and digital execution.',
+      '> Location: Sri Lanka (Asia/Colombo, UTC+5:30), serving clients globally through remote digital engineering engagements.',
+      '',
+      '## Core Engineering Capabilities',
+      ...SERVICE_META.map((s) => `- [${s.title.split('|')[0].trim()}](${baseUrl}/services/${s.slug}): ${s.description}`),
+      '',
+      '## Verified Leadership & Author Profiles',
+      ...authors.map((a) => `- [${a.name}](${baseUrl}/authors/${a.slug})${a.designation ? ` - ${a.designation}` : ''}`),
+      '',
+      '## Insights & Engineering Guides',
+      `- [Insights Hub](${baseUrl}/insights)`,
+      ...articles.map((a) => `- [${a.title}](${baseUrl}/insights/${a.slug}): ${a.excerpt}`),
+      '',
+      '## Key URLs & Governance',
+      `- [Home](${baseUrl}/)`,
+      `- [Authors Directory](${baseUrl}/authors)`,
+      `- [Careers & Partnerships](${baseUrl}/careers)`,
+      `- [Privacy Policy](${baseUrl}/privacy)`,
+      `- [XML Sitemap](${baseUrl}/sitemap.xml)`,
+    ].join('\n')
+
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+    res.setHeader('Cache-Control', 'public, max-age=300')
+    res.send(content)
+  })
+
   app.get('/sitemap.xml', (req, res) => {
     const baseUrl = getBaseUrl(req)
+    recordCrawlerHit(req, 200)
     const nowIso = new Date().toISOString()
+
+    const authorRows = db.prepare('SELECT slug, updated_at FROM authors ORDER BY id ASC').all() as Array<{
+      slug: string
+      updated_at: string
+    }>
 
     const staticUrls: Array<{ loc: string; changefreq: string; priority: string; lastmod?: string }> = [
       { loc: `${baseUrl}/`, changefreq: 'weekly', priority: '1.0' },
@@ -379,10 +691,17 @@ export function createApp() {
         priority: loc === 'en' ? '1.0' : '0.9',
       })),
       { loc: `${baseUrl}/insights`, changefreq: 'weekly', priority: '0.9' },
+      { loc: `${baseUrl}/authors`, changefreq: 'monthly', priority: '0.8' },
+      ...authorRows.map((a) => ({
+        loc: `${baseUrl}/authors/${encodeURIComponent(a.slug)}`,
+        changefreq: 'monthly',
+        priority: '0.7',
+        lastmod: a.updated_at ? new Date(a.updated_at).toISOString().split('T')[0] : undefined,
+      })),
       ...SERVICE_META.map((s) => ({
         loc: `${baseUrl}/services/${s.slug}`,
         changefreq: 'monthly',
-        priority: '0.8',
+        priority: '0.9',
       })),
       { loc: `${baseUrl}/careers`, changefreq: 'monthly', priority: '0.6' },
       { loc: `${baseUrl}/privacy`, changefreq: 'yearly', priority: '0.4' },
@@ -467,6 +786,7 @@ export function createApp() {
       }
       const baseUrl = getBaseUrl(req)
       const seo = resolveRouteSeo(req, baseUrl)
+      recordCrawlerHit(req, seo.status)
       if (seo.noindex) {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow')
       }
