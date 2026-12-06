@@ -6,6 +6,7 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
+  Compass,
   Crosshair,
   Edit3,
   Eye,
@@ -39,8 +40,9 @@ import {
 import { SPRING_PILL } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 import AnalyticsWorkspace from '../components/cms/AnalyticsWorkspace'
+import AiVisibilityWorkspace from '../components/cms/AiVisibilityWorkspace'
 
-type AdminTab = 'articles' | 'authors' | 'media' | 'categories' | 'analytics'
+type AdminTab = 'articles' | 'authors' | 'media' | 'categories' | 'analytics' | 'ai-visibility'
 
 const FOCAL_PRESETS = [
   { label: 'Center', value: 'center center' },
@@ -512,6 +514,7 @@ export default function AdminPage() {
                   ['media', 'Media Library', ImageIcon],
                   ['categories', 'Categories', FolderPlus],
                   ['analytics', 'Analytics', BarChart3],
+                  ['ai-visibility', 'AI Visibility', Compass],
                 ] as const
               ).map(([key, label, Icon]) => {
                 const active = activeTab === key
@@ -1334,6 +1337,9 @@ export default function AdminPage() {
             {activeTab === 'analytics' && (
               <AnalyticsWorkspace initialAnalytics={analytics} userRole={user.role} />
             )}
+
+            {/* AI SEARCH VISIBILITY */}
+            {activeTab === 'ai-visibility' && <AiVisibilityWorkspace userRole={user.role} />}
           </div>
         )}
       </main>
