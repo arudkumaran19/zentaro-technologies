@@ -429,9 +429,17 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const isPrivateApi = url.startsWith('/api/admin') || url.startsWith('/api/auth')
   const response = await fetch(url, {
     credentials: 'include',
+    ...(isPrivateApi ? { cache: 'no-store' as RequestCache } : {}),
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
@@ -440,6 +448,9 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   })
   const contentType = response.headers.get('content-type') || ''
   if (!response.ok) {
+    if (response.status === 401 && url.startsWith('/api/admin') && unauthorizedHandler) {
+      unauthorizedHandler()
+    }
     const errPayload = contentType.includes('application/json')
       ? await response.json().catch(() => ({}))
       : {}
