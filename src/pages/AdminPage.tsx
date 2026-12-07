@@ -26,6 +26,7 @@ import Footer from '../components/layout/Footer'
 import RichTextEditor from '../components/cms/RichTextEditor'
 import {
   cmsApi,
+  setUnauthorizedHandler,
   type AnalyticsSummary,
   type ArticlePayload,
   type ArticleRevision,
@@ -189,6 +190,15 @@ export default function AdminPage() {
   }, [statusFilter, searchFilter])
 
   useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null)
+      setEditingId(null)
+      setLoginError('Your session expired or was signed out. Sign in again to continue.')
+    })
+    return () => setUnauthorizedHandler(null)
+  }, [])
+
+  useEffect(() => {
     cmsApi
       .getMe()
       .then((res) => {
@@ -200,6 +210,29 @@ export default function AdminPage() {
         setCheckingAuth(false)
       })
   }, [])
+
+  useEffect(() => {
+    if (!user) return
+    const verifyActiveSession = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return
+      cmsApi
+        .getMe()
+        .then((res) => {
+          setUser(res.user)
+        })
+        .catch(() => {
+          setUser(null)
+          setEditingId(null)
+          setLoginError('Your session expired or was signed out. Sign in again to continue.')
+        })
+    }
+    window.addEventListener('focus', verifyActiveSession)
+    document.addEventListener('visibilitychange', verifyActiveSession)
+    return () => {
+      window.removeEventListener('focus', verifyActiveSession)
+      document.removeEventListener('visibilitychange', verifyActiveSession)
+    }
+  }, [user])
 
   useEffect(() => {
     if (user) {
