@@ -541,10 +541,10 @@ export const enBundle: TranslationBundle = {
     },
     cookie: {
       regionAria: 'Cookie consent notice',
-      title: 'Privacy & Cookie Preferences',
-      renewalTitle: 'Updated Cookie & Privacy Notice',
+      title: 'Cookie Preferences',
+      renewalTitle: 'Updated Cookie Notice',
       bannerDesc:
-        'We use strictly necessary storage for security and consent records. Optional functional preferences and privacy-focused analytics remain off until you choose to enable them.',
+        'Essential storage runs security. Optional preferences and privacy analytics stay off unless accepted.',
       renewalDesc:
         'Our cookie categories and privacy controls have been updated (Policy Version 2026-11-27). Please confirm or update your preferences below.',
       privacyPolicy: 'Privacy Policy',
