@@ -107,13 +107,12 @@ export default function AnalyticsWorkspace({ initialAnalytics, userRole }: Analy
   const [auditLoaded, setAuditLoaded] = useState(false)
 
   useEffect(() => {
-    if (initialAnalytics && !data) {
-      setData(initialAnalytics)
-      if (initialAnalytics.settings) {
-        setSettingsDraft(initialAnalytics.settings)
-      }
+    if (userRole === 'admin') {
+      void fetchFilteredAnalytics(filters)
     }
-  }, [initialAnalytics, data])
+    // Re-fetch fresh analytics whenever the workspace mounts cleanly
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userRole])
 
   const fetchFilteredAnalytics = useCallback(async (nextFilters: AnalyticsFiltersQuery) => {
     if (userRole !== 'admin') return
