@@ -863,15 +863,15 @@ export default function HeroScene({
       return slot
     }
 
-    // Desktop: 2 capability slots flanking the 3D globe equator + 2 philosophy slots around outer orbital rings
+    // Desktop: staggered 2 Capabilities + 2 Philosophies on opposite vertical corners strictly outside outer rings
     SLOTS.push(
-      mkSlot('capability', -1, 0.14, 'l'),
-      mkSlot('capability', 1, -0.14, 'r'),
-      mkSlot('principle', -1, -0.74, 'l'),
-      mkSlot('principle', 1, 0.74, 'r'),
+      mkSlot('capability', -1, 0.56, 'l'),
+      mkSlot('capability', 1, -0.44, 'r'),
+      mkSlot('principle', -1, -0.78, 'l'),
+      mkSlot('principle', 1, 0.78, 'r'),
     )
 
-    // Compact / mobile: single clean row above + single row below (2 capabilities + 2 philosophies)
+    // Compact / mobile: top band (Capability left, Philosophy right) & bottom band (Philosophy left, Capability right)
     const cpTop = mkSlot('capability', -1, 0, 'l')
     cpTop.band = -1
     const cpBot = mkSlot('capability', 1, 0, 'r')
@@ -891,7 +891,12 @@ export default function HeroScene({
 
     const cacheLabelSizes = () => {
       const stageW = rootEl.clientWidth || window.innerWidth
-      const lsc = stageW < 520 ? Math.min(0.92, Math.max(0.74, stageW / 470)) : Math.min(1, Math.max(0.84, stageW / 860))
+      const lsc =
+        stageW < 420
+          ? Math.min(0.84, Math.max(0.76, stageW / 460))
+          : stageW < 640
+            ? Math.min(0.92, Math.max(0.8, stageW / 540))
+            : Math.min(1, Math.max(0.86, stageW / 720))
       labelsEl.style.setProperty('--ls', lsc.toFixed(3))
       const longestName =
         nodes.reduce((longest, n) => (n.name.length > longest.length ? n.name : longest), '') ||
@@ -1215,6 +1220,29 @@ export default function HeroScene({
       tP.set(R, 0, 0).project(camera)
       const Rg = Math.hypot((tP.x * 0.5 + 0.5) * w - cx0, (-tP.y * 0.5 + 0.5) * h - cy0) || 1
 
+      // Measure actual projected perimeter of outermost orbital ring (ORBITS[3]) in world->screen space
+      let orbMinX = cx0 - Rg
+      let orbMaxX = cx0 + Rg
+      let orbMinY = cy0 - Rg
+      let orbMaxY = cy0 + Rg
+      const outerRing = rings[rings.length - 1]
+      if (outerRing) {
+        outerRing.grp.updateWorldMatrix(true, false)
+        const oa = outerRing.o.a
+        const ob = outerRing.b
+        for (let k = 0; k < 16; k++) {
+          const ang = (k / 16) * Math.PI * 2
+          tW.set(oa * Math.cos(ang), ob * Math.sin(ang), 0).applyMatrix4(outerRing.grp.matrixWorld)
+          tP.copy(tW).project(camera)
+          const sx = (tP.x * 0.5 + 0.5) * w
+          const sy = (-tP.y * 0.5 + 0.5) * h
+          if (sx < orbMinX) orbMinX = sx
+          if (sx > orbMaxX) orbMaxX = sx
+          if (sy < orbMinY) orbMinY = sy
+          if (sy > orbMaxY) orbMaxY = sy
+        }
+      }
+
       nodes.forEach((n) => {
         if (n.orbit) {
           n.g.updateWorldMatrix(true, false)
@@ -1268,7 +1296,11 @@ export default function HeroScene({
       SLOTS.concat(PSLOTS).forEach((sl) => {
         if (sl.w > maxW) maxW = sl.w
       })
-      const compact = w < 580 || Math.min(w - (cx0 + 2.05 * Rg), cx0 - 2.05 * Rg) - 14 < Math.max(115, maxW)
+      const sideEdgePad = w < 640 ? 8 : 10
+      const leftRoomFromRings = orbMinX - sideEdgePad - 12
+      const rightRoomFromRings = w - orbMaxX - sideEdgePad - 12
+      const requiredSideRoom = Math.max(108, maxW + 10)
+      const compact = w < 640 || leftRoomFromRings < requiredSideRoom || rightRoomFromRings < requiredSideRoom
       rootEl.dataset.compact = compact ? '1' : '0'
 
       const [capLeftNode, capRightNode] = selectCapabilityPair()
@@ -1276,13 +1308,13 @@ export default function HeroScene({
 
       if (compact) {
         SLOTS.forEach((sl) => releaseSlot(sl, now))
-        const edge = w < 420 ? 6 : 10
-        const colLimit = Math.max(96, Math.floor((w - 3 * edge - 14) / 2))
-        const bottomReserve = w < 520 ? 34 : 30
-        const ringEdge = Math.min(h * 0.25, 1.32 * Rg + Math.max(6, Math.round(h * 0.015)))
+        const edge = w < 420 ? 8 : 12
+        const centerGutter = w < 420 ? 16 : 22
+        const colLimit = Math.max(108, Math.floor((w - 2 * edge - centerGutter) / 2))
+        const bottomReserve = w < 520 ? 34 : 32
+        const ringClearGap = w < 420 ? 10 : 12
 
         const [slotCapTopLeft, slotCapBotRight, slotPhilTopRight, slotPhilBotLeft] = PSLOTS
-        // Assign upper vs lower capability based on vertical balance so leaders stay crisp
         const capUpper = capLeftNode.vy <= capRightNode.vy ? capLeftNode : capRightNode
         const capLower = capUpper === capLeftNode ? capRightNode : capLeftNode
         slotCapTopLeft.side = -1
@@ -1295,45 +1327,87 @@ export default function HeroScene({
         assignSlot(slotPhilTopRight, philUpperNode, now)
         assignSlot(slotPhilBotLeft, philLowerNode, now)
 
+        const topBaseline = Math.max(
+          edge + Math.max(slotCapTopLeft.h || 32, slotPhilTopRight.h || 32) + 4,
+          Math.min(cy0 - 1.12 * Rg - ringClearGap, orbMinY - ringClearGap),
+        )
+        const botTopEdge = Math.max(cy0 + 1.12 * Rg + ringClearGap, orbMaxY + ringClearGap)
+
         PSLOTS.forEach((sl) => {
           const n = sl.node
           if (!n) return
           sl.w = Math.min(colLimit, sl.el.offsetWidth || sl.w)
-          sl.h = sl.el.offsetHeight || sl.h || 28
-          const ysRaw = sl.band < 0 ? cy0 - ringEdge : cy0 + ringEdge + sl.h
-          const ys = sl.band < 0 ? Math.max(edge + sl.h + 4, ysRaw) : Math.min(h - bottomReserve, ysRaw)
+          sl.h = sl.el.offsetHeight || sl.h || 32
+          const ys =
+            sl.band < 0
+              ? Math.max(edge + sl.h + 4, topBaseline)
+              : Math.min(h - bottomReserve, botTopEdge + sl.h + 5)
           const kx = sl.side < 0 ? edge + sl.w + 8 : w - edge - sl.w - 8
           placeSlot(sl, n, kx, ys, w, 6)
         })
       } else {
         PSLOTS.forEach((sl) => releaseSlot(sl, now))
-        const [slotCapL, slotCapR, slotPhilUpper, slotPhilLower] = SLOTS
+        const [slotCapL, slotCapR, slotPhilTopL, slotPhilBotR] = SLOTS
 
+        // Fixed clean quadrant layout outside outer orbital rings (zero cross-ring or same-side overlaps)
         slotCapL.side = -1
         slotCapR.side = 1
-        slotPhilUpper.side = philUpperNode.vx >= 0 ? 1 : -1
-        slotPhilLower.side = philLowerNode.vx >= 0 ? 1 : -1
-        // Keep the two philosophy orbital labels on opposite horizontal halves when their Y difference is subtle
-        if (slotPhilUpper.side === slotPhilLower.side && Math.abs(philUpperNode.vy - philLowerNode.vy) < 0.7 * Rg) {
-          slotPhilLower.side = -slotPhilUpper.side
-        }
+        slotPhilTopL.side = -1
+        slotPhilBotR.side = 1
+
+        // Pick philosophy node closest to left/upper vs right/lower cleanly
+        const philL = philUpperNode.vx <= philLowerNode.vx ? philUpperNode : philLowerNode
+        const philR = philL === philUpperNode ? philLowerNode : philUpperNode
 
         assignSlot(slotCapL, capLeftNode, now)
         assignSlot(slotCapR, capRightNode, now)
-        assignSlot(slotPhilUpper, philUpperNode, now)
-        assignSlot(slotPhilLower, philLowerNode, now)
+        assignSlot(slotPhilTopL, philL, now)
+        assignSlot(slotPhilBotR, philR, now)
 
-        SLOTS.forEach((sl) => {
-          const n = sl.node
-          if (!n) return
-          sl.w = sl.el.offsetWidth || sl.w
-          sl.h = sl.el.offsetHeight || sl.h
-          const room = Math.max(80, sl.side > 0 ? w - 14 - sl.w - cx0 : cx0 - 14 - sl.w)
-          const orbitMultiplier = sl.roleKind === 'principle' ? 2.48 : 2.18
-          const kx = cx0 + sl.side * Math.min(orbitMultiplier * Rg, room)
-          const ys = Math.min(h - 36, Math.max(8 + sl.h + 6, cy0 + sl.yo * Rg * 1.62))
-          placeSlot(sl, n, kx, ys, w)
-        })
+        const edge = 10
+        const minGapY = 18
+        const topClampBase = edge + 38
+        const botClampBase = h - 38
+
+        const placeDesktopSide = (topSlot: RuntimeSlot, botSlot: RuntimeSlot, side: -1 | 1) => {
+          const nTop = topSlot.node
+          const nBot = botSlot.node
+          if (!nTop || !nBot) return
+          topSlot.w = topSlot.el.offsetWidth || topSlot.w
+          topSlot.h = topSlot.el.offsetHeight || topSlot.h || 34
+          botSlot.w = botSlot.el.offsetWidth || botSlot.w
+          botSlot.h = botSlot.el.offsetHeight || botSlot.h || 34
+
+          const ringAnchor =
+            side < 0
+              ? Math.max(edge + topSlot.w + 12, Math.min(orbMinX - 12, cx0 - 1.9 * Rg))
+              : Math.min(w - edge - topSlot.w - 12, Math.max(orbMaxX + 12, cx0 + 1.9 * Rg))
+          const kxTop =
+            side < 0
+              ? Math.max(edge + topSlot.w + 10, ringAnchor)
+              : Math.min(w - edge - topSlot.w - 10, ringAnchor)
+          const kxBot =
+            side < 0
+              ? Math.max(edge + botSlot.w + 10, ringAnchor)
+              : Math.min(w - edge - botSlot.w - 10, ringAnchor)
+
+          let ysTop = Math.max(edge + topSlot.h + 6, Math.min(cy0 - 26, cy0 + topSlot.yo * Rg * 1.38))
+          let ysBot = Math.min(botClampBase, Math.max(cy0 + 26 + botSlot.h, cy0 + botSlot.yo * Rg * 1.38))
+
+          const topBottom = ysTop - 5
+          const botTop = ysBot - 5 - botSlot.h
+          if (botTop < topBottom + minGapY) {
+            const need = topBottom + minGapY - botTop
+            ysTop = Math.max(topClampBase, ysTop - need / 2)
+            ysBot = Math.min(botClampBase, ysBot + need / 2)
+          }
+
+          placeSlot(topSlot, nTop, kxTop, ysTop, w, 10)
+          placeSlot(botSlot, nBot, kxBot, ysBot, w, 10)
+        }
+
+        placeDesktopSide(slotPhilTopL, slotCapL, -1)
+        placeDesktopSide(slotCapR, slotPhilBotR, 1)
       }
 
       const hp = (ptr.x * 0.5 + 0.5) * w
@@ -1429,9 +1503,9 @@ export default function HeroScene({
       renderer.domElement.style.height = '100%'
       camera.aspect = asp
       // Adapt depth cleanly for both desktop split hero columns (~1.35 aspect) and narrow phone viewports
-      const zDesktop = Math.max(9.6, 10.8 / Math.min(asp, 1.38))
-      const zMobile = Math.max(10.0, 10.6 / Math.max(asp, 0.78))
-      camera.position.set(0, 0.06, w < 560 ? zMobile : zDesktop)
+      const zDesktop = Math.max(10.6, 12.0 / Math.min(asp, 1.38))
+      const zMobile = Math.max(11.6, 12.6 / Math.min(Math.max(asp, 0.74), 1.12))
+      camera.position.set(0, w < 640 ? 0.0 : 0.04, w < 640 ? zMobile : zDesktop)
       camera.updateProjectionMatrix()
       cacheLabelSizes()
       updateLabels(0, performance.now())
