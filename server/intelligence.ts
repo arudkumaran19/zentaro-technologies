@@ -78,7 +78,8 @@ export function detectArticleSlugFromPath(pathname: string, explicitSlug?: strin
 }
 
 export function hashVisitorIp(req: Request): string {
-  const ip = String(req.ip || req.socket?.remoteAddress || 'unknown')
+  const cfIp = serverConfig.trustProxy ? req.get('cf-connecting-ip')?.trim() : ''
+  const ip = String(cfIp || req.ip || req.socket?.remoteAddress || 'unknown')
   return crypto.createHmac('sha256', serverConfig.sessionSecret).update(ip).digest('hex').slice(0, 16)
 }
 
