@@ -569,6 +569,10 @@ export function createApp() {
 
   // Defense-in-depth CSRF check on browser state-changing authenticated API calls
   app.use((req, res, next) => {
+    if (req.path.startsWith('/api/auth') || req.path.startsWith('/api/admin')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+      res.setHeader('Pragma', 'no-cache')
+    }
     const isMutating = req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE'
     const isProtectedPath = req.path.startsWith('/api/admin') || req.path === '/api/auth/logout'
     if (isMutating && isProtectedPath) {
