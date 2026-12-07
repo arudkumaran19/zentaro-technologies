@@ -110,12 +110,14 @@ export default function InsightsPage() {
     const timer = window.setTimeout(() => {
       trackEvent('search_query', {
         label: trimmed.slice(0, 80),
+        searchQuery: trimmed.slice(0, 120),
+        locale,
         category: 'insights_search',
         metadata: { resultCount: articles.length },
       })
     }, 650)
     return () => window.clearTimeout(timer)
-  }, [searchQuery, articles.length])
+  }, [articles.length, locale, searchQuery])
 
   const featuredArticle = useMemo(() => {
     if (selectedCategory !== 'all' || selectedTag || selectedAuthor || searchQuery.trim() || isLatestFilter) return null
