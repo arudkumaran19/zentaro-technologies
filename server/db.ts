@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TEXT NOT NULL,
+  last_active_at TEXT NOT NULL DEFAULT (datetime('now')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -318,6 +319,7 @@ for (const alterSql of [
   `ALTER TABLE analytics_events ADD COLUMN is_dead_click INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE analytics_events ADD COLUMN is_rage_click INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE analytics_events ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'`,
+  `ALTER TABLE sessions ADD COLUMN last_active_at TEXT NOT NULL DEFAULT ''`,
 ]) {
   try {
     db.exec(alterSql)
