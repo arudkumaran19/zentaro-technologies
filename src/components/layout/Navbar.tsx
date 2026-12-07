@@ -87,12 +87,14 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
       lastTrackedQueryRef.current = trimmed
       trackEvent('search_query', {
         label: trimmed.slice(0, 80),
+        searchQuery: trimmed.slice(0, 120),
+        locale,
         category: 'navbar_search',
         metadata: { resultCount: searchResults.length },
       })
     }, 650)
     return () => window.clearTimeout(timer)
-  }, [searchQuery, searchResults.length])
+  }, [locale, searchQuery, searchResults.length])
 
   const toggleMenu = (key: Exclude<MenuKey, null>, triggerEl?: HTMLButtonElement | null) => {
     setSearchFocused(false)
@@ -545,6 +547,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                             if (item.code !== locale) {
                               trackEvent('language_change', {
                                 label: item.code,
+                                locale: item.code,
                                 category: 'locale',
                                 metadata: { from: locale, to: item.code },
                               })
@@ -600,6 +603,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                       if (item.code !== locale) {
                         trackEvent('language_change', {
                           label: item.code,
+                          locale: item.code,
                           category: 'locale_mobile',
                           metadata: { from: locale, to: item.code },
                         })
