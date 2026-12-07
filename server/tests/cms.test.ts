@@ -936,3 +936,42 @@ test('Security hardening: blocks cross-origin mutations and strips unsafe asset/
     headers: { Cookie: adminSess },
   })
 })
+
+test('Session security: idle timeout invalidation, no-store headers, and account lockout', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(loginRes.status, 200)
+  assert.ok(loginRes.headers.get('cache-control')?.includes('no-store'))
+  const sessCookie = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+  assert.ok(sessCookie)
+
+  const meRes = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: sessCookie } })
+  assert.equal(meRes.status, 200)
+  assert.ok(meRes.headers.get('cache-control')?.includes('no-store'))
+
+  // Simulate > 12h idle inactivity in DB -> resolveSessionUser rejects with 401 and prunes session
+  db.prepare(`UPDATE sessions SET last_active_at = datetime('now', '-13 hours')`).run()
+  const expiredRes = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: sessCookie } })
+  assert.equal(expiredRes.status, 401)
+
+  // Account-level brute-force lockout triggers 429 on 11th bad attempt for target email
+  const lockoutEmail = 'lockout-probe@zentaro.local'
+  for (let i = 0; i < 10; i += 1) {
+    const failRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: lockoutEmail, password: 'WrongPassword!123' }),
+    })
+    assert.equal(failRes.status, 401)
+  }
+  const lockedRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: lockoutEmail, password: 'WrongPassword!123' }),
+  })
+  assert.equal(lockedRes.status, 429)
+  assert.ok(lockedRes.headers.get('retry-after'))
+})
