@@ -84,6 +84,7 @@ let externalLoaded = false
 let collectorsStarted = false
 let serverReplayEnabled = true
 let serverHeatmapsEnabled = true
+let batchEndpointSupported: boolean | null = null
 
 let visitorIdentity: { id: string; isReturning: boolean } | null = null
 let activeSessionId = ''
@@ -112,6 +113,12 @@ const recentClicks: Array<{ x: number; y: number; ts: number }> = []
 let lastScrollFrameAt = 0
 let lastScrollFrameY = 0
 let initialAttribution: { referrerDomain: string; utmSource: string; utmMedium: string; utmCampaign: string } | null = null
+let lastObservedRoutePath = '/'
+let pendingContextOnConsent: {
+  event: 'service_explore' | 'article_view'
+  path: string
+  options?: TrackEventOptions
+} | null = null
 
 declare global {
   interface Window {
@@ -289,6 +296,17 @@ function teardownAnalyticsOnWithdrawal() {
   replayQueue = []
   visitorIdentity = null
   activeSessionId = ''
+  activePageDwellMs = 0
+  sessionEngagedDeltaMs = 0
+  maxPageScrollPct = 0
+  maxSessionScrollPct = 0
+  initialAttribution = null
+  pendingContextOnConsent = null
+  firedScrollMilestones.clear()
+  recentNavSent.clear()
+  activeSectionEnters.clear()
+  seenSectionsOnPage.clear()
+  recentClicks.length = 0
 
   try {
     window.localStorage.removeItem(VISITOR_STORAGE_KEY)
@@ -429,10 +447,69 @@ export function recordReplayFormStage(section: string, label: string) {
   })
 }
 
+function toSingleEventBody(ev: QueuedEvent) {
+  return {
+    event: ev.event,
+    path: ev.path,
+    label: (ev.label || '').slice(0, 120),
+    category: (ev.category || '').slice(0, 60),
+    section: (ev.section || '').slice(0, 80),
+    targetSelector: (ev.targetSelector || '').slice(0, 120),
+    targetText: (ev.targetText || '').slice(0, 100),
+    capabilitySlug: (ev.capabilitySlug || '').slice(0, 60),
+    articleSlug: (ev.articleSlug || '').slice(0, 120),
+    searchQuery: (ev.searchQuery || '').slice(0, 120),
+    locale: (ev.locale || '').slice(0, 16),
+    scrollPct: Math.min(100, Math.max(0, Math.round(ev.scrollPct ?? 0))),
+    durationMs: Math.min(3_600_000, Math.max(0, Math.round(ev.durationMs ?? 0))),
+    xPct: typeof ev.xPct === 'number' ? ev.xPct : null,
+    yPct: typeof ev.yPct === 'number' ? ev.yPct : null,
+    isDeadClick: Boolean(ev.isDeadClick),
+    isRageClick: Boolean(ev.isRageClick),
+    ...(ev.metadata ? { metadata: ev.metadata } : {}),
+  }
+}
+
+function sendSingleEventsFallback(events: QueuedEvent[], useBeacon = false) {
+  for (const ev of events) {
+    const json = JSON.stringify(toSingleEventBody(ev))
+    if (useBeacon && typeof navigator.sendBeacon === 'function') {
+      try {
+        if (navigator.sendBeacon('/api/analytics', new Blob([json], { type: 'application/json' }))) {
+          continue
+        }
+      } catch {
+        // Fall through to keepalive fetch
+      }
+    }
+    try {
+      void fetch('/api/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: json,
+        keepalive: true,
+      }).catch(() => {})
+    } catch {
+      // Ignore network errors
+    }
+  }
+}
+
 export function flushAnalyticsBatch(useBeacon = false) {
   if (typeof window === 'undefined' || !hasAnalyticsConsent()) return
   if (isInternalAdminPath(window.location.pathname)) return
   if (eventQueue.length === 0 && replayQueue.length === 0 && sessionEngagedDeltaMs === 0) return
+
+  const eventsToSend = eventQueue.splice(0, 40)
+  const framesToSend = replayQueue.splice(0, 60)
+
+  if (batchEndpointSupported === false) {
+    sessionEngagedDeltaMs = 0
+    if (eventsToSend.length > 0) {
+      sendSingleEventsFallback(eventsToSend, useBeacon)
+    }
+    return
+  }
 
   const ids = ensureIdentities()
   captureInitialAttribution()
@@ -458,13 +535,13 @@ export function flushAnalyticsBatch(useBeacon = false) {
       engagedDeltaMs: Math.round(sessionEngagedDeltaMs),
       maxScrollPct: Math.round(maxSessionScrollPct),
     },
-    events: eventQueue.splice(0, 40),
-    replayFrames: replayQueue.splice(0, 60),
+    events: eventsToSend,
+    replayFrames: framesToSend,
   }
   sessionEngagedDeltaMs = 0
 
   const jsonBody = JSON.stringify(payload)
-  if (useBeacon && typeof navigator.sendBeacon === 'function') {
+  if (useBeacon && batchEndpointSupported === true && typeof navigator.sendBeacon === 'function') {
     try {
       const ok = navigator.sendBeacon('/api/analytics/batch', new Blob([jsonBody], { type: 'application/json' }))
       if (ok) return
@@ -479,9 +556,20 @@ export function flushAnalyticsBatch(useBeacon = false) {
       headers: { 'Content-Type': 'application/json' },
       body: jsonBody,
       keepalive: true,
-    }).catch(() => {
-      // Silently ignore network issues for telemetry
     })
+      .then((res) => {
+        if (res.status === 404 || res.status === 405) {
+          batchEndpointSupported = false
+          if (eventsToSend.length > 0) {
+            sendSingleEventsFallback(eventsToSend, useBeacon)
+          }
+        } else if (res.ok) {
+          batchEndpointSupported = true
+        }
+      })
+      .catch(() => {
+        // Silently ignore network issues for telemetry
+      })
   } catch {
     // Ignore sync errors
   }
@@ -623,7 +711,17 @@ function startPassiveCollectors() {
   captureInitialAttribution()
 
   fetch('/api/analytics/config')
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => {
+      if (r.status === 404 || r.status === 405) {
+        batchEndpointSupported = false
+        return null
+      }
+      if (r.ok) {
+        batchEndpointSupported = true
+        return r.json()
+      }
+      return null
+    })
     .then((cfg: { sessionReplayEnabled?: boolean; collectHeatmaps?: boolean } | null) => {
       if (cfg) {
         if (typeof cfg.sessionReplayEnabled === 'boolean') serverReplayEnabled = cfg.sessionReplayEnabled
@@ -892,8 +990,29 @@ export function initConsentAwareAnalytics() {
   subscribeConsent((nextState) => {
     syncGoogleConsentMode(nextState, false)
     if (nextState.decided && nextState.analytics) {
+      const wasStarted = collectorsStarted
       ensureExternalAnalyticsLoaded()
       startPassiveCollectors()
+      if (!wasStarted && !isInternalAdminPath(window.location.pathname)) {
+        const landingPath = lastObservedRoutePath || cleanPathName()
+        currentPath = landingPath
+        pageEnteredAt = Date.now()
+        maxPageScrollPct = getCurrentScrollPct()
+        maxSessionScrollPct = Math.max(maxSessionScrollPct, maxPageScrollPct)
+        trackEvent('page_view', { path: landingPath })
+        addReplayFrame({
+          type: 'nav',
+          path: landingPath,
+          viewportW: window.innerWidth,
+          viewportH: window.innerHeight,
+        })
+        if (pendingContextOnConsent && pendingContextOnConsent.path === landingPath) {
+          const ctx = pendingContextOnConsent
+          pendingContextOnConsent = null
+          trackEvent(ctx.event, ctx.options)
+        }
+        window.setTimeout(() => flushAnalyticsBatch(false), 350)
+      }
     } else {
       teardownAnalyticsOnWithdrawal()
     }
@@ -901,8 +1020,13 @@ export function initConsentAwareAnalytics() {
 }
 
 export function trackRouteTransition(nextPathname: string) {
-  if (typeof window === 'undefined' || !hasAnalyticsConsent()) return
+  if (typeof window === 'undefined') return
   const nextClean = cleanPathName(nextPathname)
+  lastObservedRoutePath = nextClean
+  if (pendingContextOnConsent && pendingContextOnConsent.path !== nextClean) {
+    pendingContextOnConsent = null
+  }
+  if (!hasAnalyticsConsent()) return
   if (isInternalAdminPath(nextClean)) {
     stopPassiveCollectors()
     return
@@ -950,10 +1074,15 @@ export function getAnalyticsRuntimeStatus() {
 
 export function trackEvent(event: AnalyticsEventName, options?: TrackEventOptions) {
   if (typeof window === 'undefined') return
-  if (!hasAnalyticsConsent()) return
-
   const path = cleanPathName(options?.path || window.location.pathname)
   if (isInternalAdminPath(path)) return
+
+  if (!hasAnalyticsConsent()) {
+    if (event === 'service_explore' || event === 'article_view') {
+      pendingContextOnConsent = { event, path, options }
+    }
+    return
+  }
 
   ensureExternalAnalyticsLoaded()
   startPassiveCollectors()
@@ -991,7 +1120,13 @@ export function trackEvent(event: AnalyticsEventName, options?: TrackEventOption
     metadata: options?.metadata,
   })
 
-  if (event === 'enquiry_submit' || event === 'form_abandon') {
+  if (
+    event === 'enquiry_submit' ||
+    event === 'form_abandon' ||
+    event === 'file_download' ||
+    event === 'external_click' ||
+    event === 'language_change'
+  ) {
     flushAnalyticsBatch(true)
   }
 
