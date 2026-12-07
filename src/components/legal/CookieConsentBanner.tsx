@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Shield, SlidersHorizontal, X } from 'lucide-react'
+import { Shield, X } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
 import { enBundle } from '../../i18n/bundles/en'
 import {
@@ -86,15 +86,6 @@ export default function CookieConsentBanner() {
     }
   }, [modalOpen])
 
-  const openCustomise = () => {
-    const latest = getConsentState()
-    setFunctionalDraft(latest.decided ? latest.functional : false)
-    setAnalyticsDraft(latest.decided ? latest.analytics : false)
-    setAdvertisingDraft(latest.decided ? latest.advertising : false)
-    setSavedNotice('')
-    setModalOpen(true)
-  }
-
   const handleAcceptAll = () => {
     acceptAllConsent()
     setModalOpen(false)
@@ -139,25 +130,20 @@ export default function CookieConsentBanner() {
             transition={{ duration: 0.24, ease: EASE_UI }}
           >
             <div className="ent-consent-copy">
-              <div className="ent-consent-title">
-                <Shield size={16} aria-hidden="true" />
-                <strong>{bannerTitle}</strong>
+              <div className="ent-consent-head">
+                <div className="ent-consent-title">
+                  <Shield size={13} aria-hidden="true" />
+                  <strong>{bannerTitle}</strong>
+                </div>
+                <div className="ent-consent-links">
+                  <Link to={localizePath('/privacy')}>{c.privacyPolicy}</Link>
+                  <span aria-hidden="true">·</span>
+                  <Link to={localizePath('/cookies')}>{c.cookiePolicy}</Link>
+                </div>
               </div>
               <p>{bannerDescription}</p>
-              <div className="ent-consent-links">
-                <Link to={localizePath('/privacy')}>{c.privacyPolicy}</Link>
-                <span aria-hidden="true">·</span>
-                <Link to={localizePath('/cookies')}>{c.cookiePolicy}</Link>
-              </div>
             </div>
             <div className="ent-consent-actions">
-              <button
-                type="button"
-                className="ent-consent-btn subtle"
-                onClick={openCustomise}
-              >
-                <SlidersHorizontal size={14} aria-hidden="true" /> {c.customise}
-              </button>
               <button
                 type="button"
                 className="ent-consent-btn equal-choice secondary"
