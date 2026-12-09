@@ -16,6 +16,7 @@ import {
   cmsApi,
   type AiVisibilityCheckPayload,
   type AiVisibilitySummary,
+  type IndexingStatusResponse,
   type SearchMetricInputRow,
 } from '../../lib/api'
 
@@ -81,6 +82,9 @@ export default function AiVisibilityWorkspace({ userRole }: AiVisibilityWorkspac
   const [scPosition, setScPosition] = useState('0')
   const [scSource, setScSource] = useState<'gsc_manual' | 'bing_manual'>('gsc_manual')
   const [savingMetric, setSavingMetric] = useState(false)
+  const [indexingStatus, setIndexingStatus] = useState<IndexingStatusResponse | null>(null)
+  const [indexNowSubmitting, setIndexNowSubmitting] = useState(false)
+  const [copiedUrls, setCopiedUrls] = useState(false)
 
   const isAdmin = userRole === 'admin'
 
@@ -89,14 +93,41 @@ export default function AiVisibilityWorkspace({ userRole }: AiVisibilityWorkspac
     setLoading(true)
     setErrorMsg('')
     try {
-      const res = await cmsApi.adminGetAiVisibility(days)
+      const [res, idxStatus] = await Promise.all([
+        cmsApi.adminGetAiVisibility(days),
+        cmsApi.adminGetIndexingStatus().catch(() => null),
+      ])
       setData(res)
+      if (idxStatus) setIndexingStatus(idxStatus)
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load AI Search Visibility telemetry.')
     } finally {
       setLoading(false)
     }
   }, [days, isAdmin])
+
+  const handleCopyInspectionUrls = () => {
+    const urls = indexingStatus?.priorityUrls ?? []
+    if (urls.length === 0) return
+    navigator.clipboard?.writeText(urls.join('\n')).then(() => {
+      setCopiedUrls(true)
+      window.setTimeout(() => setCopiedUrls(false), 2200)
+    })
+  }
+
+  const handleTriggerIndexNow = async () => {
+    setIndexNowSubmitting(true)
+    setErrorMsg('')
+    setNotice('')
+    try {
+      const res = await cmsApi.adminTriggerIndexNow()
+      setNotice(res.message)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'IndexNow submission request failed.')
+    } finally {
+      setIndexNowSubmitting(false)
+    }
+  }
 
   useEffect(() => {
     void loadVisibility()
@@ -791,7 +822,52 @@ export default function AiVisibilityWorkspace({ userRole }: AiVisibilityWorkspac
               </li>
               <li>
                 <span>Google Search Console &amp; Bing Webmaster Tools</span>
-                <small>Verify https://zentarotechs.com via DNS TXT and submit sitemap.xml.</small>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <a
+                    href="https://search.google.com/search-console"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ai-vis-ext-link"
+                  >
+                    Search Console <ExternalLink size={12} aria-hidden="true" />
+                  </a>
+                  <a
+                    href="https://www.bing.com/webmasters"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ai-vis-ext-link"
+                  >
+                    Bing Webmaster <ExternalLink size={12} aria-hidden="true" />
+                  </a>
+                </div>
+              </li>
+              <li>
+                <span>
+                  Verification &amp; IndexNow ({indexingStatus?.urlCount ?? 0} canonical URLs ready)
+                </span>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="ai-vis-preset-btn"
+                    onClick={handleCopyInspectionUrls}
+                    disabled={!indexingStatus?.priorityUrls.length}
+                  >
+                    {copiedUrls ? 'Copied URLs' : 'Copy Priority URLs'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ai-vis-preset-btn"
+                    onClick={handleTriggerIndexNow}
+                    disabled={indexNowSubmitting}
+                  >
+                    {indexNowSubmitting ? 'Submitting...' : 'Ping IndexNow'}
+                  </button>
+                </div>
+              </li>
+              <li>
+                <span>
+                  Env Status: Google {indexingStatus?.googleVerified ? 'Verified Tag Active' : 'Pending (GOOGLE_SITE_VERIFICATION)'} · Bing {indexingStatus?.bingVerified ? 'Verified Tag Active' : 'Pending (BING_SITE_VERIFICATION)'} · IndexNow {indexingStatus?.indexNowConfigured ? 'Key Ready' : 'Pending (INDEXNOW_KEY)'}
+                </span>
               </li>
               <li>
                 <span>Founder Author Profiles</span>
