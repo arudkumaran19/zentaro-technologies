@@ -31,4 +31,9 @@ export const serverConfig = {
   usingDefaultAdminPassword: !process.env.ADMIN_PASSWORD,
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   maxUploadBytes: 5 * 1024 * 1024,
+  googleSiteVerification: (process.env.GOOGLE_SITE_VERIFICATION ?? '').trim(),
+  bingSiteVerification: (process.env.BING_SITE_VERIFICATION ?? '').trim(),
+  indexNowKey: /^[a-zA-Z0-9-]{8,128}$/.test((process.env.INDEXNOW_KEY ?? '').trim())
+    ? (process.env.INDEXNOW_KEY ?? '').trim()
+    : '',
 }
