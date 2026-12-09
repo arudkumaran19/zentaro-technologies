@@ -7,6 +7,22 @@ import { useI18n } from '../../i18n/I18nContext'
 import { useLocalizedData } from '../../i18n/useLocalizedData'
 import { EASE_EDITORIAL, EASE_UI, scrollToSection, scrollToTop } from '../../lib/motion'
 import { trackEvent } from '../../lib/analytics'
+import { cmsApi, type CmsArticle, type CmsAuthor } from '../../lib/api'
+
+interface SearchCatalogEntry {
+  title: string
+  group: string
+  detail: string
+  href: string
+  serviceIndex?: number
+  industryIndex?: number
+  searchText?: string
+  priorityBoost?: number
+}
+
+let cachedNavArticles: CmsArticle[] = []
+let cachedNavAuthors: CmsAuthor[] = []
+let cachedNavFetchedAt = 0
 
 type MenuKey = 'capabilities' | 'industries' | 'company' | 'language' | null
 
@@ -24,6 +40,8 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
+  const [liveArticles, setLiveArticles] = useState<CmsArticle[]>(cachedNavArticles)
+  const [liveAuthors, setLiveAuthors] = useState<CmsAuthor[]>(cachedNavAuthors)
   const headerRef = useRef<HTMLElement>(null)
   const activeTriggerRef = useRef<HTMLButtonElement | null>(null)
   const lastTrackedQueryRef = useRef<string>('')
@@ -33,18 +51,126 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const { basePath } = extractLocaleFromPath(location.pathname)
   const isHomeRoute = basePath === '/'
 
+  useEffect(() => {
+    const now = Date.now()
+    if (cachedNavArticles.length > 0 && now - cachedNavFetchedAt < 60_000) return
+    let active = true
+    Promise.all([
+      cmsApi.getPublicArticles({ limit: 50 }).catch(() => null),
+      cmsApi.getPublicAuthors().catch(() => null),
+    ]).then(([artRes, auRes]) => {
+      if (!active) return
+      if (artRes?.articles) {
+        cachedNavArticles = artRes.articles
+        setLiveArticles(artRes.articles)
+      }
+      if (auRes?.authors) {
+        cachedNavAuthors = auRes.authors
+        setLiveAuthors(auRes.authors)
+      }
+      cachedNavFetchedAt = Date.now()
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const unifiedCatalog = useMemo<SearchCatalogEntry[]>(() => {
+    const articleEntries: SearchCatalogEntry[] = liveArticles.map((article) => {
+      const tagNames = article.tags?.map((t) => `${t.name} ${t.slug}`).join(' ') ?? ''
+      const categoryLabel = article.category_name || ui.nav.searchGroups.editorial
+      return {
+        title: article.title,
+        group: `${ui.nav.insights} · ${categoryLabel}`,
+        detail: `By ${article.author_name}${article.author_role ? ` (${article.author_role})` : ''} · ${article.reading_time_minutes} ${ui.common.minRead}`,
+        href: `/insights/${article.slug}`,
+        priorityBoost: 25,
+        searchText: [
+          article.title,
+          article.excerpt,
+          article.seo_title,
+          article.seo_description,
+          article.focus_keyword ?? '',
+          article.secondary_keywords ?? '',
+          tagNames,
+          article.category_name ?? '',
+          article.category_slug ?? '',
+          article.author_name,
+          article.author_role,
+          article.author?.designation ?? '',
+          article.author?.expertise ?? '',
+          'zentaro technologies insights article blog guide',
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase(),
+      }
+    })
+
+    const authorEntries: SearchCatalogEntry[] = liveAuthors.map((au) => ({
+      title: au.name,
+      group: 'Author',
+      detail: `${au.designation || 'Contributor'}${au.expertise ? ` · ${au.expertise}` : ''}`,
+      href: `/authors/${au.slug}`,
+      priorityBoost: 20,
+      searchText: [
+        au.name,
+        au.slug,
+        au.designation,
+        au.expertise,
+        au.biography,
+        au.background,
+        'zentaro technologies author leadership contributor',
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase(),
+    }))
+
+    const staticEntries: SearchCatalogEntry[] = searchCatalog.map((item) => ({
+      ...item,
+      priorityBoost: 10,
+      searchText: `${item.title} ${item.group} ${item.detail} zentaro technologies`.toLowerCase(),
+    }))
+
+    return [...articleEntries, ...authorEntries, ...staticEntries]
+  }, [liveArticles, liveAuthors, searchCatalog, ui.common.minRead, ui.nav.insights, ui.nav.searchGroups.editorial])
+
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    if (!q) return searchCatalog.slice(0, 5)
-    return searchCatalog
-      .filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          item.group.toLowerCase().includes(q) ||
-          item.detail.toLowerCase().includes(q),
-      )
-      .slice(0, 6)
-  }, [searchCatalog, searchQuery])
+    const raw = searchQuery.trim().toLowerCase()
+    if (!raw) {
+      const topArticles = unifiedCatalog.filter((c) => c.href.startsWith('/insights/')).slice(0, 3)
+      const topCapabilities = unifiedCatalog.filter((c) => c.href === '#capabilities').slice(0, 3)
+      return [...topArticles, ...topCapabilities]
+    }
+
+    const tokens = raw
+      .replace(/[^\p{L}\p{N}\s/+-]/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+    if (tokens.length === 0) return unifiedCatalog.slice(0, 6)
+
+    const scored: Array<{ entry: SearchCatalogEntry; score: number }> = []
+    for (const entry of unifiedCatalog) {
+      const hay = entry.searchText ?? `${entry.title} ${entry.group} ${entry.detail}`.toLowerCase()
+      if (!tokens.every((t) => hay.includes(t))) continue
+
+      const titleLow = entry.title.toLowerCase()
+      const detailLow = entry.detail.toLowerCase()
+      let score = entry.priorityBoost ?? 0
+      if (titleLow.includes(raw)) score += 100
+      for (const tok of tokens) {
+        if (titleLow.includes(tok)) score += 35
+        if (detailLow.includes(tok)) score += 20
+      }
+      scored.push({ entry, score })
+    }
+
+    return scored
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10)
+      .map((s) => s.entry)
+  }, [unifiedCatalog, searchQuery])
 
   useEffect(() => {
     const handleOutside = (event: MouseEvent) => {
@@ -179,6 +305,17 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   setSearchQuery(e.target.value)
                   setSearchFocused(true)
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const q = searchQuery.trim()
+                    if (q) {
+                      e.preventDefault()
+                      setSearchFocused(false)
+                      setMobileOpen(false)
+                      navigate(`${localizePath('/insights')}?search=${encodeURIComponent(q)}`)
+                    }
+                  }
+                }}
                 placeholder={ui.nav.searchPlaceholder}
                 aria-expanded={searchFocused}
               />
@@ -211,30 +348,47 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                     <small>{ui.nav.searchEscHint}</small>
                   </div>
                   {searchResults.length > 0 ? (
-                    <ul className="ent-search-list">
-                      {searchResults.map((item) => (
-                        <li key={`${item.group}-${item.title}`}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              trackEvent('nav_engagement', {
-                                label: item.title,
-                                category: 'navbar_search_select',
-                                metadata: { group: item.group },
-                              })
-                              jumpTo(item.href, {
-                                capabilityIndex: item.serviceIndex,
-                                industryIndex: item.industryIndex,
-                              })
-                            }}
-                          >
-                            <span className="ent-search-badge">{item.group}</span>
-                            <strong>{item.title}</strong>
-                            <small>{item.detail}</small>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                    <>
+                      <ul className="ent-search-list">
+                        {searchResults.map((item) => (
+                          <li key={`${item.group}-${item.title}-${item.href}`}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                trackEvent('nav_engagement', {
+                                  label: item.title,
+                                  category: 'navbar_search_select',
+                                  metadata: { group: item.group },
+                                })
+                                jumpTo(item.href, {
+                                  capabilityIndex: item.serviceIndex,
+                                  industryIndex: item.industryIndex,
+                                })
+                              }}
+                            >
+                              <span className="ent-search-badge">{item.group}</span>
+                              <strong>{item.title}</strong>
+                              <small>{item.detail}</small>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      {searchQuery.trim().length >= 2 && (
+                        <button
+                          type="button"
+                          className="ent-search-footer-action"
+                          onClick={() => {
+                            const q = searchQuery.trim()
+                            setSearchFocused(false)
+                            setMobileOpen(false)
+                            navigate(`${localizePath('/insights')}?search=${encodeURIComponent(q)}`)
+                          }}
+                        >
+                          <span>Search all Insights for &ldquo;{searchQuery.trim()}&rdquo;</span>
+                          <ArrowRight size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <p className="ent-search-empty">{ui.nav.searchEmpty}</p>
                   )}
