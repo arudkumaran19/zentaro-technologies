@@ -34,7 +34,7 @@ import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
 import { recordReplayFormStage, trackEvent } from '../lib/analytics'
 import { EASE_EDITORIAL, EASE_UI, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
-import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebPageJsonLd, buildWebsiteJsonLd, useSeoMeta } from '../lib/seo'
+import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebPageJsonLd, buildWebsiteJsonLd, slugifyAuthorName, useSeoMeta } from '../lib/seo'
 
 const HeroScene = lazy(() => import('../components/three/HeroScene'))
 
@@ -918,8 +918,7 @@ export default function HomePage({
                         style={{ objectPosition: currentService.imagePosition ?? 'center center' }}
                         width="1200"
                         height="896"
-                        loading="eager"
-                        fetchPriority="high"
+                        loading="lazy"
                         decoding="async"
                       />
                     </div>
@@ -1235,7 +1234,14 @@ export default function HomePage({
                           </a>
                         )}
                       </div>
-                      <h3>{person.name}</h3>
+                      <h3>
+                        <Link
+                          className="ent-leader-profile-link"
+                          to={localizePath(`/authors/${slugifyAuthorName(person.name)}`)}
+                        >
+                          {person.name}
+                        </Link>
+                      </h3>
                       <p>{person.intro}</p>
                       <div className="ent-leader-focus">
                         <span className="mono-text">{ui.leadershipSection.focusLabel}</span>
