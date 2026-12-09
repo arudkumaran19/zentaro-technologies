@@ -883,6 +883,29 @@ test('GEO/AEO discovery files, crawler telemetry, AI referral attribution & AI V
     headers: { Cookie: adminSess },
   })
   assert.equal(delChk.status, 200)
+
+  const idxStatusRes = await fetch(`${baseUrl}/api/admin/ai-visibility/indexing-status`, {
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(idxStatusRes.status, 200)
+  const idxStatus = (await idxStatusRes.json()) as {
+    sitemapUrl: string
+    urlCount: number
+    priorityUrls: string[]
+  }
+  assert.ok(idxStatus.sitemapUrl.endsWith('/sitemap.xml'))
+  assert.ok(idxStatus.urlCount >= 18)
+  assert.ok(idxStatus.priorityUrls.some((u) => u.endsWith('/authors/arudkumaran-vengadeswaran')))
+  assert.ok(idxStatus.priorityUrls.some((u) => u.endsWith('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability')))
+
+  const idxNowRes = await fetch(`${baseUrl}/api/admin/ai-visibility/indexnow`, {
+    method: 'POST',
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(idxNowRes.status, 200)
+  const idxNowBody = (await idxNowRes.json()) as { configured: boolean; urls: string[] }
+  assert.equal(idxNowBody.configured, false)
+  assert.ok(idxNowBody.urls.length >= 18)
 })
 
 test('Security hardening: blocks cross-origin mutations and strips unsafe asset/canonical URLs', async () => {
@@ -974,4 +997,173 @@ test('Session security: idle timeout invalidation, no-store headers, and account
   })
   assert.equal(lockedRes.status, 429)
   assert.ok(lockedRes.headers.get('retry-after'))
+})
+
+test('Master SEO/AEO/GEO upgrades: canonical alignment, crawler policy, topic coverage, and CMS SEO metadata', async () => {
+  // 1. robots.txt governs AI training scrapers separately from live search retrieval bots
+  const robotsRes = await fetch(`${baseUrl}/robots.txt`)
+  assert.equal(robotsRes.status, 200)
+  const robotsText = await robotsRes.text()
+  assert.ok(robotsText.includes('User-agent: GPTBot'))
+  assert.ok(robotsText.includes('User-agent: Google-Extended'))
+  assert.ok(robotsText.includes('User-agent: OAI-SearchBot'))
+  assert.ok(robotsText.includes('User-agent: Claude-SearchBot'))
+  assert.ok(robotsText.includes('User-agent: ClaudeBot'))
+
+  // 2. sitemap.xml includes new guides and omits duplicate /en/ homepage
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`)
+  assert.equal(sitemapRes.status, 200)
+  const sitemapXml = await sitemapRes.text()
+  assert.ok(sitemapXml.includes('https://zentarotechs.com/</loc>'))
+  assert.ok(!sitemapXml.includes('https://zentarotechs.com/en/</loc>'))
+  assert.ok(sitemapXml.includes('/insights/cloud-infrastructure-cicd-and-production-reliability'))
+  assert.ok(sitemapXml.includes('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability'))
+
+  // 2b. Verify CEO-authored SEO, AEO & GEO article metadata and attribution
+  const seoGuideRes = await fetch(`${baseUrl}/api/articles/seo-aeo-and-geo-engineering-enterprise-discoverability`)
+  assert.equal(seoGuideRes.status, 200)
+  const seoGuide = (await seoGuideRes.json()) as {
+    article: {
+      author_name: string
+      author_role: string
+      word_count: number
+      focus_keyword: string
+      seo_title: string
+      author?: { slug: string } | null
+      tags?: Array<{ slug: string }>
+    }
+  }
+  assert.equal(seoGuide.article.author_name, 'Arudkumaran Vengadeswaran')
+  assert.equal(seoGuide.article.author?.slug, 'arudkumaran-vengadeswaran')
+  assert.ok(seoGuide.article.word_count >= 950)
+  assert.equal(seoGuide.article.focus_keyword, 'SEO, AEO & GEO')
+  assert.equal(seoGuide.article.seo_title, 'SEO, AEO & GEO Engineering Guide | Zentaro Technologies')
+  assert.ok(seoGuide.article.tags?.some((t) => t.slug === 'technical-seo'))
+
+  // 3. SSR HTML canonicalises both / and /en/ cleanly to root canonical + aligns hreflang
+  const distIndex = path.join(process.cwd(), 'dist', 'index.html')
+  if (fs.existsSync(distIndex)) {
+    const homeRes = await fetch(`${baseUrl}/`, { headers: { 'User-Agent': 'Googlebot/2.1' } })
+    assert.equal(homeRes.status, 200)
+    const homeHtml = await homeRes.text()
+    assert.ok(homeHtml.includes('Zentaro Technologies | AI, Software Engineering &amp; Digital Solutions'))
+    assert.ok(homeHtml.includes('<link rel="canonical" href="https://zentarotechs.com/" />'))
+    assert.ok(homeHtml.includes('hreflang="en" href="https://zentarotechs.com/"'))
+    assert.ok(homeHtml.includes('hreflang="x-default" href="https://zentarotechs.com/"'))
+
+    const enPrefixRes = await fetch(`${baseUrl}/en/`, { headers: { 'User-Agent': 'Googlebot/2.1' } })
+    assert.equal(enPrefixRes.status, 200)
+    const enPrefixHtml = await enPrefixRes.text()
+    assert.ok(enPrefixHtml.includes('<link rel="canonical" href="https://zentarotechs.com/" />'))
+
+    // 3b. SSR /, /insights, /authors/arudkumaran-vengadeswaran, and CEO article include linked HTML, author meta & connected JSON-LD
+    assert.ok(homeHtml.includes('SearchAction'))
+    assert.ok(homeHtml.includes('/authors/arudkumaran-vengadeswaran'))
+    assert.ok(homeHtml.includes('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability'))
+
+    const insightsSsr = await fetch(`${baseUrl}/insights`, { headers: { 'User-Agent': 'Googlebot/2.1' } })
+    assert.equal(insightsSsr.status, 200)
+    const insightsHtml = await insightsSsr.text()
+    assert.ok(insightsHtml.includes('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability'))
+    assert.ok(insightsHtml.includes('CollectionPage'))
+    assert.ok(insightsHtml.includes('ItemList'))
+
+    const ceoSsr = await fetch(`${baseUrl}/authors/arudkumaran-vengadeswaran`, { headers: { 'User-Agent': 'Googlebot/2.1' } })
+    assert.equal(ceoSsr.status, 200)
+    const ceoHtml = await ceoSsr.text()
+    assert.ok(ceoHtml.includes('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability'))
+    assert.ok(ceoHtml.includes('max-snippet:-1'))
+    assert.ok(ceoHtml.includes('<meta name="author" content="Arudkumaran Vengadeswaran" />'))
+
+    const seoArticleSsr = await fetch(`${baseUrl}/insights/seo-aeo-and-geo-engineering-enterprise-discoverability`, {
+      headers: { 'User-Agent': 'Bingbot/2.0' },
+    })
+    assert.equal(seoArticleSsr.status, 200)
+    const seoArticleHtml = await seoArticleSsr.text()
+    assert.ok(seoArticleHtml.includes('<meta name="author" content="Arudkumaran Vengadeswaran" />'))
+    assert.ok(seoArticleHtml.includes('https://zentarotechs.com/authors/arudkumaran-vengadeswaran#person'))
+    assert.ok(seoArticleHtml.includes('TechArticle'))
+  }
+
+  // 4. CMS article creation persists focus_keyword, secondary_keywords, og_title, og_description
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(loginRes.status, 200)
+  const sessCookie = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+
+  const createRes = await fetch(`${baseUrl}/api/admin/articles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: sessCookie },
+    body: JSON.stringify({
+      title: 'Enterprise RAG Evaluation Guide',
+      excerpt: 'How engineering teams measure groundedness and retrieval recall before production.',
+      content_html: '<h2>Retrieval Evaluation</h2><p>Grounding matters for business assistants.</p>',
+      status: 'published',
+      author_name: 'Ravichandran Harini',
+      seo_title: 'Enterprise RAG Evaluation Guide',
+      seo_description: 'Measure retrieval recall and groundedness before releasing enterprise RAG.',
+      focus_keyword: 'enterprise RAG evaluation',
+      secondary_keywords: 'retrieval recall, groundedness, LLM governance',
+      og_title: 'Measuring Enterprise RAG Quality',
+      og_description: 'Practical evaluation checks before production launch.',
+      tags: ['Generative AI'],
+    }),
+  })
+  assert.equal(createRes.status, 201)
+  const created = (await createRes.json()) as {
+    article: { id: number; slug: string; focus_keyword: string; secondary_keywords: string; og_title: string; og_description: string }
+  }
+  assert.equal(created.article.focus_keyword, 'enterprise RAG evaluation')
+  assert.equal(created.article.og_title, 'Measuring Enterprise RAG Quality')
+
+  const pubRes = await fetch(`${baseUrl}/api/articles/${created.article.slug}`)
+  assert.equal(pubRes.status, 200)
+  const pubData = (await pubRes.json()) as {
+    article: { focus_keyword: string; secondary_keywords: string; og_title: string; og_description: string }
+  }
+  assert.equal(pubData.article.focus_keyword, 'enterprise RAG evaluation')
+  assert.equal(pubData.article.og_description, 'Practical evaluation checks before production launch.')
+
+  // Cleanup test article
+  const delRes = await fetch(`${baseUrl}/api/admin/articles/${created.article.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: sessCookie },
+  })
+  assert.equal(delRes.status, 200)
+})
+
+test('Insights search matches brand queries, topics/tags, and author/role queries', async () => {
+  // 1. Brand search ("zentaro") surfaces all published Zentaro insights
+  const brandRes = await fetch(`${baseUrl}/api/articles?search=zentaro`)
+  assert.equal(brandRes.status, 200)
+  const brandBody = (await brandRes.json()) as { articles: Array<{ slug: string }> }
+  assert.ok(brandBody.articles.length >= 8)
+  assert.ok(brandBody.articles.some((a) => a.slug === 'seo-aeo-and-geo-engineering-enterprise-discoverability'))
+
+  // 2. Multi-word brand + topic query ("zentaro seo") surfaces the SEO/AEO/GEO guide
+  const brandTopicRes = await fetch(`${baseUrl}/api/articles?search=${encodeURIComponent('zentaro seo')}`)
+  assert.equal(brandTopicRes.status, 200)
+  const brandTopicBody = (await brandTopicRes.json()) as { articles: Array<{ slug: string }> }
+  assert.ok(brandTopicBody.articles.some((a) => a.slug === 'seo-aeo-and-geo-engineering-enterprise-discoverability'))
+
+  // 3. Tag / focus keyword search ("AEO")
+  const tagRes = await fetch(`${baseUrl}/api/articles?search=AEO`)
+  assert.equal(tagRes.status, 200)
+  const tagBody = (await tagRes.json()) as { articles: Array<{ slug: string }> }
+  assert.ok(tagBody.articles.some((a) => a.slug === 'seo-aeo-and-geo-engineering-enterprise-discoverability'))
+
+  // 4. Author & role search ("Arudkumaran" and "CEO")
+  const authorRes = await fetch(`${baseUrl}/api/articles?search=Arudkumaran`)
+  assert.equal(authorRes.status, 200)
+  const authorBody = (await authorRes.json()) as { articles: Array<{ slug: string; author_name: string }> }
+  assert.ok(authorBody.articles.length >= 2)
+  assert.ok(authorBody.articles.every((a) => a.author_name === 'Arudkumaran Vengadeswaran'))
+
+  const roleRes = await fetch(`${baseUrl}/api/articles?search=CEO`)
+  assert.equal(roleRes.status, 200)
+  const roleBody = (await roleRes.json()) as { articles: Array<{ slug: string; author_name: string }> }
+  assert.ok(roleBody.articles.some((a) => a.slug === 'seo-aeo-and-geo-engineering-enterprise-discoverability'))
 })
