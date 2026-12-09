@@ -133,7 +133,7 @@ export default function ServiceDetailPage() {
                 <div className="service-summary-icon">
                   <Icon size={24} aria-hidden="true" />
                 </div>
-                <h3>{ui.servicePage.coreTitle}</h3>
+                <h2>{ui.servicePage.coreTitle}</h2>
                 <ul className="gsap-reveal-list">
                   {service.capabilities.map((item) => (
                     <li key={item}>
