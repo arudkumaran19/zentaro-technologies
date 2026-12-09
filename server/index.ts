@@ -72,9 +72,9 @@ const SERVICE_META_MAP = new Map(SERVICE_META.map((s) => [s.slug, s]))
 
 const STATIC_ROUTE_META: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/': {
-    title: 'Zentaro Technologies | Engineering Intelligence',
+    title: 'Zentaro Technologies | AI, Software Engineering & Digital Solutions',
     description:
-      'Zentaro Technologies designs and engineers dependable digital products across AI & ML, software engineering, data analytics, cybersecurity, cloud delivery, and digital experience.',
+      'Zentaro Technologies combines AI, software engineering, data, cybersecurity and cloud technologies to build practical digital solutions for businesses.',
   },
   '/services': {
     title: 'Enterprise Engineering Capabilities | Zentaro Technologies',
@@ -165,6 +165,7 @@ interface RouteResolution {
   canonicalUrl: string
   ogType: 'website' | 'article'
   ogImage: string
+  author?: string
   noindex: boolean
   ssrHeading?: string
   ssrSummary?: string
@@ -212,7 +213,7 @@ function recordCrawlerHit(req: Request, statusCode = 200) {
 
 function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
   const { locale, basePath, explicitLocale } = stripServerLocalePrefix(req.path)
-  const localePrefix = explicitLocale ? `/${locale}` : ''
+  const localePrefix = locale === 'en' ? '' : explicitLocale ? `/${locale}` : ''
   const orgId = `${baseUrl}/#organization`
   const webId = `${baseUrl}/#website`
 
@@ -221,36 +222,113 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     const canonicalPath = m.noindex
       ? basePath
       : basePath === '/'
-        ? explicitLocale
-          ? `/${locale}/`
-          : '/'
+        ? locale === 'en'
+          ? '/'
+          : `/${locale}/`
         : `${localePrefix}${basePath}`
     const canonicalUrl = `${baseUrl}${canonicalPath}`
-    const baseJsonLd: Array<Record<string, unknown>> = m.noindex
+    const nowIso = new Date().toISOString()
+
+    const authorRows = m.noindex
       ? []
-      : [
-          {
+      : (db
+          .prepare('SELECT name, slug, designation, expertise, linkedin_url FROM authors ORDER BY id ASC')
+          .all() as Array<{ name: string; slug: string; designation: string; expertise: string; linkedin_url: string }>)
+
+    const founderRows = authorRows.filter((a) =>
+      ['arudkumaran-vengadeswaran', 'ravichandran-harini', 'shehani-lakshika-chandrakumar'].includes(a.slug),
+    )
+
+    const publishedSummaryRows =
+      basePath === '/' || basePath === '/insights'
+        ? (db
+            .prepare(
+              `SELECT a.title, a.slug, a.excerpt, a.author_name, a.author_role, au.slug as author_slug, c.name as category_name
+               FROM articles a
+               LEFT JOIN authors au ON au.id = a.author_id
+               LEFT JOIN categories c ON c.id = a.category_id
+               WHERE a.status = 'published' OR (a.status = 'scheduled' AND a.scheduled_for IS NOT NULL AND a.scheduled_for <= ?)
+               ORDER BY a.featured DESC, COALESCE(a.published_at, a.created_at) DESC
+               LIMIT 20`,
+            )
+            .all(nowIso) as Array<{
+            title: string
+            slug: string
+            excerpt: string
+            author_name: string
+            author_role: string
+            author_slug: string | null
+            category_name: string | null
+          }>)
+        : []
+
+    const orgSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      '@id': orgId,
+      name: 'Zentaro Technologies',
+      alternateName: ['Zentaro', 'ZENTARO Technologies'],
+      url: `${baseUrl}/`,
+      logo: `${baseUrl}/images/zentaro-mark.webp`,
+      description: STATIC_ROUTE_META['/'].description,
+      email: 'arudkumaranv@gmail.com',
+      foundingLocation: { '@type': 'Place', name: 'Sri Lanka' },
+      areaServed: 'Worldwide',
+      ...(founderRows.length > 0
+        ? {
+            sameAs: founderRows.map((f) => f.linkedin_url).filter(Boolean),
+            founder: founderRows.map((f) => ({
+              '@type': 'Person',
+              '@id': `${baseUrl}/authors/${encodeURIComponent(f.slug)}#person`,
+              name: f.name,
+              jobTitle: f.designation,
+              url: `${baseUrl}/authors/${encodeURIComponent(f.slug)}`,
+              ...(f.linkedin_url ? { sameAs: [f.linkedin_url] } : {}),
+            })),
+          }
+        : {}),
+    }
+
+    const webSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      '@id': webId,
+      name: 'Zentaro Technologies',
+      url: `${baseUrl}/`,
+      publisher: { '@id': orgId },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${baseUrl}/insights?search={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    }
+
+    const webPageSchema =
+      basePath === '/insights'
+        ? {
             '@context': 'https://schema.org',
-            '@type': 'Organization',
-            '@id': orgId,
-            name: 'Zentaro Technologies',
-            alternateName: ['Zentaro', 'ZENTARO Technologies'],
-            url: `${baseUrl}/`,
-            logo: `${baseUrl}/images/zentaro-mark.webp`,
-            description: STATIC_ROUTE_META['/'].description,
-            email: 'arudkumaranv@gmail.com',
-            foundingLocation: { '@type': 'Place', name: 'Sri Lanka' },
-            areaServed: 'Worldwide',
-          },
-          {
-            '@context': 'https://schema.org',
-            '@type': 'WebSite',
-            '@id': webId,
-            name: 'Zentaro Technologies',
-            url: `${baseUrl}/`,
-            publisher: { '@id': orgId },
-          },
-          {
+            '@type': 'CollectionPage',
+            '@id': `${canonicalUrl}#webpage`,
+            url: canonicalUrl,
+            name: m.title,
+            description: m.description,
+            isPartOf: { '@id': webId },
+            about: { '@id': orgId },
+            ...(publishedSummaryRows.length > 0
+              ? {
+                  mainEntity: {
+                    '@type': 'ItemList',
+                    itemListElement: publishedSummaryRows.map((art, idx) => ({
+                      '@type': 'ListItem',
+                      position: idx + 1,
+                      name: art.title,
+                      url: `${baseUrl}${localePrefix}/insights/${encodeURIComponent(art.slug)}`,
+                    })),
+                  },
+                }
+              : {}),
+          }
+        : {
             '@context': 'https://schema.org',
             '@type': 'WebPage',
             '@id': `${canonicalUrl}#webpage`,
@@ -259,15 +337,46 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
             description: m.description,
             isPartOf: { '@id': webId },
             about: { '@id': orgId },
-          },
-        ]
+          }
 
-    const ssrExtraHtml =
-      basePath === '/'
-        ? `<section><h2>Core Capabilities</h2><ul>${SERVICE_META.map(
-            (s) => `<li><a href="${escapeHtmlAttr(`${localePrefix}/services/${s.slug}`)}">${escapeHtmlAttr(s.title)}</a>: ${escapeHtmlAttr(s.description)}</li>`,
-          ).join('')}</ul><p><a href="${escapeHtmlAttr(`${localePrefix}/insights`)}">Read Zentaro Insights</a> | <a href="${escapeHtmlAttr(`${localePrefix}/authors`)}">Leadership &amp; Authors</a></p></section>`
-        : undefined
+    const baseJsonLd: Array<Record<string, unknown>> = m.noindex ? [] : [orgSchema, webSchema, webPageSchema]
+
+    let ssrExtraHtml: string | undefined
+    if (basePath === '/') {
+      ssrExtraHtml = `<section><h2>Core Capabilities</h2><ul>${SERVICE_META.map(
+        (s) =>
+          `<li><a href="${escapeHtmlAttr(`${localePrefix}/services/${s.slug}`)}">${escapeHtmlAttr(s.title)}</a>: ${escapeHtmlAttr(s.description)}</li>`,
+      ).join('')}</ul><h2>Founding Leadership</h2><ul>${founderRows
+        .map(
+          (f) =>
+            `<li><a href="${escapeHtmlAttr(`${localePrefix}/authors/${encodeURIComponent(f.slug)}`)}">${escapeHtmlAttr(f.name)}</a> - ${escapeHtmlAttr(f.designation)}</li>`,
+        )
+        .join('')}</ul><h2>Recent Engineering Insights</h2><ul>${publishedSummaryRows
+        .slice(0, 8)
+        .map(
+          (art) =>
+            `<li><a href="${escapeHtmlAttr(`${localePrefix}/insights/${encodeURIComponent(art.slug)}`)}">${escapeHtmlAttr(art.title)}</a> by ${escapeHtmlAttr(art.author_name)}</li>`,
+        )
+        .join('')}</ul><p><a href="${escapeHtmlAttr(`${localePrefix}/insights`)}">Browse All Zentaro Insights</a> | <a href="${escapeHtmlAttr(`${localePrefix}/authors`)}">Leadership &amp; Authors</a></p></section>`
+    } else if (basePath === '/insights') {
+      ssrExtraHtml = `<section><h2>Published Engineering Guides &amp; Articles</h2><ul>${publishedSummaryRows
+        .map(
+          (art) =>
+            `<li><article><h3><a href="${escapeHtmlAttr(`${localePrefix}/insights/${encodeURIComponent(art.slug)}`)}">${escapeHtmlAttr(art.title)}</a></h3><p>${escapeHtmlAttr(art.excerpt)}</p><p>By ${
+              art.author_slug
+                ? `<a href="${escapeHtmlAttr(`${localePrefix}/authors/${encodeURIComponent(art.author_slug)}`)}">${escapeHtmlAttr(art.author_name)}</a>`
+                : escapeHtmlAttr(art.author_name)
+            }${art.category_name ? ` · ${escapeHtmlAttr(art.category_name)}` : ''}</p></article></li>`,
+        )
+        .join('')}</ul></section>`
+    } else if (basePath === '/authors') {
+      ssrExtraHtml = `<section><h2>Verified Contributors &amp; Founding Leadership</h2><ul>${authorRows
+        .map(
+          (a) =>
+            `<li><a href="${escapeHtmlAttr(`${localePrefix}/authors/${encodeURIComponent(a.slug)}`)}">${escapeHtmlAttr(a.name)}</a> - ${escapeHtmlAttr(a.designation)} (${escapeHtmlAttr(a.expertise)})</li>`,
+        )
+        .join('')}</ul></section>`
+    }
 
     return {
       status: 200,
@@ -323,19 +432,39 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
   if (basePath.startsWith('/authors/')) {
     const slug = decodeURIComponent(basePath.slice('/authors/'.length))
     const author = db
-      .prepare('SELECT name, slug, designation, biography, avatar_url, linkedin_url FROM authors WHERE slug = ?')
+      .prepare('SELECT id, name, slug, designation, biography, expertise, avatar_url, linkedin_url FROM authors WHERE slug = ?')
       .get(slug) as
       | {
+          id: number
           name: string
           slug: string
           designation: string
           biography: string
+          expertise: string
           avatar_url: string
           linkedin_url: string
         }
       | undefined
     if (author) {
       const canonicalUrl = `${baseUrl}${localePrefix}/authors/${encodeURIComponent(author.slug)}`
+      const nowIso = new Date().toISOString()
+      const authorArticles = db
+        .prepare(
+          `SELECT title, slug, excerpt
+           FROM articles
+           WHERE (author_id = ? OR LOWER(author_name) = LOWER(?))
+             AND (status = 'published' OR (status = 'scheduled' AND scheduled_for IS NOT NULL AND scheduled_for <= ?))
+           ORDER BY COALESCE(published_at, created_at) DESC`,
+        )
+        .all(author.id, author.name, nowIso) as Array<{ title: string; slug: string; excerpt: string }>
+
+      const knowsAbout = author.expertise
+        ? author.expertise
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []
+
       return {
         status: 200,
         locale,
@@ -345,19 +474,33 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
         canonicalUrl,
         ogType: 'website',
         ogImage: author.avatar_url ? `${baseUrl}${author.avatar_url}` : `${baseUrl}/images/zentaro-mark.webp`,
+        author: author.name,
         noindex: false,
         ssrHeading: author.name,
         ssrSummary: author.biography || author.designation,
+        ssrExtraHtml: `<section><p>${escapeHtmlAttr(author.designation)}</p>${
+          authorArticles.length > 0
+            ? `<h2>Published Insights by ${escapeHtmlAttr(author.name)}</h2><ul>${authorArticles
+                .map(
+                  (a) =>
+                    `<li><a href="${escapeHtmlAttr(`${localePrefix}/insights/${encodeURIComponent(a.slug)}`)}">${escapeHtmlAttr(a.title)}</a> - ${escapeHtmlAttr(a.excerpt)}</li>`,
+                )
+                .join('')}</ul>`
+            : ''
+        }</section>`,
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'ProfilePage',
           url: canonicalUrl,
+          isPartOf: { '@id': webId },
           mainEntity: {
             '@type': 'Person',
-            '@id': `${canonicalUrl}#person`,
+            '@id': `${baseUrl}/authors/${encodeURIComponent(author.slug)}#person`,
             name: author.name,
             jobTitle: author.designation,
             description: author.biography,
+            url: canonicalUrl,
+            ...(knowsAbout.length > 0 ? { knowsAbout } : {}),
             ...(author.linkedin_url ? { sameAs: [author.linkedin_url] } : {}),
             worksFor: { '@id': orgId },
           },
@@ -376,10 +519,16 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     const article = db
       .prepare(
         adminUser
-          ? `SELECT title, excerpt, content_html, author_name, author_role, published_at, updated_at, seo_title, seo_description, canonical_url, featured_image_url FROM articles WHERE slug = ?`
-          : `SELECT title, excerpt, content_html, author_name, author_role, published_at, updated_at, seo_title, seo_description, canonical_url, featured_image_url
-             FROM articles
-             WHERE slug = ? AND (status = 'published' OR (status = 'scheduled' AND scheduled_for IS NOT NULL AND scheduled_for <= ?))`,
+          ? `SELECT a.title, a.excerpt, a.content_html, a.author_name, a.author_role, a.published_at, a.updated_at, a.seo_title, a.seo_description, a.canonical_url, a.focus_keyword, a.secondary_keywords, a.og_title, a.og_description, a.featured_image_url, a.word_count, c.name as category_name, au.slug as author_slug, au.linkedin_url as author_linkedin
+             FROM articles a
+             LEFT JOIN categories c ON c.id = a.category_id
+             LEFT JOIN authors au ON au.id = a.author_id
+             WHERE a.slug = ?`
+          : `SELECT a.title, a.excerpt, a.content_html, a.author_name, a.author_role, a.published_at, a.updated_at, a.seo_title, a.seo_description, a.canonical_url, a.focus_keyword, a.secondary_keywords, a.og_title, a.og_description, a.featured_image_url, a.word_count, c.name as category_name, au.slug as author_slug, au.linkedin_url as author_linkedin
+             FROM articles a
+             LEFT JOIN categories c ON c.id = a.category_id
+             LEFT JOIN authors au ON au.id = a.author_id
+             WHERE a.slug = ? AND (a.status = 'published' OR (a.status = 'scheduled' AND a.scheduled_for IS NOT NULL AND a.scheduled_for <= ?))`,
       )
       .get(...(adminUser ? [slug] : [slug, nowIso])) as
       | {
@@ -393,7 +542,15 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           seo_title: string
           seo_description: string
           canonical_url: string
+          focus_keyword: string
+          secondary_keywords: string
+          og_title: string
+          og_description: string
           featured_image_url: string
+          word_count: number
+          category_name: string | null
+          author_slug: string | null
+          author_linkedin: string | null
         }
       | undefined
 
@@ -409,7 +566,22 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
-        .slice(0, 1200)
+        .slice(0, 3200)
+      const kwList = Array.from(
+        new Set(
+          [article.focus_keyword, ...(article.secondary_keywords ? article.secondary_keywords.split(',') : [])]
+            .map((k) => k.trim())
+            .filter(Boolean),
+        ),
+      )
+      const resolvedAuthorSlug =
+        article.author_slug ||
+        article.author_name
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '')
+      const authorUrl = `${baseUrl}${localePrefix}/authors/${encodeURIComponent(resolvedAuthorSlug)}`
       return {
         status: 200,
         locale,
@@ -419,20 +591,33 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
         canonicalUrl,
         ogType: 'article',
         ogImage: img,
+        author: article.author_name,
         noindex: Boolean(adminUser && preview),
         ssrHeading: article.title,
         ssrSummary: article.excerpt,
-        ssrExtraHtml: `<p>By ${escapeHtmlAttr(article.author_name)} (${escapeHtmlAttr(article.author_role)})</p><p>${escapeHtmlAttr(cleanParagraphs)}</p>`,
+        ssrExtraHtml: `<p>By <a href="${escapeHtmlAttr(authorUrl)}">${escapeHtmlAttr(article.author_name)}</a> (${escapeHtmlAttr(article.author_role)})</p><p>${escapeHtmlAttr(cleanParagraphs)}</p>`,
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'TechArticle',
+          '@id': `${canonicalUrl}#article`,
           headline: article.seo_title || article.title,
           description: article.seo_description || article.excerpt,
           mainEntityOfPage: canonicalUrl,
+          isPartOf: { '@id': webId },
           image: [img],
+          ...(article.category_name ? { articleSection: article.category_name } : {}),
+          ...(article.word_count > 0 ? { wordCount: article.word_count } : {}),
+          ...(kwList.length > 0 ? { keywords: kwList.join(', ') } : {}),
           ...(article.published_at ? { datePublished: article.published_at } : {}),
           ...(article.updated_at ? { dateModified: article.updated_at } : {}),
-          author: { '@type': 'Person', name: article.author_name },
+          author: {
+            '@type': 'Person',
+            '@id': `${baseUrl}/authors/${encodeURIComponent(resolvedAuthorSlug)}#person`,
+            name: article.author_name,
+            ...(article.author_role ? { jobTitle: article.author_role } : {}),
+            url: `${baseUrl}/authors/${encodeURIComponent(resolvedAuthorSlug)}`,
+            ...(article.author_linkedin ? { sameAs: [article.author_linkedin] } : {}),
+          },
           publisher: { '@type': 'Organization', '@id': orgId, name: 'Zentaro Technologies' },
         },
       }
@@ -459,7 +644,9 @@ function injectHtmlSeo(template: string, seo: RouteResolution, baseUrl: string):
   const safeDesc = escapeHtmlAttr(seo.description)
   const safeUrl = escapeHtmlAttr(seo.canonicalUrl)
   const safeImg = escapeHtmlAttr(seo.ogImage)
-  const robots = seo.noindex ? 'noindex, nofollow' : 'index, follow'
+  const robots = seo.noindex
+    ? 'noindex, nofollow'
+    : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
 
   let html = template
     .replace(/<html\s+lang="[^"]*"/i, `<html lang="${escapeHtmlAttr(seo.locale)}"`)
@@ -473,6 +660,22 @@ function injectHtmlSeo(template: string, seo: RouteResolution, baseUrl: string):
     .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:title" content="${safeTitle}" />`)
     .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:description" content="${safeDesc}" />`)
     .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image" content="${safeImg}" />`)
+
+  if (seo.author) {
+    html = html.replace(/<\/head>/i, `  <meta name="author" content="${escapeHtmlAttr(seo.author)}" />\n  </head>`)
+  }
+  if (serverConfig.googleSiteVerification) {
+    html = html.replace(
+      /<\/head>/i,
+      `  <meta name="google-site-verification" content="${escapeHtmlAttr(serverConfig.googleSiteVerification)}" />\n  </head>`,
+    )
+  }
+  if (serverConfig.bingSiteVerification) {
+    html = html.replace(
+      /<\/head>/i,
+      `  <meta name="msvalidate.01" content="${escapeHtmlAttr(serverConfig.bingSiteVerification)}" />\n  </head>`,
+    )
+  }
 
   if (/<link\s+rel="canonical"[^>]*>/i.test(html)) {
     html = html.replace(/<link\s+rel="canonical"[^>]*>/i, `<link rel="canonical" href="${safeUrl}" />`)
@@ -489,10 +692,11 @@ function injectHtmlSeo(template: string, seo: RouteResolution, baseUrl: string):
   if (!seo.noindex) {
     const suffix = seo.basePath === '/' ? '/' : seo.basePath
     const altLinks = [
-      ...LOCALE_PREFIXES.map(
-        (loc) => `  <link rel="alternate" hreflang="${loc}" href="${escapeHtmlAttr(`${baseUrl}/${loc}${suffix}`)}" data-zentaro-hreflang="1" />`,
-      ),
-      `  <link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(`${baseUrl}/en${suffix}`)}" data-zentaro-hreflang="1" />`,
+      ...LOCALE_PREFIXES.map((loc) => {
+        const href = loc === 'en' ? `${baseUrl}${suffix}` : `${baseUrl}/${loc}${suffix}`
+        return `  <link rel="alternate" hreflang="${loc}" href="${escapeHtmlAttr(href)}" data-zentaro-hreflang="1" />`
+      }),
+      `  <link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(`${baseUrl}${suffix}`)}" data-zentaro-hreflang="1" />`,
     ].join('\n')
     html = html.replace(/<\/head>/i, `${altLinks}\n  </head>`)
 
@@ -614,12 +818,19 @@ export function createApp() {
     res.type('text/plain; charset=utf-8').send(
       [
         '# Zentaro Technologies - Search & AI Crawler Governance Policy',
+        '# Search indexing and real-time answer retrieval crawlers allowed on public pages.',
+        '# Model-training scrapers (GPTBot, Google-Extended, ClaudeBot, CCBot, Bytespider, PetalBot) restricted.',
         'User-agent: Googlebot',
         'Allow: /',
         'Disallow: /admin',
         'Disallow: /api/',
         '',
         'User-agent: Bingbot',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: Applebot',
         'Allow: /',
         'Disallow: /admin',
         'Disallow: /api/',
@@ -639,10 +850,29 @@ export function createApp() {
         'Disallow: /admin',
         'Disallow: /api/',
         '',
+        'User-agent: Perplexity-User',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
         'User-agent: Claude-SearchBot',
         'Allow: /',
         'Disallow: /admin',
         'Disallow: /api/',
+        '',
+        'User-agent: Claude-User',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        '',
+        'User-agent: GPTBot',
+        'Disallow: /',
+        '',
+        'User-agent: Google-Extended',
+        'Disallow: /',
+        '',
+        'User-agent: ClaudeBot',
+        'Disallow: /',
         '',
         'User-agent: CCBot',
         'Disallow: /',
@@ -722,10 +952,10 @@ export function createApp() {
 
     const staticUrls: Array<{ loc: string; changefreq: string; priority: string; lastmod?: string }> = [
       { loc: `${baseUrl}/`, changefreq: 'weekly', priority: '1.0' },
-      ...(['en', 'si', 'ta'] as const).map((loc) => ({
+      ...(['si', 'ta'] as const).map((loc) => ({
         loc: `${baseUrl}/${loc}/`,
         changefreq: 'weekly',
-        priority: loc === 'en' ? '1.0' : '0.9',
+        priority: '0.9',
       })),
       { loc: `${baseUrl}/insights`, changefreq: 'weekly', priority: '0.9' },
       { loc: `${baseUrl}/authors`, changefreq: 'monthly', priority: '0.8' },
@@ -775,6 +1005,12 @@ export function createApp() {
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.send(xml)
   })
+
+  if (serverConfig.indexNowKey) {
+    app.get(`/${serverConfig.indexNowKey}.txt`, (_req, res) => {
+      res.type('text/plain; charset=utf-8').send(serverConfig.indexNowKey)
+    })
+  }
 
   app.use('/api/auth', authRoutes)
   app.use('/api', publicRoutes)
