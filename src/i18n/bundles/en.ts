@@ -578,9 +578,9 @@ export const enBundle: TranslationBundle = {
       policyVersionLabel: 'Policy Version',
     },
     seo: {
-      homeTitle: 'Zentaro Technologies | Engineering Intelligence',
+      homeTitle: 'Zentaro Technologies | AI, Software Engineering & Digital Solutions',
       homeDescription:
-        'Zentaro Technologies engineers AI & ML solutions, deep learning, computer vision, AI assistants, custom software, data platforms, cybersecurity, cloud delivery, and digital experience.',
+        'Zentaro Technologies combines AI, software engineering, data, cybersecurity and cloud technologies to build practical digital solutions for businesses.',
       servicesTitle: 'Enterprise Engineering Capabilities | Zentaro Technologies',
       servicesDescription:
         'Explore Zentaro Technologies engineering divisions across AI & ML Intelligent Systems, software engineering, data, cybersecurity, cloud delivery, and consulting.',
@@ -1250,19 +1250,29 @@ export const enBundle: TranslationBundle = {
           'Zentaro Technologies provides integrated digital engineering across AI & ML, deep learning and computer vision, AI assistants, custom software development, data & analytics, cybersecurity, cloud & DevOps, digital growth, and design & consulting.',
       },
       {
-        question: 'Does Zentaro build custom AI & ML and Computer Vision models or only integrate third-party APIs?',
+        question: 'Can Zentaro train custom AI models using business datasets?',
         answer:
-          'We do both depending on the problem. Where API integrations, RAG, or parameter-efficient fine-tuning fit best, such as business-specific or document-aware AI assistants, we choose those practical approaches rather than training a foundation model from scratch. Where domain data requires bespoke behaviour, we prepare datasets and build custom supervised/unsupervised ML models, deep neural networks (CNNs, RNNs), and computer vision systems.',
+          'Yes. When off-the-shelf APIs are insufficient for specialised operational domains, we handle dataset curation, feature engineering, labelling standards, supervised and unsupervised ML training, transfer learning, and ongoing evaluation against measurable accuracy benchmarks.',
+      },
+      {
+        question: 'Does Zentaro develop custom computer vision systems?',
+        answer:
+          'Yes. We design custom deep learning and computer vision pipelines (CNNs, object detection, segmentation, classification, and visual tracking) tailored for manufacturing quality inspection, logistics, document processing, and domain-specific visual workflows.',
+      },
+      {
+        question: 'Can Zentaro develop custom web and mobile applications?',
+        answer:
+          'Yes. Our software engineering practice builds responsive web applications, cross-platform mobile interfaces, backend REST APIs, SaaS products, enterprise portals, POS systems, and legacy modernisation upgrades.',
+      },
+      {
+        question: 'How does Zentaro build AI solutions without hallucination or loss of control?',
+        answer:
+          'Where retrieval-augmented generation (RAG), parameter-efficient fine-tuning, or tool-calling fits best, we pair grounded retrieval with schema validation, role-based access rules, and human approval checkpoints before critical system actions execute.',
       },
       {
         question: 'Can Zentaro build business-specific AI assistants?',
         answer:
           'Yes. We develop internal employee knowledge assistants, document-aware RAG assistants, customer support conversational assistants, and AI-powered retrieval tools integrated directly with existing business systems and APIs under appropriate human oversight.',
-      },
-      {
-        question: 'Does Zentaro develop custom software and SaaS platforms?',
-        answer:
-          'Yes. Our software engineering offering covers custom web and mobile applications, enterprise portals, backend APIs, POS systems, booking platforms, workflow tools, legacy modernisation, and scalable SaaS products.',
       },
       {
         question: 'Can Zentaro develop autonomous AI agents and workflow automation?',
