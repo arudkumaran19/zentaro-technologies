@@ -42,6 +42,7 @@ import { SPRING_PILL } from '../lib/motion'
 import { useSeoMeta } from '../lib/seo'
 import AnalyticsWorkspace from '../components/cms/AnalyticsWorkspace'
 import AiVisibilityWorkspace from '../components/cms/AiVisibilityWorkspace'
+import ArticleSeoPanel from '../components/cms/ArticleSeoPanel'
 
 type AdminTab = 'articles' | 'authors' | 'media' | 'categories' | 'analytics' | 'ai-visibility'
 
@@ -108,6 +109,10 @@ function emptyDraft(): ArticlePayload {
     seo_title: '',
     seo_description: '',
     canonical_url: '',
+    focus_keyword: '',
+    secondary_keywords: '',
+    og_title: '',
+    og_description: '',
     published_at: null,
     scheduled_for: null,
   }
@@ -306,6 +311,10 @@ export default function AdminPage() {
         seo_title: a.seo_title,
         seo_description: a.seo_description,
         canonical_url: a.canonical_url,
+        focus_keyword: a.focus_keyword ?? '',
+        secondary_keywords: a.secondary_keywords ?? '',
+        og_title: a.og_title ?? '',
+        og_description: a.og_description ?? '',
         published_at: a.published_at,
         scheduled_for: a.scheduled_for,
       })
@@ -970,7 +979,7 @@ export default function AdminPage() {
                   </div>
 
                   <div className="admin-side-box">
-                    <h3>Author &amp; SEO Metadata</h3>
+                    <h3>Author Attribution</h3>
                     <label>
                       Select Author Profile
                       <select
@@ -1015,25 +1024,21 @@ export default function AdminPage() {
                         onChange={(e) => setForm({ ...form, author_role: e.target.value })}
                       />
                     </label>
-                    <label>
-                      SEO Title
-                      <input
-                        type="text"
-                        value={form.seo_title}
-                        onChange={(e) => setForm({ ...form, seo_title: e.target.value })}
-                        placeholder="Defaults to article title"
-                      />
-                    </label>
-                    <label>
-                      SEO Description
-                      <textarea
-                        rows={2}
-                        value={form.seo_description}
-                        onChange={(e) => setForm({ ...form, seo_description: e.target.value })}
-                        placeholder="Defaults to excerpt"
-                      />
-                    </label>
                   </div>
+
+                  <ArticleSeoPanel
+                    form={form}
+                    onChange={setForm}
+                    allArticles={articles}
+                    editingId={editingId}
+                    categoryName={categories.find((c) => c.id === form.category_id)?.name}
+                    wordCount={liveWordCount}
+                    readMinutes={liveReadMinutes}
+                    tags={tagInput
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean)}
+                  />
 
                   {revisions.length > 0 && (
                     <div className="admin-side-box">
