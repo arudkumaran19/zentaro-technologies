@@ -6,6 +6,8 @@ import { useI18n } from '../i18n/I18nContext'
 export interface SeoMetaOptions {
   title: string
   description: string
+  ogTitle?: string
+  ogDescription?: string
   canonicalPath?: string
   canonicalUrl?: string
   ogType?: 'website' | 'article'
@@ -14,6 +16,7 @@ export interface SeoMetaOptions {
   publishedTime?: string | null
   modifiedTime?: string | null
   author?: string | null
+  articleTags?: string[]
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>
 }
 
@@ -58,6 +61,8 @@ export function useSeoMeta(options: SeoMetaOptions) {
   const {
     title,
     description,
+    ogTitle,
+    ogDescription,
     canonicalPath,
     canonicalUrl,
     ogType = 'website',
@@ -66,9 +71,11 @@ export function useSeoMeta(options: SeoMetaOptions) {
     publishedTime,
     modifiedTime,
     author,
+    articleTags,
     jsonLd,
   } = options
   const serializedJsonLd = jsonLd ? JSON.stringify(jsonLd) : ''
+  const serializedArticleTags = (articleTags ?? []).join('|')
 
   useEffect(() => {
     const rawPath = canonicalPath ?? (typeof window !== 'undefined' ? window.location.pathname : '/')
@@ -80,12 +87,19 @@ export function useSeoMeta(options: SeoMetaOptions) {
       : resolveAbsoluteUrl(localizedCanonicalPath)
 
     const resolvedImage = resolveAbsoluteUrl(ogImage || '/images/capabilities/ai-systems.webp')
-    const directives = noindex ? 'noindex, nofollow' : 'index, follow'
+    const directives = noindex
+      ? 'noindex, nofollow'
+      : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
 
     document.title = title
     document.documentElement.lang = locale
     setMetaTag('name', 'description', description)
     setMetaTag('name', 'robots', directives)
+    if (author) {
+      setMetaTag('name', 'author', author)
+    } else {
+      removeMetaTag('name', 'author')
+    }
 
     let canonicalEl = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
     if (!canonicalEl) {
@@ -115,17 +129,20 @@ export function useSeoMeta(options: SeoMetaOptions) {
       document.head.appendChild(xDefault)
     }
 
+    const resolvedOgTitle = ogTitle?.trim() || title
+    const resolvedOgDescription = ogDescription?.trim() || description
+
     setMetaTag('property', 'og:site_name', 'Zentaro Technologies')
     setMetaTag('property', 'og:locale', localeMeta.ogLocale)
-    setMetaTag('property', 'og:title', title)
-    setMetaTag('property', 'og:description', description)
+    setMetaTag('property', 'og:title', resolvedOgTitle)
+    setMetaTag('property', 'og:description', resolvedOgDescription)
     setMetaTag('property', 'og:type', ogType)
     setMetaTag('property', 'og:url', resolvedCanonical)
     setMetaTag('property', 'og:image', resolvedImage)
 
     setMetaTag('name', 'twitter:card', 'summary_large_image')
-    setMetaTag('name', 'twitter:title', title)
-    setMetaTag('name', 'twitter:description', description)
+    setMetaTag('name', 'twitter:title', resolvedOgTitle)
+    setMetaTag('name', 'twitter:description', resolvedOgDescription)
     setMetaTag('name', 'twitter:image', resolvedImage)
 
     if (ogType === 'article' && publishedTime) {
@@ -142,6 +159,15 @@ export function useSeoMeta(options: SeoMetaOptions) {
       setMetaTag('property', 'article:author', author)
     } else {
       removeMetaTag('property', 'article:author')
+    }
+    document.head.querySelectorAll('meta[property="article:tag"]').forEach((n) => n.remove())
+    if (ogType === 'article' && serializedArticleTags) {
+      for (const tag of serializedArticleTags.split('|').filter(Boolean)) {
+        const tagMeta = document.createElement('meta')
+        tagMeta.setAttribute('property', 'article:tag')
+        tagMeta.setAttribute('content', tag)
+        document.head.appendChild(tagMeta)
+      }
     }
 
     document.head.querySelectorAll('script[data-zentaro-ldjson="1"]').forEach((n) => n.remove())
@@ -161,9 +187,12 @@ export function useSeoMeta(options: SeoMetaOptions) {
     localeMeta.ogLocale,
     modifiedTime,
     noindex,
+    ogDescription,
     ogImage,
+    ogTitle,
     ogType,
     publishedTime,
+    serializedArticleTags,
     serializedJsonLd,
     title,
   ])
