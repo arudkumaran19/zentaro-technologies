@@ -111,9 +111,23 @@ export default function ArticleDetailPage() {
   const [readProgress, setReadProgress] = useState(0)
   const [activeHeadingId, setActiveHeadingId] = useState('')
 
+  const articleKeywords = Array.from(
+    new Set(
+      [
+        article?.focus_keyword ?? '',
+        ...(article?.secondary_keywords ? article.secondary_keywords.split(',') : []),
+        ...(article?.tags?.map((t) => t.name) ?? []),
+      ]
+        .map((k) => k.trim())
+        .filter(Boolean),
+    ),
+  )
+
   useSeoMeta({
     title: article ? `${article.seo_title || article.title} | Zentaro Insights` : ui.seo.insightsTitle,
     description: article?.seo_description || article?.excerpt || ui.seo.insightsDescription,
+    ogTitle: article?.og_title || undefined,
+    ogDescription: article?.og_description || undefined,
     canonicalPath: `/insights/${slug}`,
     canonicalUrl: article?.canonical_url || undefined,
     ogType: article ? 'article' : 'website',
@@ -122,6 +136,7 @@ export default function ArticleDetailPage() {
     publishedTime: article?.published_at,
     modifiedTime: article?.updated_at,
     author: article?.author_name,
+    articleTags: article?.tags?.map((t) => t.name) ?? [],
     jsonLd:
       article && !isPreview && !error
         ? [
@@ -143,7 +158,7 @@ export default function ArticleDetailPage() {
               authorRole: article.author_role,
               authorUrl: article.author?.linkedin_url || findAuthorProfileUrl(article.author_name),
               articleSection: article.category_name,
-              keywords: article.tags?.map((t) => t.name) ?? [],
+              keywords: articleKeywords,
               wordCount: article.word_count,
             }),
             buildBreadcrumbJsonLd([
@@ -467,7 +482,7 @@ export default function ArticleDetailPage() {
 
                   {article.gallery && article.gallery.length > 0 && (
                     <section className="article-gallery" aria-label={ui.articlePage.galleryTitle}>
-                      <h3>{ui.articlePage.galleryTitle}</h3>
+                      <h2>{ui.articlePage.galleryTitle}</h2>
                       <div className="article-gallery-grid">
                         {article.gallery.map((img, i) => (
                           <figure key={`${img.url}-${i}`}>
@@ -511,7 +526,7 @@ export default function ArticleDetailPage() {
                         <span className="mono-text article-author-kicker">
                           {ui.articlePage.aboutAuthorTitle || 'About the author'}
                         </span>
-                        <h3>{article.author_name}</h3>
+                        <h2>{article.author_name}</h2>
                         {article.author_role && <p className="article-author-role">{article.author_role}</p>}
                       </div>
                       <div className="article-author-links">
