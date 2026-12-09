@@ -66,6 +66,27 @@ function saveStoredLocale(locale: LocaleCode) {
   }
 }
 
+const LOCALE_FONT_FAMILIES: Partial<Record<LocaleCode, string>> = {
+  si: 'Noto+Sans+Sinhala:wght@400;500;600;700',
+  ta: 'Noto+Sans+Tamil:wght@400;500;600;700',
+  ja: 'Noto+Sans+JP:wght@400;500;600;700',
+  zh: 'Noto+Sans+SC:wght@400;500;600;700',
+  ko: 'Noto+Sans+KR:wght@400;500;600;700',
+  hi: 'Noto+Sans+Devanagari:wght@400;500;600;700',
+}
+
+function ensureLocaleFontLoaded(locale: LocaleCode) {
+  if (typeof document === 'undefined') return
+  const family = LOCALE_FONT_FAMILIES[locale]
+  if (!family) return
+  if (document.head.querySelector(`link[data-zentaro-locale-font="${locale}"]`)) return
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`
+  link.setAttribute('data-zentaro-locale-font', locale)
+  document.head.appendChild(link)
+}
+
 export interface I18nContextValue {
   locale: LocaleCode
   localeMeta: LocaleConfig
@@ -116,11 +137,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, [pathCheck.locale, locale])
 
-  // Load locale bundle and update <html lang> / data-locale
+  // Load locale bundle, script-specific webfont, and update <html lang> / data-locale
   useEffect(() => {
     let active = true
     document.documentElement.lang = locale
     document.documentElement.setAttribute('data-locale', locale)
+    ensureLocaleFontLoaded(locale)
     saveStoredLocale(locale)
 
     const cached = BUNDLE_CACHE.get(locale)
