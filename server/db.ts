@@ -82,6 +82,10 @@ CREATE TABLE IF NOT EXISTS articles (
   seo_title TEXT NOT NULL DEFAULT '',
   seo_description TEXT NOT NULL DEFAULT '',
   canonical_url TEXT NOT NULL DEFAULT '',
+  focus_keyword TEXT NOT NULL DEFAULT '',
+  secondary_keywords TEXT NOT NULL DEFAULT '',
+  og_title TEXT NOT NULL DEFAULT '',
+  og_description TEXT NOT NULL DEFAULT '',
   published_at TEXT,
   scheduled_for TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -303,6 +307,10 @@ for (const alterSql of [
   `ALTER TABLE articles ADD COLUMN featured_image_position TEXT NOT NULL DEFAULT 'center center'`,
   `ALTER TABLE articles ADD COLUMN author_id INTEGER REFERENCES authors(id) ON DELETE SET NULL`,
   `ALTER TABLE articles ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE articles ADD COLUMN focus_keyword TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE articles ADD COLUMN secondary_keywords TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE articles ADD COLUMN og_title TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE articles ADD COLUMN og_description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE analytics_events ADD COLUMN session_id TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE analytics_events ADD COLUMN visitor_id TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE analytics_events ADD COLUMN section TEXT NOT NULL DEFAULT ''`,
@@ -483,9 +491,19 @@ export function seedDatabase() {
       ['Cybersecurity', 'cybersecurity'],
       ['Cloud Delivery', 'cloud-delivery'],
       ['Data Strategy', 'data-strategy'],
+      ['Technical SEO', 'technical-seo'],
+      ['AEO', 'aeo'],
+      ['GEO', 'geo'],
     ]) {
       insertTag.run(name, slug)
     }
+  }
+  for (const [name, slug] of [
+    ['Technical SEO', 'technical-seo'],
+    ['AEO', 'aeo'],
+    ['GEO', 'geo'],
+  ]) {
+    db.prepare('INSERT OR IGNORE INTO tags (name, slug) VALUES (?, ?)').run(name, slug)
   }
 
   const categories = db.prepare('SELECT id, slug FROM categories').all() as Array<{ id: number; slug: string }>
@@ -498,8 +516,9 @@ export function seedDatabase() {
       title, slug, excerpt, content_html, status, featured,
       featured_image_url, featured_image_alt, featured_image_caption, featured_image_position,
       category_id, author_id, author_name, author_role, author_avatar,
-      word_count, reading_time_minutes, seo_title, seo_description, published_at
-    ) VALUES (?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      word_count, reading_time_minutes, seo_title, seo_description,
+      focus_keyword, secondary_keywords, og_title, og_description, published_at
+    ) VALUES (?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const insertArticleTag = db.prepare('INSERT OR IGNORE INTO article_tags (article_id, tag_id) VALUES (?, ?)')
   const findBySlug = db.prepare('SELECT id, content_html, word_count FROM articles WHERE slug = ?')
@@ -508,7 +527,9 @@ export function seedDatabase() {
       title = ?, excerpt = ?, content_html = ?, category_id = ?, author_id = ?,
       author_name = ?, author_role = ?, author_avatar = ?,
       featured_image_url = ?, featured_image_alt = ?, featured_image_caption = ?, featured_image_position = ?,
-      word_count = ?, reading_time_minutes = ?, updated_at = datetime('now')
+      word_count = ?, reading_time_minutes = ?,
+      seo_title = ?, seo_description = ?, focus_keyword = ?, secondary_keywords = ?,
+      og_title = ?, og_description = ?, updated_at = datetime('now')
     WHERE id = ?
   `)
 
@@ -541,8 +562,12 @@ export function seedDatabase() {
         item.authorAvatar,
         wordCount,
         readTime,
-        item.title,
-        item.excerpt,
+        item.seoTitle || item.title,
+        item.seoDescription || item.excerpt,
+        item.focusKeyword || '',
+        item.secondaryKeywords || '',
+        item.ogTitle || '',
+        item.ogDescription || '',
         item.publishedAt,
       )
       const articleId = Number(res.lastInsertRowid)
@@ -567,6 +592,12 @@ export function seedDatabase() {
         item.featuredImagePosition,
         wordCount,
         readTime,
+        item.seoTitle || item.title,
+        item.seoDescription || item.excerpt,
+        item.focusKeyword || '',
+        item.secondaryKeywords || '',
+        item.ogTitle || '',
+        item.ogDescription || '',
         existing.id,
       )
     }
