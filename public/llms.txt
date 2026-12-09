@@ -30,6 +30,8 @@ Zentaro Technologies serves startups, entrepreneurs, SMEs, growing businesses, e
 - [Designing Software Systems That Remain Understandable](https://zentarotechs.com/insights/designing-software-systems-that-remain-understandable)
 - [Security-Minded Delivery: Embedding Trust Before Production](https://zentarotechs.com/insights/security-minded-delivery-embedding-trust-before-production)
 - [Turning Disconnected Operational Data into Clear Decisions](https://zentarotechs.com/insights/turning-disconnected-operational-data-into-clear-decisions)
+- [Cloud Infrastructure, CI/CD Pipelines & Production Reliability for AI & Software Platforms](https://zentarotechs.com/insights/cloud-infrastructure-cicd-and-production-reliability)
+- [SEO, AEO & GEO Engineering: Making Digital Platforms Discoverable Across Search and AI Assistants](https://zentarotechs.com/insights/seo-aeo-and-geo-engineering-enterprise-discoverability)
 
 ## Key Pages & Policies
 - [Home & Capabilities Overview](https://zentarotechs.com/)
