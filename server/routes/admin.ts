@@ -96,6 +96,10 @@ const articleInputSchema = z.object({
   seo_title: z.string().trim().max(200).optional().default(''),
   seo_description: z.string().trim().max(320).optional().default(''),
   canonical_url: z.string().trim().max(500).optional().default(''),
+  focus_keyword: z.string().trim().max(120).optional().default(''),
+  secondary_keywords: z.string().trim().max(400).optional().default(''),
+  og_title: z.string().trim().max(200).optional().default(''),
+  og_description: z.string().trim().max(320).optional().default(''),
   published_at: z.string().trim().max(60).nullable().optional().default(null),
   scheduled_for: z.string().trim().max(60).nullable().optional().default(null),
 })
@@ -239,8 +243,9 @@ router.post('/articles', (req: AuthedRequest, res) => {
         title, slug, excerpt, content_html, status, featured,
         featured_image_url, featured_image_alt, featured_image_caption, featured_image_position, gallery_json,
         category_id, author_id, author_name, author_role, author_avatar, word_count, reading_time_minutes,
-        seo_title, seo_description, canonical_url, published_at, scheduled_for
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        seo_title, seo_description, canonical_url, focus_keyword, secondary_keywords, og_title, og_description,
+        published_at, scheduled_for
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       data.title,
@@ -264,6 +269,10 @@ router.post('/articles', (req: AuthedRequest, res) => {
       data.seo_title || data.title,
       data.seo_description || data.excerpt,
       safeCanonicalUrl,
+      data.focus_keyword,
+      data.secondary_keywords,
+      data.og_title,
+      data.og_description,
       publishedAt,
       data.scheduled_for || null,
     )
@@ -330,7 +339,8 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
       title = ?, slug = ?, excerpt = ?, content_html = ?, status = ?, featured = ?,
       featured_image_url = ?, featured_image_alt = ?, featured_image_caption = ?, featured_image_position = ?, gallery_json = ?,
       category_id = ?, author_id = ?, author_name = ?, author_role = ?, author_avatar = ?, word_count = ?, reading_time_minutes = ?,
-      seo_title = ?, seo_description = ?, canonical_url = ?, published_at = ?, scheduled_for = ?,
+      seo_title = ?, seo_description = ?, canonical_url = ?, focus_keyword = ?, secondary_keywords = ?,
+      og_title = ?, og_description = ?, published_at = ?, scheduled_for = ?,
       updated_at = datetime('now')
      WHERE id = ?`,
   ).run(
@@ -355,6 +365,10 @@ router.put('/articles/:id', (req: AuthedRequest, res) => {
     data.seo_title || data.title,
     data.seo_description || data.excerpt,
     safeCanonicalUrl,
+    data.focus_keyword,
+    data.secondary_keywords,
+    data.og_title,
+    data.og_description,
     publishedAt,
     data.scheduled_for || null,
     id,
@@ -1048,6 +1062,104 @@ router.post('/ai-visibility/search-metrics', requireRole('admin'), (req: AuthedR
   })
 
   res.status(201).json({ ok: true, inserted })
+})
+
+function buildPublicCanonicalUrlList(origin: string): string[] {
+  const cleanOrigin = origin.replace(/\/+$/, '')
+  const nowIso = new Date().toISOString()
+  const authors = db.prepare('SELECT slug FROM authors ORDER BY id ASC').all() as Array<{ slug: string }>
+  const articles = db
+    .prepare(
+      `SELECT slug FROM articles
+       WHERE status = 'published' OR (status = 'scheduled' AND scheduled_for IS NOT NULL AND scheduled_for <= ?)
+       ORDER BY COALESCE(published_at, created_at) DESC`,
+    )
+    .all(nowIso) as Array<{ slug: string }>
+
+  return [
+    `${cleanOrigin}/`,
+    `${cleanOrigin}/insights`,
+    `${cleanOrigin}/authors`,
+    ...authors.map((a) => `${cleanOrigin}/authors/${encodeURIComponent(a.slug)}`),
+    ...[
+      'ai-systems',
+      'software-engineering',
+      'data-analytics',
+      'cybersecurity',
+      'cloud-devops',
+      'digital-growth',
+      'design-consulting',
+    ].map((s) => `${cleanOrigin}/services/${s}`),
+    ...articles.map((a) => `${cleanOrigin}/insights/${encodeURIComponent(a.slug)}`),
+    `${cleanOrigin}/careers`,
+  ]
+}
+
+router.get('/ai-visibility/indexing-status', requireRole('admin'), (_req: AuthedRequest, res) => {
+  const origin = serverConfig.publicSiteUrl || serverConfig.canonicalDomain
+  const urls = buildPublicCanonicalUrlList(origin)
+  res.json({
+    origin,
+    sitemapUrl: `${origin}/sitemap.xml`,
+    googleVerified: Boolean(serverConfig.googleSiteVerification),
+    bingVerified: Boolean(serverConfig.bingSiteVerification),
+    indexNowConfigured: Boolean(serverConfig.indexNowKey),
+    urlCount: urls.length,
+    priorityUrls: urls.slice(0, 50),
+  })
+})
+
+router.post('/ai-visibility/indexnow', requireRole('admin'), async (req: AuthedRequest, res) => {
+  const origin = serverConfig.publicSiteUrl || serverConfig.canonicalDomain
+  const urls = buildPublicCanonicalUrlList(origin)
+  if (!serverConfig.indexNowKey) {
+    res.json({
+      ok: false,
+      configured: false,
+      message: 'INDEXNOW_KEY is not configured in server environment variables.',
+      urls,
+    })
+    return
+  }
+
+  const parsedHost = new URL(origin).host
+  const keyLocation = `${origin}/${serverConfig.indexNowKey}.txt`
+  try {
+    const response = await fetch('https://api.indexnow.org/indexnow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        host: parsedHost,
+        key: serverConfig.indexNowKey,
+        keyLocation,
+        urlList: urls,
+      }),
+    })
+    recordAdminAudit({
+      userId: req.user?.id,
+      userEmail: req.user?.email,
+      action: 'indexnow_submit',
+      resourceType: 'seo',
+      details: `status=${response.status}, urls=${urls.length}`,
+    })
+    res.json({
+      ok: response.ok,
+      configured: true,
+      status: response.status,
+      submittedCount: urls.length,
+      message: response.ok
+        ? `Submitted ${urls.length} canonical URLs via IndexNow.`
+        : `IndexNow endpoint returned HTTP ${response.status}.`,
+      urls,
+    })
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      configured: true,
+      message: err instanceof Error ? err.message : 'Unable to reach api.indexnow.org',
+      urls,
+    })
+  }
 })
 
 export default router
