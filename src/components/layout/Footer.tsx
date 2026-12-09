@@ -86,7 +86,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
 
           <div className="ent-footer-columns">
             <div className="ent-footer-col">
-              <h5>{ui.footer.servicesHeading}</h5>
+              <h2>{ui.footer.servicesHeading}</h2>
               <ul>
                 {services.map((service) => (
                   <li key={service.id}>
@@ -97,7 +97,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
             </div>
 
             <div className="ent-footer-col">
-              <h5>{ui.footer.companyHeading}</h5>
+              <h2>{ui.footer.companyHeading}</h2>
               <ul>
                 <li>
                   <button type="button" onClick={() => navigateSection('#about')}>
@@ -126,7 +126,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
             </div>
 
             <div className="ent-footer-col">
-              <h5>{ui.footer.resourcesHeading}</h5>
+              <h2>{ui.footer.resourcesHeading}</h2>
               <ul>
                 <li>
                   <Link to={localizePath('/insights')}>{ui.footer.insights}</Link>
@@ -146,7 +146,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
             </div>
 
             <div className="ent-footer-col">
-              <h5>{ui.footer.touchHeading}</h5>
+              <h2>{ui.footer.touchHeading}</h2>
               <ul>
                 <li>
                   <button type="button" onClick={() => navigateSection('#contact')}>
