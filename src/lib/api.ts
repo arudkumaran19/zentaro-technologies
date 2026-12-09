@@ -60,6 +60,10 @@ export interface CmsArticle {
   seo_title: string
   seo_description: string
   canonical_url: string
+  focus_keyword?: string
+  secondary_keywords?: string
+  og_title?: string
+  og_description?: string
   published_at: string | null
   scheduled_for: string | null
   created_at: string
@@ -142,6 +146,16 @@ export interface SearchMetricInputRow {
   clicks: number
   avgPosition: number
   source?: 'gsc_manual' | 'gsc_csv' | 'bing_manual' | 'bing_csv'
+}
+
+export interface IndexingStatusResponse {
+  origin: string
+  sitemapUrl: string
+  googleVerified: boolean
+  bingVerified: boolean
+  indexNowConfigured: boolean
+  urlCount: number
+  priorityUrls: string[]
 }
 
 export interface AiVisibilitySummary {
@@ -404,6 +418,10 @@ export interface ArticlePayload {
   seo_title: string
   seo_description: string
   canonical_url: string
+  focus_keyword?: string
+  secondary_keywords?: string
+  og_title?: string
+  og_description?: string
   published_at: string | null
   scheduled_for: string | null
 }
@@ -661,6 +679,23 @@ export const cmsApi = {
     return requestJson<{ ok: boolean; inserted: number }>('/api/admin/ai-visibility/search-metrics', {
       method: 'POST',
       body: JSON.stringify({ rows }),
+    })
+  },
+
+  adminGetIndexingStatus() {
+    return requestJson<IndexingStatusResponse>('/api/admin/ai-visibility/indexing-status')
+  },
+
+  adminTriggerIndexNow() {
+    return requestJson<{
+      ok: boolean
+      configured: boolean
+      status?: number
+      submittedCount?: number
+      message: string
+      urls: string[]
+    }>('/api/admin/ai-visibility/indexnow', {
+      method: 'POST',
     })
   },
 
