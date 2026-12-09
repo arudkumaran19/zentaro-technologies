@@ -6,11 +6,6 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://zentarotechs.com/en/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
     <loc>https://zentarotechs.com/si/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
@@ -84,6 +79,46 @@
     <loc>https://zentarotechs.com/services/design-consulting</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/where-ai-removes-friction-and-where-people-stay-in-control</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/training-custom-ml-and-computer-vision-models-on-business-datasets</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/ai-agents-and-workflow-automation-designing-auditable-execution</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/designing-software-systems-that-remain-understandable</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/security-minded-delivery-embedding-trust-before-production</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/turning-disconnected-operational-data-into-clear-decisions</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/cloud-infrastructure-cicd-and-production-reliability</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/insights/seo-aeo-and-geo-engineering-enterprise-discoverability</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://zentarotechs.com/careers</loc>
