@@ -143,7 +143,8 @@ export function extractLocaleFromPath(pathname: string): { locale: LocaleCode | 
 }
 
 export function buildLocalizedPath(pathOrUrl: string, locale: LocaleCode): string {
-  if (!pathOrUrl) return `/${locale}/`
+  const isDefaultLocale = locale === DEFAULT_LOCALE
+  if (!pathOrUrl) return isDefaultLocale ? '/' : `/${locale}/`
   if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('mailto:') || pathOrUrl.startsWith('#')) {
     return pathOrUrl
   }
@@ -156,5 +157,8 @@ export function buildLocalizedPath(pathOrUrl: string, locale: LocaleCode): strin
     return `${basePath}${search}${hash}`
   }
   const normalizedBase = basePath === '/' ? '/' : basePath.replace(/\/+$/, '')
+  if (isDefaultLocale) {
+    return `${normalizedBase}${search}${hash}`
+  }
   return `/${locale}${normalizedBase}${search}${hash}`
 }
