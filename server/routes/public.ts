@@ -73,6 +73,10 @@ export interface ArticleRow {
   seo_title: string
   seo_description: string
   canonical_url: string
+  focus_keyword?: string
+  secondary_keywords?: string
+  og_title?: string
+  og_description?: string
   published_at: string | null
   scheduled_for: string | null
   created_at: string
@@ -168,6 +172,37 @@ function safeParseGallery(raw: string): Array<{ url: string; alt: string; captio
   }
 }
 
+const GENERIC_BRAND_SEARCH_TOKENS = new Set([
+  'zentaro',
+  'technologies',
+  'zentarotechs',
+  'tech',
+  'article',
+  'articles',
+  'insight',
+  'insights',
+  'post',
+  'posts',
+  'blog',
+  'blogs',
+  'guide',
+  'guides',
+])
+
+function buildArticleSearchTokens(rawSearch: string): { tokens: string[]; brandOrGenericOnly: boolean } {
+  const normalized = rawSearch
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s/+-]/gu, ' ')
+    .trim()
+  const rawTokens = Array.from(new Set(normalized.split(/\s+/).filter(Boolean)))
+  if (rawTokens.length === 0) return { tokens: [], brandOrGenericOnly: false }
+  const meaningfulTokens = rawTokens.filter((t) => !GENERIC_BRAND_SEARCH_TOKENS.has(t))
+  if (meaningfulTokens.length === 0) {
+    return { tokens: [], brandOrGenericOnly: true }
+  }
+  return { tokens: meaningfulTokens.slice(0, 8), brandOrGenericOnly: false }
+}
+
 router.get('/articles', (req, res) => {
   const search = String(req.query.search ?? '').trim()
   const category = String(req.query.category ?? '').trim()
@@ -181,11 +216,69 @@ router.get('/articles', (req, res) => {
     `(a.status = 'published' OR (a.status = 'scheduled' AND a.scheduled_for IS NOT NULL AND a.scheduled_for <= ?))`,
   ]
   const params: Array<string | number> = [nowIso]
+  let orderClause = `ORDER BY a.featured DESC, COALESCE(a.published_at, a.created_at) DESC`
 
   if (search) {
-    conditions.push(`(a.title LIKE ? OR a.excerpt LIKE ? OR a.content_html LIKE ?)`)
-    const like = `%${search}%`
-    params.push(like, like, like)
+    const { tokens, brandOrGenericOnly } = buildArticleSearchTokens(search)
+    if (!brandOrGenericOnly && tokens.length > 0) {
+      for (const token of tokens) {
+        const like = `%${token}%`
+        conditions.push(
+          `(
+            LOWER(a.title) LIKE ?
+            OR LOWER(a.excerpt) LIKE ?
+            OR LOWER(a.content_html) LIKE ?
+            OR LOWER(a.seo_title) LIKE ?
+            OR LOWER(a.seo_description) LIKE ?
+            OR LOWER(COALESCE(a.focus_keyword, '')) LIKE ?
+            OR LOWER(COALESCE(a.secondary_keywords, '')) LIKE ?
+            OR LOWER(a.author_name) LIKE ?
+            OR LOWER(a.author_role) LIKE ?
+            OR LOWER(COALESCE(au.designation, '')) LIKE ?
+            OR LOWER(COALESCE(au.expertise, '')) LIKE ?
+            OR LOWER(COALESCE(au.slug, '')) LIKE ?
+            OR LOWER(COALESCE(c.name, '')) LIKE ?
+            OR LOWER(COALESCE(c.slug, '')) LIKE ?
+            OR EXISTS (
+              SELECT 1 FROM article_tags at2
+              JOIN tags t2 ON t2.id = at2.tag_id
+              WHERE at2.article_id = a.id
+                AND (LOWER(t2.name) LIKE ? OR LOWER(t2.slug) LIKE ?)
+            )
+          )`,
+        )
+        params.push(
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+          like,
+        )
+      }
+      const primaryLike = `%${tokens[0]}%`
+      orderClause = `
+        ORDER BY
+          CASE
+            WHEN LOWER(a.title) LIKE ? OR LOWER(COALESCE(a.focus_keyword, '')) LIKE ? OR LOWER(a.author_name) LIKE ? THEN 0
+            WHEN LOWER(COALESCE(c.name, '')) LIKE ? OR LOWER(a.excerpt) LIKE ? OR LOWER(COALESCE(a.secondary_keywords, '')) LIKE ? THEN 1
+            ELSE 2
+          END ASC,
+          a.featured DESC,
+          COALESCE(a.published_at, a.created_at) DESC
+      `
+      params.push(primaryLike, primaryLike, primaryLike, primaryLike, primaryLike, primaryLike)
+    }
   }
 
   if (category && category !== 'all') {
@@ -212,7 +305,7 @@ router.get('/articles', (req, res) => {
   const sql = `
     ${ARTICLE_SELECT_SQL}
     WHERE ${conditions.join(' AND ')}
-    ORDER BY a.featured DESC, COALESCE(a.published_at, a.created_at) DESC
+    ${orderClause}
     LIMIT ?
   `
   params.push(limit)
