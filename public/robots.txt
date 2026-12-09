@@ -1,5 +1,8 @@
 # Zentaro Technologies - Search & AI Crawler Governance Policy
-# Distinguishes live search/citation crawlers from indiscriminate bulk dataset scrapers.
+# Search and real-time citation/retrieval bots are permitted on public pages.
+# Bulk model training scrapers (GPTBot, Google-Extended, ClaudeBot, CCBot, Bytespider, PetalBot)
+# are separated cleanly from live search retrieval crawlers and restricted from scraping.
+# Administrative CMS routes (/admin) and APIs (/api/) remain blocked for all crawlers.
 
 User-agent: Googlebot
 Allow: /
@@ -45,6 +48,16 @@ User-agent: Claude-User
 Allow: /
 Disallow: /admin
 Disallow: /api/
+
+# AI model-training crawlers excluded separately from search indexing & retrieval bots
+User-agent: GPTBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
 
 # Bulk third-party dataset harvesters restricted from full-site scraping
 User-agent: CCBot
