@@ -23,6 +23,7 @@ export default function InsightsPage() {
   const initialTag = searchParams.get('tag') ?? ''
   const initialCategory = searchParams.get('category') ?? 'all'
   const initialAuthor = searchParams.get('author') ?? ''
+  const initialSearch = searchParams.get('search') ?? ''
   const isLatestFilter = searchParams.get('filter') === 'latest'
 
   const [articles, setArticles] = useState<CmsArticle[]>([])
@@ -31,7 +32,7 @@ export default function InsightsPage() {
   const [selectedCategory, setSelectedCategory] = useState(initialCategory)
   const [selectedTag, setSelectedTag] = useState(initialTag)
   const [selectedAuthor, setSelectedAuthor] = useState(initialAuthor)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(initialSearch)
   const [loading, setLoading] = useState(true)
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
   const [error, setError] = useState('')
@@ -41,12 +42,28 @@ export default function InsightsPage() {
     description: ui.seo.insightsDescription,
     canonicalPath: '/insights',
     jsonLd: [
-      buildWebPageJsonLd({
-        title: ui.seo.insightsTitle,
-        description: ui.seo.insightsDescription,
-        path: localizePath('/insights'),
-        inLanguage: locale,
-      }),
+      {
+        ...buildWebPageJsonLd({
+          title: ui.seo.insightsTitle,
+          description: ui.seo.insightsDescription,
+          path: localizePath('/insights'),
+          inLanguage: locale,
+        }),
+        '@type': 'CollectionPage',
+        ...(articles.length > 0
+          ? {
+              mainEntity: {
+                '@type': 'ItemList',
+                itemListElement: articles.slice(0, 12).map((a, idx) => ({
+                  '@type': 'ListItem',
+                  position: idx + 1,
+                  name: a.title,
+                  url: `https://zentarotechs.com/insights/${a.slug}`,
+                })),
+              },
+            }
+          : {}),
+      },
       buildBreadcrumbJsonLd([
         { name: 'Zentaro Technologies', path: localizePath('/') },
         { name: ui.nav.insights, path: localizePath('/insights') },
@@ -58,6 +75,10 @@ export default function InsightsPage() {
     setSelectedTag(searchParams.get('tag') ?? '')
     setSelectedCategory(searchParams.get('category') ?? 'all')
     setSelectedAuthor(searchParams.get('author') ?? '')
+    const urlSearch = searchParams.get('search')
+    if (urlSearch !== null) {
+      setSearchQuery(urlSearch)
+    }
   }, [searchParams])
 
   useEffect(() => {
