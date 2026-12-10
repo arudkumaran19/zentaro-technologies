@@ -1,7 +1,8 @@
 export const CONSENT_STORAGE_KEY = 'zentaro_consent_v1'
 export const LEGACY_ANALYTICS_KEY = 'zentaro_cookie_analytics'
-export const CONSENT_VERSION = 2
-export const POLICY_VERSION = '2026-11-27'
+export const CONSENT_VERSION = 3
+export const POLICY_VERSION = '2026-12-10'
+export const CONSENT_RENEWAL_DAYS = 180
 
 export type ConsentAction =
   | 'accept_all'
@@ -21,6 +22,7 @@ export interface ConsentState extends ConsentCategories {
   needsRenewal: boolean
   consentId: string
   updatedAt: string | null
+  expiresAt: string | null
   version: number
   policyVersion: string
 }
@@ -34,8 +36,17 @@ const DEFAULT_CONSENT: ConsentState = {
   analytics: false,
   advertising: false,
   updatedAt: null,
+  expiresAt: null,
   version: CONSENT_VERSION,
   policyVersion: POLICY_VERSION,
+}
+
+let activeExpectedPolicyVersion = POLICY_VERSION
+
+function computeExpiryIso(fromIso: string): string {
+  const baseMs = Date.parse(fromIso)
+  const validStart = Number.isFinite(baseMs) ? baseMs : Date.now()
+  return new Date(validStart + CONSENT_RENEWAL_DAYS * 24 * 60 * 60 * 1000).toISOString()
 }
 
 type ConsentListener = (state: ConsentState) => void
@@ -71,8 +82,16 @@ function readRawStoredConsent(): ConsentState | null {
           ? parsed.consentId
           : createNonIdentifyingConsentId()
 
-      // Material change check: if stored policy or schema version is older than current, require fresh confirmation
-      if (storedVersion < CONSENT_VERSION || storedPolicyVersion !== POLICY_VERSION) {
+      // Material change or expiration check: if stored version/policy is older or expired, require fresh confirmation
+      const rawUpdatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null
+      const rawExpiresAt = typeof parsed.expiresAt === 'string'
+        ? parsed.expiresAt
+        : rawUpdatedAt
+          ? computeExpiryIso(rawUpdatedAt)
+          : null
+      const isExpired = rawExpiresAt ? Date.parse(rawExpiresAt) <= Date.now() : false
+
+      if (storedVersion < CONSENT_VERSION || storedPolicyVersion !== activeExpectedPolicyVersion || isExpired) {
         return {
           decided: false,
           needsRenewal: Boolean(parsed.decided),
@@ -81,7 +100,8 @@ function readRawStoredConsent(): ConsentState | null {
           functional: false,
           analytics: false,
           advertising: false,
-          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+          updatedAt: rawUpdatedAt,
+          expiresAt: rawExpiresAt,
           version: storedVersion,
           policyVersion: storedPolicyVersion || 'legacy',
         }
@@ -95,9 +115,10 @@ function readRawStoredConsent(): ConsentState | null {
         functional: Boolean(parsed.functional),
         analytics: Boolean(parsed.analytics),
         advertising: Boolean(parsed.advertising),
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+        updatedAt: rawUpdatedAt,
+        expiresAt: rawExpiresAt,
         version: CONSENT_VERSION,
-        policyVersion: POLICY_VERSION,
+        policyVersion: activeExpectedPolicyVersion,
       }
     }
 
@@ -176,6 +197,17 @@ export function shouldShowConsentBanner(): boolean {
   return !state.decided
 }
 
+export function syncExpectedPolicyVersion(serverPolicyVersion: string) {
+  const clean = serverPolicyVersion.trim()
+  if (!clean || clean === activeExpectedPolicyVersion) return
+  activeExpectedPolicyVersion = clean
+  const current = readRawStoredConsent()
+  if (current) {
+    memoryConsent = current
+    notifyConsentListeners(current)
+  }
+}
+
 export function saveConsentPreferences(
   prefs: {
     functional: boolean
@@ -185,6 +217,7 @@ export function saveConsentPreferences(
   action: ConsentAction = 'save_custom',
 ): ConsentState {
   const prev = getConsentState()
+  const nowIso = new Date().toISOString()
   const next: ConsentState = {
     decided: true,
     needsRenewal: false,
@@ -193,9 +226,10 @@ export function saveConsentPreferences(
     functional: Boolean(prefs.functional),
     analytics: Boolean(prefs.analytics),
     advertising: Boolean(prefs.advertising),
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowIso,
+    expiresAt: computeExpiryIso(nowIso),
     version: CONSENT_VERSION,
-    policyVersion: POLICY_VERSION,
+    policyVersion: activeExpectedPolicyVersion,
   }
   memoryConsent = next
 
