@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import HomePage from './pages/HomePage'
 import { CareersPage, CookiePolicyPage, PrivacyPage, TermsPage } from './pages/LegalAndCareersPages'
@@ -59,9 +59,12 @@ function PublicRouteTree({
       <Route path="insights/:slug" element={<ArticleDetailPage />} />
       <Route path="authors" element={<AuthorPage />} />
       <Route path="authors/:slug" element={<AuthorPage />} />
-      <Route path="privacy" element={<PrivacyPage />} />
-      <Route path="cookies" element={<CookiePolicyPage />} />
-      <Route path="terms" element={<TermsPage />} />
+      <Route path="privacy-policy" element={<PrivacyPage />} />
+      <Route path="cookie-policy" element={<CookiePolicyPage />} />
+      <Route path="terms-and-conditions" element={<TermsPage />} />
+      <Route path="privacy" element={<Navigate to="../privacy-policy" replace />} />
+      <Route path="cookies" element={<Navigate to="../cookie-policy" replace />} />
+      <Route path="terms" element={<Navigate to="../terms-and-conditions" replace />} />
       <Route path="careers" element={<CareersPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
@@ -114,9 +117,12 @@ function App() {
             <Route path="/authors" element={<AuthorPage />} />
             <Route path="/authors/:slug" element={<AuthorPage />} />
             <Route path="/admin" element={<AdminPage />} />
-            <Route path="/privacy" element={<PrivacyPage />} />
-            <Route path="/cookies" element={<CookiePolicyPage />} />
-            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy-policy" element={<PrivacyPage />} />
+            <Route path="/cookie-policy" element={<CookiePolicyPage />} />
+            <Route path="/terms-and-conditions" element={<TermsPage />} />
+            <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+            <Route path="/cookies" element={<Navigate to="/cookie-policy" replace />} />
+            <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
             <Route path="/careers" element={<CareersPage />} />
             <Route path="/:locale/*" element={<LocaleScopedRoutes {...sharedProps} />} />
             <Route path="*" element={<NotFoundPage />} />
