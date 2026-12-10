@@ -37,9 +37,9 @@ Zentaro Technologies serves startups, entrepreneurs, SMEs, growing businesses, e
 - [Home & Capabilities Overview](https://zentarotechs.com/)
 - [All Authors & Contributors](https://zentarotechs.com/authors)
 - [Careers & Partnerships](https://zentarotechs.com/careers)
-- [Privacy Policy](https://zentarotechs.com/privacy)
-- [Cookie Policy](https://zentarotechs.com/cookies)
-- [Terms & Conditions](https://zentarotechs.com/terms)
+- [Privacy Policy](https://zentarotechs.com/privacy-policy)
+- [Cookie Policy](https://zentarotechs.com/cookie-policy)
+- [Terms & Conditions](https://zentarotechs.com/terms-and-conditions)
 - [XML Sitemap](https://zentarotechs.com/sitemap.xml)
 
 ## Contact
