@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Mail, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
@@ -12,15 +12,19 @@ import {
   LEGAL_SCHEMA_VERSION,
   PRIVACY_POLICY_SECTIONS,
   REGULATORY_FRAMEWORKS,
+  TERMS_POLICY_SECTIONS,
   THIRD_PARTY_AUDIT,
+  type CookieInventoryRow,
   type LegalSection,
 } from '../data/legalCompliance'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
+import { cmsApi, type CookieInventoryApiItem, type PublicLegalPolicy } from '../lib/api'
 import {
   getConsentState,
   openConsentPreferences,
   subscribeConsent,
+  syncExpectedPolicyVersion,
   withdrawNonEssentialConsent,
 } from '../lib/consent'
 import { scrollToTop, setupScrollReveal } from '../lib/motion'
@@ -82,7 +86,7 @@ function renderPolicySection(section: LegalSection, localizePath: (p: string) =>
       )}
       {section.ctaTarget === 'cookies-page' && (
         <div className="legal-inline-actions">
-          <Link className="legal-inline-btn" to={localizePath('/cookies')}>
+          <Link className="legal-inline-btn" to={localizePath('/cookie-policy')}>
             View Full Cookie Policy &amp; Inventory
           </Link>
           <button type="button" className="legal-inline-btn secondary" onClick={openConsentPreferences}>
@@ -101,25 +105,71 @@ function renderPolicySection(section: LegalSection, localizePath: (p: string) =>
   )
 }
 
+function mapApiCookieItem(item: CookieInventoryApiItem): CookieInventoryRow {
+  return {
+    name: item.name,
+    provider: item.provider,
+    purpose: item.purpose,
+    category: item.category,
+    storageType: item.storage_type,
+    duration: item.duration,
+    domain: item.domain,
+    consentRequirement: item.consent_requirement,
+  }
+}
+
 export function PrivacyPage() {
   const { locale, localizePath } = useI18n()
   const { ui, site } = useLocalizedData()
+  const [searchParams] = useSearchParams()
+  const wantsPreview = searchParams.get('preview') === '1'
+  const [livePolicy, setLivePolicy] = useState<PublicLegalPolicy | null>(null)
   const page = ui.privacyPage
+
+  useEffect(() => {
+    let active = true
+    cmsApi
+      .getPublicPolicy('privacy-policy', wantsPreview)
+      .then((res) => {
+        if (!active) return
+        setLivePolicy(res.policy)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [wantsPreview])
 
   useSeoMeta({
     title: ui.seo.privacyTitle,
     description: ui.seo.privacyDescription,
-    canonicalPath: '/privacy',
+    canonicalPath: '/privacy-policy',
   })
+
+  const sections = livePolicy?.sections?.length ? livePolicy.sections : PRIVACY_POLICY_SECTIONS
+  const policyVersion = livePolicy?.version || LEGAL_LAST_UPDATED
+  const effectiveDate = livePolicy?.effectiveDate || LEGAL_LAST_UPDATED
 
   return (
     <LegalPageShell backLabel={ui.common.backToHome}>
       <div className="gsap-reveal-head">
-        <h1>{page.title}</h1>
+        <h1>{livePolicy?.title || page.title}</h1>
         <p className="legal-meta mono-text">
-          ZENTARO TECHNOLOGIES · POLICY VERSION {LEGAL_LAST_UPDATED} · CONSENT SCHEMA V{LEGAL_SCHEMA_VERSION}
+          ZENTARO TECHNOLOGIES · VERSION {policyVersion} · EFFECTIVE {effectiveDate} · CONSENT SCHEMA V{LEGAL_SCHEMA_VERSION}
         </p>
       </div>
+
+      {livePolicy?.isPreview && (
+        <div className="legal-review-callout gsap-reveal-text" role="status">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <div>
+            <strong>CMS Draft Preview Mode</strong>
+            <p>
+              You are viewing an unpublished CMS draft of the Privacy Policy. Public visitors continue to see the latest published version until an administrator publishes these updates.
+            </p>
+          </div>
+        </div>
+      )}
 
       {locale !== 'en' && (
         <div className="legal-review-callout gsap-reveal-text" role="note">
@@ -137,14 +187,14 @@ export function PrivacyPage() {
         <AlertTriangle size={18} aria-hidden="true" />
         <div>
           <strong>{page.noticeTitle}</strong>
-          <p>{page.noticeBody}</p>
+          <p>{livePolicy?.summaryNotice || page.noticeBody}</p>
         </div>
       </div>
 
       <nav className="legal-toc" aria-label="Privacy policy table of contents">
-        <span className="mono-text legal-kicker">CONTENTS (23 SECTIONS)</span>
+        <span className="mono-text legal-kicker">CONTENTS ({sections.length} SECTIONS)</span>
         <div className="legal-toc-grid">
-          {PRIVACY_POLICY_SECTIONS.map((sec) => (
+          {sections.map((sec) => (
             <a key={sec.id} href={`#${sec.id}`}>
               {sec.heading}
             </a>
@@ -152,7 +202,7 @@ export function PrivacyPage() {
         </div>
       </nav>
 
-      {PRIVACY_POLICY_SECTIONS.map((section) => renderPolicySection(section, localizePath))}
+      {sections.map((section) => renderPolicySection(section, localizePath))}
 
       <section id="third-party-audit" className="legal-section-block gsap-reveal-text">
         <h2>Third-Party Services &amp; Tracking Audit Summary</h2>
@@ -209,7 +259,7 @@ export function PrivacyPage() {
         <button type="button" className="legal-inline-btn" onClick={openConsentPreferences}>
           {page.cookiePreferencesCta}
         </button>
-        <Link className="legal-inline-btn secondary" to={localizePath('/cookies')}>
+        <Link className="legal-inline-btn secondary" to={localizePath('/cookie-policy')}>
           View Cookie Policy
         </Link>
         {site.contactEmail && (
@@ -226,8 +276,12 @@ export function PrivacyPage() {
 export function CookiePolicyPage() {
   const { locale, localizePath } = useI18n()
   const { ui, site } = useLocalizedData()
+  const [searchParams] = useSearchParams()
+  const wantsPreview = searchParams.get('preview') === '1'
   const [consent, setConsent] = useState(() => getConsentState())
   const [withdrawnBanner, setWithdrawnBanner] = useState(false)
+  const [livePolicy, setLivePolicy] = useState<PublicLegalPolicy | null>(null)
+  const [liveInventory, setLiveInventory] = useState<CookieInventoryRow[] | null>(null)
 
   useEffect(() => {
     return subscribeConsent((next) => {
@@ -235,12 +289,32 @@ export function CookiePolicyPage() {
     })
   }, [])
 
+  useEffect(() => {
+    let active = true
+    cmsApi
+      .getPublicPolicy('cookie-policy', wantsPreview)
+      .then((res) => {
+        if (!active) return
+        setLivePolicy(res.policy)
+        if (!res.policy.isPreview && res.policy.version) {
+          syncExpectedPolicyVersion(res.policy.version)
+        }
+        if (Array.isArray(res.cookieInventory) && res.cookieInventory.length > 0) {
+          setLiveInventory(res.cookieInventory.map(mapApiCookieItem))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [wantsPreview])
+
   useSeoMeta({
     title: ui.seo.cookiesTitle ?? 'Cookie Policy | Zentaro Technologies',
     description:
       ui.seo.cookiesDescription ??
       'Detailed cookie inventory, storage categories, retention periods, and preference management for Zentaro Technologies.',
-    canonicalPath: '/cookies',
+    canonicalPath: '/cookie-policy',
   })
 
   const handleWithdraw = () => {
@@ -249,14 +323,31 @@ export function CookiePolicyPage() {
     window.setTimeout(() => setWithdrawnBanner(false), 3500)
   }
 
+  const sections = livePolicy?.sections?.length ? livePolicy.sections : COOKIE_POLICY_SECTIONS
+  const inventoryRows = liveInventory?.length ? liveInventory : COOKIE_INVENTORY
+  const policyVersion = livePolicy?.version || LEGAL_LAST_UPDATED
+  const effectiveDate = livePolicy?.effectiveDate || LEGAL_LAST_UPDATED
+
   return (
     <LegalPageShell backLabel={ui.common.backToHome}>
       <div className="gsap-reveal-head">
-        <h1>Cookie Policy</h1>
+        <h1>{livePolicy?.title || 'Cookie Policy'}</h1>
         <p className="legal-meta mono-text">
-          ZENTARO TECHNOLOGIES · POLICY VERSION {LEGAL_LAST_UPDATED} · CONSENT SCHEMA V{LEGAL_SCHEMA_VERSION}
+          ZENTARO TECHNOLOGIES · VERSION {policyVersion} · EFFECTIVE {effectiveDate} · CONSENT SCHEMA V{LEGAL_SCHEMA_VERSION}
         </p>
       </div>
+
+      {livePolicy?.isPreview && (
+        <div className="legal-review-callout gsap-reveal-text" role="status">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <div>
+            <strong>CMS Draft Preview Mode</strong>
+            <p>
+              You are viewing an unpublished CMS draft of the Cookie Policy. Public visitors continue to see the published version until saved changes are published.
+            </p>
+          </div>
+        </div>
+      )}
 
       {locale !== 'en' && (
         <div className="legal-review-callout gsap-reveal-text" role="note">
@@ -314,7 +405,7 @@ export function CookiePolicyPage() {
         </div>
       )}
 
-      {COOKIE_POLICY_SECTIONS.map((section) => renderPolicySection(section, localizePath))}
+      {sections.map((section) => renderPolicySection(section, localizePath))}
 
       <section id="cookie-inventory" className="legal-section-block gsap-reveal-text">
         <h2>Verified Cookie &amp; Browser Storage Inventory</h2>
@@ -335,7 +426,7 @@ export function CookiePolicyPage() {
               </tr>
             </thead>
             <tbody>
-              {COOKIE_INVENTORY.map((row) => (
+              {inventoryRows.map((row) => (
                 <tr key={row.name}>
                   <td>
                     <code>{row.name}</code>
@@ -355,10 +446,10 @@ export function CookiePolicyPage() {
       </section>
 
       <div className="legal-footer-actions">
-        <Link className="legal-inline-btn" to={localizePath('/privacy#privacy-request-form')}>
+        <Link className="legal-inline-btn" to={localizePath('/privacy-policy#privacy-request-form')}>
           Submit a Privacy Request
         </Link>
-        <Link className="legal-inline-btn secondary" to={localizePath('/privacy')}>
+        <Link className="legal-inline-btn secondary" to={localizePath('/privacy-policy')}>
           Read Privacy Policy
         </Link>
         {site.contactEmail && (
@@ -373,51 +464,94 @@ export function CookiePolicyPage() {
 }
 
 export function TermsPage() {
+  const { locale, localizePath } = useI18n()
   const { ui, site } = useLocalizedData()
+  const [searchParams] = useSearchParams()
+  const wantsPreview = searchParams.get('preview') === '1'
+  const [livePolicy, setLivePolicy] = useState<PublicLegalPolicy | null>(null)
   const page = ui.termsPage
+
+  useEffect(() => {
+    let active = true
+    cmsApi
+      .getPublicPolicy('terms-and-conditions', wantsPreview)
+      .then((res) => {
+        if (!active) return
+        setLivePolicy(res.policy)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [wantsPreview])
 
   useSeoMeta({
     title: ui.seo.termsTitle,
     description: ui.seo.termsDescription,
-    canonicalPath: '/terms',
+    canonicalPath: '/terms-and-conditions',
   })
+
+  const sections = livePolicy?.sections?.length ? livePolicy.sections : TERMS_POLICY_SECTIONS
+  const policyVersion = livePolicy?.version || LEGAL_LAST_UPDATED
+  const effectiveDate = livePolicy?.effectiveDate || LEGAL_LAST_UPDATED
 
   return (
     <LegalPageShell backLabel={ui.common.backToHome}>
       <div className="gsap-reveal-head">
-        <h1>{page.title}</h1>
-        <p className="legal-meta mono-text">{page.meta}</p>
+        <h1>{livePolicy?.title || page.title}</h1>
+        <p className="legal-meta mono-text">
+          ZENTARO TECHNOLOGIES · VERSION {policyVersion} · EFFECTIVE {effectiveDate}
+        </p>
       </div>
+
+      {livePolicy?.isPreview && (
+        <div className="legal-review-callout gsap-reveal-text" role="status">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <div>
+            <strong>CMS Draft Preview Mode</strong>
+            <p>
+              You are viewing an unpublished CMS draft of the Website Terms of Use. Public visitors continue to see the published version until published.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {locale !== 'en' && (
+        <div className="legal-review-callout gsap-reveal-text" role="note">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <div>
+            <strong>Language Notice</strong>
+            <p>
+              The authoritative Website Terms of Use are published in English; navigation and consent controls follow your selected interface language.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="legal-review-callout gsap-reveal-text" role="note">
         <AlertTriangle size={18} aria-hidden="true" />
         <div>
           <strong>{page.noticeTitle}</strong>
-          <p>{page.noticeBody}</p>
+          <p>{livePolicy?.summaryNotice || page.noticeBody}</p>
         </div>
       </div>
 
-      {page.sections.map((section) => (
-        <section key={section.heading} className="gsap-reveal-text">
-          <h2>{section.heading}</h2>
-          {section.paragraphs.map((text) => (
-            <p key={text}>{text}</p>
-          ))}
-          {section.bullets && (
-            <ul className="gsap-reveal-list">
-              {section.bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
+      {sections.map((section) => renderPolicySection(section, localizePath))}
 
-      {site.contactEmail && (
-        <p style={{ marginTop: 18 }}>
-          <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
-        </p>
-      )}
+      <div className="legal-footer-actions">
+        <Link className="legal-inline-btn" to={localizePath('/privacy-policy')}>
+          Read Privacy Policy
+        </Link>
+        <Link className="legal-inline-btn secondary" to={localizePath('/cookie-policy')}>
+          View Cookie Policy
+        </Link>
+        {site.contactEmail && (
+          <span>
+            {' '}
+            · <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+          </span>
+        )}
+      </div>
     </LegalPageShell>
   )
 }
