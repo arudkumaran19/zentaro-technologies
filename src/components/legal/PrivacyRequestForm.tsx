@@ -33,27 +33,32 @@ export default function PrivacyRequestForm() {
 
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'name' | 'email' | 'details', string>>>({})
   const [confirmation, setConfirmation] = useState<{ reference: string; message: string } | null>(null)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setErrorMsg('')
+    setFieldErrors({})
     setConfirmation(null)
 
     const trimmedName = name.trim()
     const trimmedEmail = email.trim()
     const trimmedDetails = details.trim()
 
+    const nextFieldErrors: Partial<Record<'name' | 'email' | 'details', string>> = {}
     if (trimmedName.length < 2) {
-      setErrorMsg('Please enter your full name (at least 2 characters).')
-      return
+      nextFieldErrors.name = 'Please enter your full name (at least 2 characters).'
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setErrorMsg('Please enter a valid email address so we can respond securely.')
-      return
+      nextFieldErrors.email = 'Please enter a valid email address so we can respond securely.'
     }
     if (trimmedDetails.length < 15) {
-      setErrorMsg('Please include at least 15 characters describing your privacy request.')
+      nextFieldErrors.details = 'Please include at least 15 characters describing your privacy request.'
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors)
+      setErrorMsg(Object.values(nextFieldErrors)[0] || 'Please review the highlighted privacy request fields.')
       return
     }
 
@@ -190,35 +195,58 @@ export default function PrivacyRequestForm() {
             />
           </label>
 
-          <label className="legal-field">
+          <label className="legal-field" htmlFor="privacy-req-name">
             <span>Full Name *</span>
             <input
+              id="privacy-req-name"
               type="text"
               required
               minLength={2}
               maxLength={120}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? 'privacy-req-name-err' : undefined}
+              onChange={(e) => {
+                setName(e.target.value)
+                if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }))
+              }}
               placeholder="Your name"
             />
+            {fieldErrors.name && (
+              <span id="privacy-req-name-err" className="ent-field-error">
+                {fieldErrors.name}
+              </span>
+            )}
           </label>
 
-          <label className="legal-field">
+          <label className="legal-field" htmlFor="privacy-req-email">
             <span>Email Address *</span>
             <input
+              id="privacy-req-email"
               type="email"
               required
               maxLength={160}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? 'privacy-req-email-err' : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }))
+              }}
               placeholder="you@organisation.com"
             />
+            {fieldErrors.email && (
+              <span id="privacy-req-email-err" className="ent-field-error">
+                {fieldErrors.email}
+              </span>
+            )}
           </label>
         </div>
 
-        <label className="legal-field">
+        <label className="legal-field" htmlFor="privacy-req-company">
           <span>Organisation / Company (Optional)</span>
           <input
+            id="privacy-req-company"
             type="text"
             maxLength={160}
             value={company}
@@ -227,17 +255,36 @@ export default function PrivacyRequestForm() {
           />
         </label>
 
-        <label className="legal-field">
+        <label className="legal-field" htmlFor="privacy-req-details">
           <span>Request Details &amp; Verification Context *</span>
           <textarea
+            id="privacy-req-details"
             rows={4}
             required
             minLength={15}
             maxLength={4000}
             value={details}
-            onChange={(e) => setDetails(e.target.value)}
+            aria-invalid={Boolean(fieldErrors.details)}
+            aria-describedby={[
+              'privacy-req-details-helper',
+              fieldErrors.details ? 'privacy-req-details-err' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onChange={(e) => {
+              setDetails(e.target.value)
+              if (fieldErrors.details) setFieldErrors((p) => ({ ...p, details: undefined }))
+            }}
             placeholder="Specify the record, time window, or consent action requested (minimum 15 characters). Do not attach sensitive credentials."
           />
+          <span id="privacy-req-details-helper" className="ent-field-helper">
+            Requests are reviewed solely by authorised Zentaro administrators via protected intake records.
+          </span>
+          {fieldErrors.details && (
+            <span id="privacy-req-details-err" className="ent-field-error">
+              {fieldErrors.details}
+            </span>
+          )}
         </label>
 
         <div className="legal-form-actions">
