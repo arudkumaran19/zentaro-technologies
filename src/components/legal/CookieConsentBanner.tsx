@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Shield, X } from 'lucide-react'
+import { ChevronDown, Shield, SlidersHorizontal, X } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
 import { enBundle } from '../../i18n/bundles/en'
+import { COOKIE_INVENTORY, type CookieInventoryRow } from '../../data/legalCompliance'
+import { cmsApi } from '../../lib/api'
 import {
   acceptAllConsent,
   getConsentState,
@@ -12,8 +14,18 @@ import {
   saveConsentPreferences,
   subscribeConsent,
   subscribeConsentModal,
+  syncExpectedPolicyVersion,
 } from '../../lib/consent'
 import { EASE_UI, pauseSmoothScroll } from '../../lib/motion'
+
+type CategoryKey = CookieInventoryRow['category']
+
+const CATEGORY_ORDER: CategoryKey[] = [
+  'Strictly Necessary',
+  'Functional',
+  'Analytics & Performance',
+  'Advertising & Targeting',
+]
 
 export default function CookieConsentBanner() {
   const reducedMotion = Boolean(useReducedMotion())
@@ -23,6 +35,8 @@ export default function CookieConsentBanner() {
   const modalTitleId = useId()
   const modalDescId = useId()
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const modalRef = useRef<HTMLDivElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
 
   const [consent, setConsent] = useState(() => getConsentState())
   const [modalOpen, setModalOpen] = useState(false)
@@ -30,6 +44,35 @@ export default function CookieConsentBanner() {
   const [analyticsDraft, setAnalyticsDraft] = useState(() => getConsentState().analytics)
   const [advertisingDraft, setAdvertisingDraft] = useState(() => getConsentState().advertising)
   const [savedNotice, setSavedNotice] = useState('')
+  const [expandedInspect, setExpandedInspect] = useState<Set<CategoryKey>>(() => new Set())
+  const [cookieItems, setCookieItems] = useState<CookieInventoryRow[]>(COOKIE_INVENTORY)
+  const [activePolicyVer, setActivePolicyVer] = useState<string>(POLICY_VERSION)
+
+  useEffect(() => {
+    cmsApi
+      .getConsentConfig?.()
+      .then((res) => {
+        if (res?.policyVersion) {
+          setActivePolicyVer(res.policyVersion)
+          syncExpectedPolicyVersion(res.policyVersion)
+        }
+        if (Array.isArray(res?.cookieInventory) && res.cookieInventory.length > 0) {
+          setCookieItems(
+            res.cookieInventory.map((item) => ({
+              name: item.name,
+              provider: item.provider,
+              purpose: item.purpose,
+              category: item.category,
+              storageType: item.storage_type,
+              duration: item.duration,
+              domain: item.domain,
+              consentRequirement: item.consent_requirement,
+            })),
+          )
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     const unsubState = subscribeConsent((next) => {
@@ -39,6 +82,9 @@ export default function CookieConsentBanner() {
       setAdvertisingDraft(next.advertising)
     })
     const unsubModal = subscribeConsentModal(() => {
+      if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+        previousFocusRef.current = document.activeElement
+      }
       const latest = getConsentState()
       setFunctionalDraft(latest.decided ? latest.functional : false)
       setAnalyticsDraft(latest.decided ? latest.analytics : false)
@@ -51,6 +97,15 @@ export default function CookieConsentBanner() {
       unsubModal()
     }
   }, [])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const bannerVisible = (!consent.decided || consent.needsRenewal) && !modalOpen
+    document.documentElement.dataset.consentBanner = bannerVisible ? 'open' : 'closed'
+    return () => {
+      document.documentElement.dataset.consentBanner = 'closed'
+    }
+  }, [consent.decided, consent.needsRenewal, modalOpen])
 
   useEffect(() => {
     if (!modalOpen || typeof document === 'undefined') return
@@ -73,6 +128,24 @@ export default function CookieConsentBanner() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setModalOpen(false)
+        return
+      }
+      if (event.key === 'Tab' && modalRef.current) {
+        const focusables = Array.from(
+          modalRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -83,8 +156,41 @@ export default function CookieConsentBanner() {
       bodyEl.style.overflow = prevBodyOverflow
       bodyEl.style.paddingRight = prevBodyPaddingRight
       pauseSmoothScroll(false)
+      window.setTimeout(() => previousFocusRef.current?.focus?.({ preventScroll: true }), 10)
     }
   }, [modalOpen])
+
+  const groupedCookies = useMemo(() => {
+    const map = new Map<CategoryKey, CookieInventoryRow[]>()
+    for (const cat of CATEGORY_ORDER) map.set(cat, [])
+    for (const row of cookieItems) {
+      const list = map.get(row.category) ?? []
+      list.push(row)
+      map.set(row.category, list)
+    }
+    return map
+  }, [cookieItems])
+
+  const toggleInspectCategory = (cat: CategoryKey) => {
+    setExpandedInspect((prev) => {
+      const next = new Set(prev)
+      if (next.has(cat)) next.delete(cat)
+      else next.add(cat)
+      return next
+    })
+  }
+
+  const openPreferencesModal = () => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      previousFocusRef.current = document.activeElement
+    }
+    const latest = getConsentState()
+    setFunctionalDraft(latest.decided ? latest.functional : false)
+    setAnalyticsDraft(latest.decided ? latest.analytics : false)
+    setAdvertisingDraft(latest.decided ? latest.advertising : false)
+    setSavedNotice('')
+    setModalOpen(true)
+  }
 
   const handleAcceptAll = () => {
     acceptAllConsent()
@@ -115,6 +221,41 @@ export default function CookieConsentBanner() {
   const bannerTitle = consent.needsRenewal && c.renewalTitle ? c.renewalTitle : c.title
   const bannerDescription = consent.needsRenewal && c.renewalDesc ? c.renewalDesc : c.bannerDesc
 
+  const renderCategoryInspector = (cat: CategoryKey) => {
+    const rows = groupedCookies.get(cat) ?? []
+    const isExpanded = expandedInspect.has(cat)
+    if (rows.length === 0) return null
+    return (
+      <div className="ent-consent-inspect-wrap">
+        <button
+          type="button"
+          className="ent-consent-inspect-trigger"
+          aria-expanded={isExpanded}
+          onClick={() => toggleInspectCategory(cat)}
+        >
+          <span>Inspect {rows.length} declared item(s)</span>
+          <ChevronDown size={13} className={isExpanded ? 'open' : ''} aria-hidden="true" />
+        </button>
+        {isExpanded && (
+          <ul className="ent-consent-inspect-list">
+            {rows.map((item) => (
+              <li key={item.name}>
+                <div className="ent-consent-inspect-top">
+                  <code>{item.name}</code>
+                  <span className="mono-text">{item.storageType}</span>
+                </div>
+                <p>{item.purpose}</p>
+                <small>
+                  <strong>Provider:</strong> {item.provider} · <strong>Duration:</strong> {item.duration}
+                </small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )
+  }
+
   return (
     <>
       <AnimatePresence>
@@ -136,9 +277,9 @@ export default function CookieConsentBanner() {
                   <strong>{bannerTitle}</strong>
                 </div>
                 <div className="ent-consent-links">
-                  <Link to={localizePath('/privacy')}>{c.privacyPolicy}</Link>
+                  <Link to={localizePath('/privacy-policy')}>{c.privacyPolicy}</Link>
                   <span aria-hidden="true">·</span>
-                  <Link to={localizePath('/cookies')}>{c.cookiePolicy}</Link>
+                  <Link to={localizePath('/cookie-policy')}>{c.cookiePolicy}</Link>
                 </div>
               </div>
               <p>{bannerDescription}</p>
@@ -157,6 +298,14 @@ export default function CookieConsentBanner() {
                 onClick={handleAcceptAll}
               >
                 {c.acceptAll}
+              </button>
+              <button
+                type="button"
+                className="ent-consent-btn subtle ent-consent-customise-btn"
+                onClick={openPreferencesModal}
+              >
+                <SlidersHorizontal size={12} aria-hidden="true" />
+                {c.customise}
               </button>
             </div>
           </motion.aside>
@@ -179,6 +328,7 @@ export default function CookieConsentBanner() {
             transition={{ duration: 0.2, ease: EASE_UI }}
           >
             <motion.div
+              ref={modalRef}
               className="ent-consent-modal"
               data-lenis-prevent="true"
               onClick={(e) => e.stopPropagation()}
@@ -191,8 +341,9 @@ export default function CookieConsentBanner() {
                 <div>
                   <h2 id={modalTitleId}>{c.modalTitle}</h2>
                   <p className="mono-text ent-consent-version-tag">
-                    {c.policyVersionLabel}: {POLICY_VERSION}
+                    {c.policyVersionLabel}: {activePolicyVer}
                     {consent.updatedAt ? ` · Saved ${new Date(consent.updatedAt).toLocaleDateString()}` : ''}
+                    {consent.expiresAt ? ` · Renews ${new Date(consent.expiresAt).toLocaleDateString()}` : ''}
                   </p>
                 </div>
                 <button
@@ -205,83 +356,97 @@ export default function CookieConsentBanner() {
                 </button>
               </div>
 
-              <p id={modalDescId} className="ent-modal-desc">
-                {c.modalDesc}
-              </p>
+              <div className="ent-modal-scroll-body" data-lenis-prevent="true">
+                <p id={modalDescId} className="ent-modal-desc">
+                  {c.modalDesc}
+                </p>
 
-              <div className="ent-consent-categories">
-                <div className="ent-consent-option locked">
-                  <div>
-                    <strong>A. {c.strictTitle}</strong>
-                    <p>{c.strictDesc}</p>
+                <div className="ent-consent-categories">
+                  <div className="ent-consent-option locked">
+                    <div className="ent-consent-option-main">
+                      <strong>A. {c.strictTitle}</strong>
+                      <p>{c.strictDesc}</p>
+                      {renderCategoryInspector('Strictly Necessary')}
+                    </div>
+                    <span className="ent-always-on mono-text">{c.alwaysActive}</span>
                   </div>
-                  <span className="ent-always-on mono-text">{c.alwaysActive}</span>
+
+                  <div className="ent-consent-option toggle">
+                    <div className="ent-consent-option-main">
+                      <label htmlFor="consent-toggle-functional" className="ent-consent-option-label">
+                        <strong>B. {c.functionalTitle}</strong>
+                      </label>
+                      <p>{c.functionalDesc}</p>
+                      {renderCategoryInspector('Functional')}
+                    </div>
+                    <label className="ent-toggle-wrap" htmlFor="consent-toggle-functional">
+                      <input
+                        id="consent-toggle-functional"
+                        type="checkbox"
+                        checked={functionalDraft}
+                        onChange={(e) => setFunctionalDraft(e.target.checked)}
+                        aria-label={c.functionalTitle}
+                      />
+                      <span className="mono-text ent-toggle-state">
+                        {functionalDraft ? c.statusEnabled : c.statusDisabled}
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="ent-consent-option toggle">
+                    <div className="ent-consent-option-main">
+                      <label htmlFor="consent-toggle-analytics" className="ent-consent-option-label">
+                        <strong>C. {c.analyticsTitle}</strong>
+                      </label>
+                      <p>{c.analyticsDesc}</p>
+                      {renderCategoryInspector('Analytics & Performance')}
+                    </div>
+                    <label className="ent-toggle-wrap" htmlFor="consent-toggle-analytics">
+                      <input
+                        id="consent-toggle-analytics"
+                        type="checkbox"
+                        checked={analyticsDraft}
+                        onChange={(e) => setAnalyticsDraft(e.target.checked)}
+                        aria-label={c.analyticsTitle}
+                      />
+                      <span className="mono-text ent-toggle-state">
+                        {analyticsDraft ? c.statusEnabled : c.statusDisabled}
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="ent-consent-option toggle">
+                    <div className="ent-consent-option-main">
+                      <label htmlFor="consent-toggle-advertising" className="ent-consent-option-label">
+                        <strong>D. {c.advertisingTitle}</strong>
+                      </label>
+                      <p>{c.advertisingDesc}</p>
+                      <p className="ent-consent-none-note">{c.advertisingNoneNote}</p>
+                    </div>
+                    <label className="ent-toggle-wrap" htmlFor="consent-toggle-advertising">
+                      <input
+                        id="consent-toggle-advertising"
+                        type="checkbox"
+                        checked={advertisingDraft}
+                        onChange={(e) => setAdvertisingDraft(e.target.checked)}
+                        aria-label={c.advertisingTitle}
+                      />
+                      <span className="mono-text ent-toggle-state">
+                        {advertisingDraft ? c.statusEnabled : c.statusDisabled}
+                      </span>
+                    </label>
+                  </div>
                 </div>
 
-                <label className="ent-consent-option toggle" htmlFor="consent-toggle-functional">
-                  <div>
-                    <strong>B. {c.functionalTitle}</strong>
-                    <p>{c.functionalDesc}</p>
-                  </div>
-                  <span className="ent-toggle-wrap">
-                    <input
-                      id="consent-toggle-functional"
-                      type="checkbox"
-                      checked={functionalDraft}
-                      onChange={(e) => setFunctionalDraft(e.target.checked)}
-                    />
-                    <span className="mono-text ent-toggle-state">
-                      {functionalDraft ? c.statusEnabled : c.statusDisabled}
-                    </span>
-                  </span>
-                </label>
-
-                <label className="ent-consent-option toggle" htmlFor="consent-toggle-analytics">
-                  <div>
-                    <strong>C. {c.analyticsTitle}</strong>
-                    <p>{c.analyticsDesc}</p>
-                  </div>
-                  <span className="ent-toggle-wrap">
-                    <input
-                      id="consent-toggle-analytics"
-                      type="checkbox"
-                      checked={analyticsDraft}
-                      onChange={(e) => setAnalyticsDraft(e.target.checked)}
-                    />
-                    <span className="mono-text ent-toggle-state">
-                      {analyticsDraft ? c.statusEnabled : c.statusDisabled}
-                    </span>
-                  </span>
-                </label>
-
-                <label className="ent-consent-option toggle" htmlFor="consent-toggle-advertising">
-                  <div>
-                    <strong>D. {c.advertisingTitle}</strong>
-                    <p>{c.advertisingDesc}</p>
-                    <p className="ent-consent-none-note">{c.advertisingNoneNote}</p>
-                  </div>
-                  <span className="ent-toggle-wrap">
-                    <input
-                      id="consent-toggle-advertising"
-                      type="checkbox"
-                      checked={advertisingDraft}
-                      onChange={(e) => setAdvertisingDraft(e.target.checked)}
-                    />
-                    <span className="mono-text ent-toggle-state">
-                      {advertisingDraft ? c.statusEnabled : c.statusDisabled}
-                    </span>
-                  </span>
-                </label>
-              </div>
-
-              <div className="ent-consent-modal-links">
-                <Link to={localizePath('/cookies')} onClick={() => setModalOpen(false)}>
-                  {c.cookiePolicy}
-                </Link>
-                <span aria-hidden="true">·</span>
-                <Link to={localizePath('/privacy')} onClick={() => setModalOpen(false)}>
-                  {c.privacyPolicy}
-                </Link>
+                <div className="ent-consent-modal-links">
+                  <Link to={localizePath('/cookie-policy')} onClick={() => setModalOpen(false)}>
+                    {c.cookiePolicy}
+                  </Link>
+                  <span aria-hidden="true">·</span>
+                  <Link to={localizePath('/privacy-policy')} onClick={() => setModalOpen(false)}>
+                    {c.privacyPolicy}
+                  </Link>
+                </div>
               </div>
 
               {savedNotice && (
