@@ -91,18 +91,18 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
     description:
       'Verified co-founders and engineering authors contributing technical perspectives and architectural guides at Zentaro Technologies.',
   },
-  '/privacy': {
+  '/privacy-policy': {
     title: 'Privacy Policy | Zentaro Technologies',
     description:
       'How Zentaro Technologies handles project enquiry submissions, strictly necessary storage, optional preferences and analytics, and data subject rights.',
   },
-  '/cookies': {
+  '/cookie-policy': {
     title: 'Cookie Policy | Zentaro Technologies',
     description:
       'Detailed cookie and browser storage inventory, consent categories, retention periods, and preference management controls for Zentaro Technologies.',
   },
-  '/terms': {
-    title: 'Terms & Conditions | Zentaro Technologies',
+  '/terms-and-conditions': {
+    title: 'Website Terms of Use & Conditions | Zentaro Technologies',
     description:
       'Website terms of use, intellectual property notice, working concept disclaimers, enquiry terms, and liability limitations for Zentaro Technologies.',
   },
@@ -931,7 +931,9 @@ export function createApp() {
       `- [Home](${baseUrl}/)`,
       `- [Authors Directory](${baseUrl}/authors)`,
       `- [Careers & Partnerships](${baseUrl}/careers)`,
-      `- [Privacy Policy](${baseUrl}/privacy)`,
+      `- [Privacy Policy](${baseUrl}/privacy-policy)`,
+      `- [Cookie Policy](${baseUrl}/cookie-policy)`,
+      `- [Website Terms of Use](${baseUrl}/terms-and-conditions)`,
       `- [XML Sitemap](${baseUrl}/sitemap.xml)`,
     ].join('\n')
 
@@ -971,9 +973,9 @@ export function createApp() {
         priority: '0.9',
       })),
       { loc: `${baseUrl}/careers`, changefreq: 'monthly', priority: '0.6' },
-      { loc: `${baseUrl}/privacy`, changefreq: 'yearly', priority: '0.4' },
-      { loc: `${baseUrl}/cookies`, changefreq: 'yearly', priority: '0.4' },
-      { loc: `${baseUrl}/terms`, changefreq: 'yearly', priority: '0.4' },
+      { loc: `${baseUrl}/privacy-policy`, changefreq: 'yearly', priority: '0.4' },
+      { loc: `${baseUrl}/cookie-policy`, changefreq: 'yearly', priority: '0.4' },
+      { loc: `${baseUrl}/terms-and-conditions`, changefreq: 'yearly', priority: '0.4' },
     ]
 
     const publishedArticles = db
@@ -1015,6 +1017,29 @@ export function createApp() {
   app.use('/api/auth', authRoutes)
   app.use('/api', publicRoutes)
   app.use('/api/admin', adminRoutes)
+
+  // Permanent 301 redirects from legacy policy URLs to canonical paths
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next()
+      return
+    }
+    const match = req.path.match(/^\/(?:(en|si|ta|ja|zh|ko|es|no|it|de|nl|hi)\/)?(privacy|cookies|terms)\/?$/)
+    if (!match) {
+      next()
+      return
+    }
+    const localePrefix = match[1] ? `/${match[1]}` : ''
+    const targetSlug =
+      match[2] === 'privacy'
+        ? '/privacy-policy'
+        : match[2] === 'cookies'
+          ? '/cookie-policy'
+          : '/terms-and-conditions'
+    const qsIndex = req.originalUrl.indexOf('?')
+    const querySuffix = qsIndex >= 0 ? req.originalUrl.slice(qsIndex) : ''
+    res.redirect(301, `${localePrefix}${targetSlug}${querySuffix}`)
+  })
 
   app.use(
     '/uploads',
