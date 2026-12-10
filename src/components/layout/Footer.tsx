@@ -183,9 +183,9 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
           </div>
 
           <div className="ent-footer-legal">
-            <Link to={localizePath('/privacy')}>{ui.footer.privacy}</Link>
-            <Link to={localizePath('/cookies')}>{ui.footer.cookies ?? 'Cookie Policy'}</Link>
-            <Link to={localizePath('/terms')}>{ui.footer.terms}</Link>
+            <Link to={localizePath('/privacy-policy')}>{ui.footer.privacy}</Link>
+            <Link to={localizePath('/cookie-policy')}>{ui.footer.cookies ?? 'Cookie Policy'}</Link>
+            <Link to={localizePath('/terms-and-conditions')}>{ui.footer.terms}</Link>
             <button type="button" onClick={openConsentPreferences}>
               {ui.footer.cookiePreferences}
             </button>
