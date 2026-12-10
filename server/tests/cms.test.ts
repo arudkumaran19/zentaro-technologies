@@ -400,12 +400,13 @@ test('Privacy requests and minimal non-PII consent audit endpoints work securely
   })
   assert.equal(auditRes.status, 202)
 
-  // Sitemap lists /cookies and /privacy
+  // Sitemap lists canonical /cookie-policy, /privacy-policy, /terms-and-conditions
   const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`)
   assert.equal(sitemapRes.status, 200)
   const sitemapXml = await sitemapRes.text()
-  assert.ok(sitemapXml.includes('/cookies'))
-  assert.ok(sitemapXml.includes('/privacy'))
+  assert.ok(sitemapXml.includes('/cookie-policy'))
+  assert.ok(sitemapXml.includes('/privacy-policy'))
+  assert.ok(sitemapXml.includes('/terms-and-conditions'))
 })
 
 test('CMS RBAC blocks non-privileged roles and restricts admin-only operations', async () => {
@@ -1166,4 +1167,180 @@ test('Insights search matches brand queries, topics/tags, and author/role querie
   assert.equal(roleRes.status, 200)
   const roleBody = (await roleRes.json()) as { articles: Array<{ slug: string; author_name: string }> }
   assert.ok(roleBody.articles.some((a) => a.slug === 'seo-aeo-and-geo-engineering-enterprise-discoverability'))
+})
+
+test('Policy CMS governance, 301 redirects, cookie inventory CRUD, contactNumber & triage APIs', async () => {
+  // 1. Legacy routes issue 301 permanent redirects to canonical paths
+  for (const [legacy, target] of [
+    ['/privacy', '/privacy-policy'],
+    ['/cookies', '/cookie-policy'],
+    ['/terms', '/terms-and-conditions'],
+    ['/si/privacy', '/si/privacy-policy'],
+  ]) {
+    const redir = await fetch(`${baseUrl}${legacy}`, { redirect: 'manual' })
+    assert.equal(redir.status, 301)
+    assert.equal(redir.headers.get('location'), target)
+  }
+
+  // 2. Public consent-config & policies work without authentication
+  const cfgRes = await fetch(`${baseUrl}/api/consent-config`)
+  assert.equal(cfgRes.status, 200)
+  const cfg = (await cfgRes.json()) as { policyVersion: string; consentRenewalDays: number; cookieInventory: unknown[] }
+  assert.equal(cfg.policyVersion, '2026-12-10')
+  assert.equal(cfg.consentRenewalDays, 180)
+  assert.ok(Array.isArray(cfg.cookieInventory) && cfg.cookieInventory.length >= 8)
+
+  // 3. Project enquiry persists optional contactNumber
+  const enqRes = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Nadia Perera',
+      email: 'nadia@example-client.lk',
+      company: 'Lanka Digital Holdings',
+      service: 'AI & Intelligent Systems',
+      preferredContact: 'Discovery video call',
+      contactNumber: '+94 77 555 0199',
+      description: 'Looking to review custom document workflow architecture and AI search safety.',
+      submittedAfterMs: 3200,
+    }),
+  })
+  assert.equal(enqRes.status, 201)
+  const enqCreated = (await enqRes.json()) as { id: number }
+
+  // Fresh admin session login (earlier session-timeout test expired older sessions)
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(loginRes.status, 200)
+  const adminSess = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+  assert.ok(adminSess)
+
+  // Verify enquiry contains contact_number then delete cleanup
+  const adminEnqRes = await fetch(`${baseUrl}/api/admin/enquiries`, { headers: { Cookie: adminSess } })
+  assert.equal(adminEnqRes.status, 200)
+  const adminEnqData = (await adminEnqRes.json()) as {
+    enquiries: Array<{ id: number; contact_number: string }>
+  }
+  const foundEnq = adminEnqData.enquiries.find((e) => e.id === enqCreated.id)
+  assert.ok(foundEnq)
+  assert.equal(foundEnq.contact_number, '+94 77 555 0199')
+
+  const delEnq = await fetch(`${baseUrl}/api/admin/enquiries/${enqCreated.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(delEnq.status, 200)
+
+  // 4. Policy CMS draft isolation -> preview -> publish + revision log
+  const polListRes = await fetch(`${baseUrl}/api/admin/policies`, { headers: { Cookie: adminSess } })
+  assert.equal(polListRes.status, 200)
+  const polList = (await polListRes.json()) as {
+    policies: Array<{ slug: string; title: string; version: string; draftSections: unknown[] }>
+  }
+  const termsPol = polList.policies.find((p) => p.slug === 'terms-and-conditions')
+  assert.ok(termsPol)
+
+  const saveDraftRes = await fetch(`${baseUrl}/api/admin/policies/terms-and-conditions`, {
+    method: 'PUT',
+    headers: { Cookie: adminSess, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: termsPol.title,
+      version: '2026-12-10-r2',
+      effectiveDate: '2026-12-10',
+      lastUpdatedDate: '2026-12-10',
+      summaryNotice: 'Updated CMS draft notice for test verification.',
+      sections: termsPol.draftSections,
+    }),
+  })
+  assert.equal(saveDraftRes.status, 200)
+
+  // Unauthenticated visitor asking ?preview=1 MUST still see published version
+  const unauthPreview = await fetch(`${baseUrl}/api/policies/terms-and-conditions?preview=1`)
+  assert.equal(unauthPreview.status, 200)
+  const unauthBody = (await unauthPreview.json()) as { policy: { version: string; isPreview: boolean } }
+  assert.equal(unauthBody.policy.version, '2026-12-10')
+  assert.equal(unauthBody.policy.isPreview, false)
+
+  // Authenticated admin asking ?preview=1 sees unpublished draft
+  const authPreview = await fetch(`${baseUrl}/api/policies/terms-and-conditions?preview=1`, {
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(authPreview.status, 200)
+  const authPreviewBody = (await authPreview.json()) as { policy: { version: string; isPreview: boolean } }
+  assert.equal(authPreviewBody.policy.version, '2026-12-10-r2')
+  assert.equal(authPreviewBody.policy.isPreview, true)
+
+  // Publish and check revision history
+  const pubRes = await fetch(`${baseUrl}/api/admin/policies/terms-and-conditions/publish`, {
+    method: 'POST',
+    headers: { Cookie: adminSess, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ changeNote: 'Automated test publish check' }),
+  })
+  assert.equal(pubRes.status, 200)
+
+  const revRes = await fetch(`${baseUrl}/api/admin/policies/terms-and-conditions/revisions`, {
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(revRes.status, 200)
+  const revData = (await revRes.json()) as { revisions: Array<{ version: string }> }
+  assert.ok(revData.revisions.some((r) => r.version === '2026-12-10-r2'))
+
+  // 5. Cookie inventory CRUD
+  const addCookieRes = await fetch(`${baseUrl}/api/admin/cookie-inventory`, {
+    method: 'POST',
+    headers: { Cookie: adminSess, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'zentaro_test_flag',
+      provider: 'Zentaro Technologies (Test)',
+      purpose: 'Temporary test verification storage key',
+      category: 'Functional',
+      storageType: 'Browser localStorage',
+      duration: 'Session',
+      domain: 'First-party site origin',
+      consentRequirement: 'Opt-in Functional consent required',
+      isFirstParty: true,
+      isPersistent: false,
+      isActive: true,
+      sortOrder: 99,
+    }),
+  })
+  assert.equal(addCookieRes.status, 201)
+  const addCookieBody = (await addCookieRes.json()) as { item: { id: number } }
+
+  const delCookieRes = await fetch(`${baseUrl}/api/admin/cookie-inventory/${addCookieBody.item.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(delCookieRes.status, 200)
+
+  // 6. Privacy request triage status & delete
+  const prSubmit = await fetch(`${baseUrl}/api/privacy-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      requestType: 'access',
+      name: 'Kasun Silva',
+      email: 'kasun@example.lk',
+      details: 'Requesting copy of any stored project enquiry metadata under PDPA review.',
+      submittedAfterMs: 2800,
+    }),
+  })
+  assert.equal(prSubmit.status, 201)
+  const prCreated = (await prSubmit.json()) as { id: number }
+
+  const patchPr = await fetch(`${baseUrl}/api/admin/privacy-requests/${prCreated.id}`, {
+    method: 'PATCH',
+    headers: { Cookie: adminSess, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'completed' }),
+  })
+  assert.equal(patchPr.status, 200)
+
+  const delPr = await fetch(`${baseUrl}/api/admin/privacy-requests/${prCreated.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(delPr.status, 200)
 })
