@@ -357,6 +357,7 @@ export default function HomePage({
       budget: String(data.get('budget') ?? '').trim(),
       timeline: String(data.get('timeline') ?? '').trim(),
       preferredContact: String(data.get('preferredContact') ?? '').trim(),
+      contactNumber: String(data.get('contactNumber') ?? '').trim(),
       description: String(data.get('description') ?? '').trim(),
       hp_company_ref: String(data.get('hp_company_ref') ?? '').trim(),
       submittedAfterMs: Math.max(0, Date.now() - formLoadedAtRef.current),
@@ -1533,9 +1534,10 @@ export default function HomePage({
                   </div>
 
                   <div className="ent-form-row">
-                    <label>
+                    <label htmlFor="enquiry-name">
                       {ui.contactSection.labels.name}
                       <input
+                        id="enquiry-name"
                         name="name"
                         autoComplete="name"
                         placeholder={ui.contactSection.placeholders.name}
@@ -1543,13 +1545,19 @@ export default function HomePage({
                         minLength={2}
                         maxLength={120}
                         aria-invalid={Boolean(fieldErrors.name)}
+                        aria-describedby={fieldErrors.name ? 'enquiry-name-error' : undefined}
                         onChange={() => fieldErrors.name && setFieldErrors((p) => ({ ...p, name: undefined }))}
                       />
-                      {fieldErrors.name && <span className="ent-field-error">{fieldErrors.name}</span>}
+                      {fieldErrors.name && (
+                        <span id="enquiry-name-error" className="ent-field-error">
+                          {fieldErrors.name}
+                        </span>
+                      )}
                     </label>
-                    <label>
+                    <label htmlFor="enquiry-email">
                       {ui.contactSection.labels.email}
                       <input
+                        id="enquiry-email"
                         name="email"
                         type="email"
                         autoComplete="email"
@@ -1557,16 +1565,31 @@ export default function HomePage({
                         required
                         maxLength={160}
                         aria-invalid={Boolean(fieldErrors.email)}
+                        aria-describedby={[
+                          'enquiry-email-helper',
+                          fieldErrors.email ? 'enquiry-email-error' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
                         onChange={() => fieldErrors.email && setFieldErrors((p) => ({ ...p, email: undefined }))}
                       />
-                      {fieldErrors.email && <span className="ent-field-error">{fieldErrors.email}</span>}
+                      <span id="enquiry-email-helper" className="ent-field-helper">
+                        {ui.contactSection.helpers?.email ??
+                          'Used solely to respond to your enquiry. Never subscribed to marketing lists.'}
+                      </span>
+                      {fieldErrors.email && (
+                        <span id="enquiry-email-error" className="ent-field-error">
+                          {fieldErrors.email}
+                        </span>
+                      )}
                     </label>
                   </div>
 
                   <div className="ent-form-row">
-                    <label>
+                    <label htmlFor="enquiry-company">
                       {ui.contactSection.labels.company}
                       <input
+                        id="enquiry-company"
                         name="company"
                         autoComplete="organization"
                         placeholder={ui.contactSection.placeholders.company}
@@ -1574,16 +1597,22 @@ export default function HomePage({
                         minLength={2}
                         maxLength={160}
                         aria-invalid={Boolean(fieldErrors.company)}
+                        aria-describedby={fieldErrors.company ? 'enquiry-company-error' : undefined}
                         onChange={() => fieldErrors.company && setFieldErrors((p) => ({ ...p, company: undefined }))}
                       />
-                      {fieldErrors.company && <span className="ent-field-error">{fieldErrors.company}</span>}
+                      {fieldErrors.company && (
+                        <span id="enquiry-company-error" className="ent-field-error">
+                          {fieldErrors.company}
+                        </span>
+                      )}
                     </label>
-                    <label>
+                    <label htmlFor="enquiry-website">
                       <span>
                         {ui.contactSection.labels.website}{' '}
                         <span className="ent-optional">{ui.common.optional}</span>
                       </span>
                       <input
+                        id="enquiry-website"
                         name="companyWebsite"
                         type="url"
                         autoComplete="url"
@@ -1594,12 +1623,12 @@ export default function HomePage({
                   </div>
 
                   <div className="ent-form-row">
-                    <label>
+                    <label htmlFor="enquiry-industry">
                       <span>
                         {ui.contactSection.labels.industry}{' '}
                         <span className="ent-optional">{ui.common.optional}</span>
                       </span>
-                      <select name="industry" defaultValue="">
+                      <select id="enquiry-industry" name="industry" defaultValue="">
                         <option value="">{ui.contactSection.selects.industryDefault}</option>
                         {industries.map((ind) => (
                           <option key={ind.id} value={ind.title}>
@@ -1609,13 +1638,15 @@ export default function HomePage({
                         <option value="Other">{ui.contactSection.selects.otherIndustry}</option>
                       </select>
                     </label>
-                    <label>
+                    <label htmlFor="enquiry-service">
                       {ui.contactSection.labels.service}
                       <select
+                        id="enquiry-service"
                         name="service"
                         required
                         value={selectedService}
                         aria-invalid={Boolean(fieldErrors.service)}
+                        aria-describedby={fieldErrors.service ? 'enquiry-service-error' : undefined}
                         onChange={(event) => {
                           setSelectedService(event.currentTarget.value)
                           if (fieldErrors.service) setFieldErrors((p) => ({ ...p, service: undefined }))
@@ -1630,17 +1661,21 @@ export default function HomePage({
                           </option>
                         ))}
                       </select>
-                      {fieldErrors.service && <span className="ent-field-error">{fieldErrors.service}</span>}
+                      {fieldErrors.service && (
+                        <span id="enquiry-service-error" className="ent-field-error">
+                          {fieldErrors.service}
+                        </span>
+                      )}
                     </label>
                   </div>
 
                   <div className="ent-form-row">
-                    <label>
+                    <label htmlFor="enquiry-budget">
                       <span>
                         {ui.contactSection.labels.budget}{' '}
                         <span className="ent-optional">{ui.common.optional}</span>
                       </span>
-                      <select name="budget" defaultValue="">
+                      <select id="enquiry-budget" name="budget" defaultValue="">
                         <option value="">{ui.contactSection.selects.notDecided}</option>
                         <option value="Below LKR 350,000">{ui.contactSection.selects.budgetBelow350}</option>
                         <option value="LKR 350,000–1,650,000">{ui.contactSection.selects.budget350to1650}</option>
@@ -1649,12 +1684,12 @@ export default function HomePage({
                         <option value="Prefer to discuss">{ui.contactSection.selects.preferDiscuss}</option>
                       </select>
                     </label>
-                    <label>
+                    <label htmlFor="enquiry-timeline">
                       <span>
                         {ui.contactSection.labels.timeline}{' '}
                         <span className="ent-optional">{ui.common.optional}</span>
                       </span>
-                      <select name="timeline" defaultValue="">
+                      <select id="enquiry-timeline" name="timeline" defaultValue="">
                         <option value="">{ui.contactSection.selects.notDecided}</option>
                         <option value="Immediately">{ui.contactSection.selects.timelineImmediate}</option>
                         <option value="Within 1 month">{ui.contactSection.selects.timeline1Month}</option>
@@ -1665,25 +1700,49 @@ export default function HomePage({
                     </label>
                   </div>
 
-                  <label>
-                    <span>
-                      {ui.contactSection.labels.preferredContact}{' '}
-                      <span className="ent-optional">{ui.common.optional}</span>
-                    </span>
-                    <select name="preferredContact" defaultValue="">
-                      <option value="">{ui.contactSection.selects.contactEmailDefault}</option>
-                      <option value="Email">{ui.contactSection.selects.contactEmail}</option>
-                      <option value="Discovery video call">{ui.contactSection.selects.contactCall}</option>
-                      <option value="Either email or call">{ui.contactSection.selects.contactEither}</option>
-                    </select>
-                  </label>
+                  <div className="ent-form-row">
+                    <label htmlFor="enquiry-preferred-contact">
+                      <span>
+                        {ui.contactSection.labels.preferredContact}{' '}
+                        <span className="ent-optional">{ui.common.optional}</span>
+                      </span>
+                      <select id="enquiry-preferred-contact" name="preferredContact" defaultValue="">
+                        <option value="">{ui.contactSection.selects.contactEmailDefault}</option>
+                        <option value="Email">{ui.contactSection.selects.contactEmail}</option>
+                        <option value="Discovery video call">{ui.contactSection.selects.contactCall}</option>
+                        <option value="Either email or call">{ui.contactSection.selects.contactEither}</option>
+                      </select>
+                    </label>
+                    <label htmlFor="enquiry-contact-number">
+                      <span>
+                        {ui.contactSection.labels.contactNumber ?? 'Contact number'}{' '}
+                        <span className="ent-optional">{ui.common.optional}</span>
+                      </span>
+                      <input
+                        id="enquiry-contact-number"
+                        name="contactNumber"
+                        type="tel"
+                        autoComplete="tel"
+                        maxLength={40}
+                        aria-describedby="enquiry-contact-number-helper"
+                        placeholder={
+                          ui.contactSection.placeholders.contactNumber ?? '+94 ... or international number'
+                        }
+                      />
+                      <span id="enquiry-contact-number-helper" className="ent-field-helper">
+                        {ui.contactSection.helpers?.contactNumber ??
+                          'Provided only if you prefer a phone or WhatsApp follow-up.'}
+                      </span>
+                    </label>
+                  </div>
 
-                  <label>
+                  <label htmlFor="enquiry-description">
                     <span className="ent-label-split">
                       <span>{ui.contactSection.labels.description}</span>
                       <span className="ent-char-count mono-text">{descLength}/4000</span>
                     </span>
                     <textarea
+                      id="enquiry-description"
                       name="description"
                       placeholder={ui.contactSection.placeholders.description}
                       required
@@ -1691,12 +1750,26 @@ export default function HomePage({
                       maxLength={4000}
                       rows={4}
                       aria-invalid={Boolean(fieldErrors.description)}
+                      aria-describedby={[
+                        'enquiry-description-helper',
+                        fieldErrors.description ? 'enquiry-description-error' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       onChange={(e) => {
                         setDescLength(e.currentTarget.value.length)
                         if (fieldErrors.description) setFieldErrors((p) => ({ ...p, description: undefined }))
                       }}
                     />
-                    {fieldErrors.description && <span className="ent-field-error">{fieldErrors.description}</span>}
+                    <span id="enquiry-description-helper" className="ent-field-helper">
+                      {ui.contactSection.helpers?.description ??
+                        'Include context, goals, or constraints. Do not enter passwords or sensitive credentials.'}
+                    </span>
+                    {fieldErrors.description && (
+                      <span id="enquiry-description-error" className="ent-field-error">
+                        {fieldErrors.description}
+                      </span>
+                    )}
                   </label>
 
                   <button
@@ -1721,7 +1794,7 @@ export default function HomePage({
 
                   <small className="ent-form-privacy">
                     {ui.contactSection.privacyNotePre}
-                    <Link to={localizePath('/privacy')}>{ui.contactSection.privacyLink}</Link>
+                    <Link to={localizePath('/privacy-policy')}>{ui.contactSection.privacyLink}</Link>.{' '}
                     {ui.contactSection.privacyNotePost}
                   </small>
                 </form>
