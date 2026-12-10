@@ -437,6 +437,116 @@ export interface AuthorPayload {
   website_url: string
 }
 
+export interface LegalPolicySection {
+  id: string
+  heading: string
+  paragraphs: string[]
+  bullets?: string[]
+  ctaTarget?: 'preferences' | 'privacy-form' | 'cookies-page'
+}
+
+export interface CookieInventoryApiItem {
+  id: number
+  name: string
+  provider: string
+  purpose: string
+  category: 'Strictly Necessary' | 'Functional' | 'Analytics & Performance' | 'Advertising & Targeting'
+  storage_type: string
+  duration: string
+  domain: string
+  consent_requirement: string
+  is_first_party: number
+  is_persistent: number
+  is_active: number
+  sort_order: number
+  updated_by?: string
+  updated_at?: string
+}
+
+export interface PublicLegalPolicy {
+  slug: string
+  title: string
+  version: string
+  effectiveDate: string
+  lastUpdatedDate: string
+  status: string
+  isPreview: boolean
+  summaryNotice: string
+  sections: LegalPolicySection[]
+  publishedAt: string
+  updatedAt: string
+}
+
+export interface AdminLegalPolicy {
+  id: number
+  slug: string
+  title: string
+  version: string
+  effectiveDate: string
+  lastUpdatedDate: string
+  status: string
+  summaryNotice: string
+  publishedSections: LegalPolicySection[]
+  draftTitle: string
+  draftVersion: string
+  draftEffectiveDate: string
+  draftLastUpdatedDate: string
+  draftSummaryNotice: string
+  draftSections: LegalPolicySection[]
+  hasUnpublishedDraft: boolean
+  updatedBy: string
+  publishedAt: string
+  updatedAt: string
+}
+
+export interface LegalPolicyRevision {
+  id: number
+  policy_slug: string
+  version: string
+  title: string
+  effective_date: string
+  last_updated_date: string
+  summary_notice: string
+  change_note: string
+  published_by: string
+  created_at: string
+}
+
+export interface ConsentConfigResponse {
+  policyVersion: string
+  lastUpdatedDate: string
+  consentRenewalDays: number
+  cookieInventory: CookieInventoryApiItem[]
+}
+
+export interface AdminEnquiryRow {
+  id: number
+  name: string
+  email: string
+  company: string
+  company_website: string
+  industry: string
+  service: string
+  budget: string
+  timeline: string
+  preferred_contact: string
+  contact_number: string
+  description: string
+  created_at: string
+}
+
+export interface AdminPrivacyRequestRow {
+  id: number
+  request_type: string
+  name: string
+  email: string
+  company: string
+  jurisdiction: string
+  details: string
+  status: 'open' | 'in_review' | 'completed' | 'declined'
+  created_at: string
+}
+
 export class ApiError extends Error {
   status: number
 
@@ -516,6 +626,21 @@ export const cmsApi = {
 
   getTags() {
     return requestJson<{ tags: CmsTag[] }>('/api/tags')
+  },
+
+  getPublicPolicies() {
+    return requestJson<{ policies: Array<Record<string, unknown>> }>('/api/policies')
+  },
+
+  getPublicPolicy(slug: string, preview = false) {
+    const suffix = preview ? '?preview=1' : ''
+    return requestJson<{ policy: PublicLegalPolicy; cookieInventory?: CookieInventoryApiItem[] }>(
+      `/api/policies/${encodeURIComponent(slug)}${suffix}`,
+    )
+  },
+
+  getConsentConfig() {
+    return requestJson<ConsentConfigResponse>('/api/consent-config')
   },
 
   getMe() {
@@ -713,6 +838,125 @@ export const cmsApi = {
     return requestJson<{ id: number; reference: string; message: string }>('/api/privacy-requests', {
       method: 'POST',
       body: JSON.stringify(payload),
+    })
+  },
+
+  adminGetEnquiries() {
+    return requestJson<{ enquiries: AdminEnquiryRow[] }>('/api/admin/enquiries')
+  },
+
+  adminDeleteEnquiry(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/enquiries/${id}`, { method: 'DELETE' })
+  },
+
+  adminGetPrivacyRequests() {
+    return requestJson<{ privacyRequests: AdminPrivacyRequestRow[] }>('/api/admin/privacy-requests')
+  },
+
+  adminUpdatePrivacyRequest(id: number, status: AdminPrivacyRequestRow['status']) {
+    return requestJson<{ ok: boolean; id: number; status: AdminPrivacyRequestRow['status'] }>(
+      `/api/admin/privacy-requests/${id}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    )
+  },
+
+  adminDeletePrivacyRequest(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/privacy-requests/${id}`, { method: 'DELETE' })
+  },
+
+  adminGetPolicies() {
+    return requestJson<{ policies: AdminLegalPolicy[] }>('/api/admin/policies')
+  },
+
+  adminGetPolicyRevisions(slug: string) {
+    return requestJson<{ revisions: LegalPolicyRevision[] }>(
+      `/api/admin/policies/${encodeURIComponent(slug)}/revisions`,
+    )
+  },
+
+  adminUpdatePolicy(
+    slug: string,
+    payload: {
+      title: string
+      version: string
+      effectiveDate: string
+      lastUpdatedDate: string
+      summaryNotice: string
+      sections: LegalPolicySection[]
+    },
+  ) {
+    return requestJson<{ ok: boolean; slug: string; hasUnpublishedDraft: boolean }>(
+      `/api/admin/policies/${encodeURIComponent(slug)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+    )
+  },
+
+  adminPublishPolicy(slug: string, changeNote?: string) {
+    return requestJson<{ ok: boolean; slug: string; version: string }>(
+      `/api/admin/policies/${encodeURIComponent(slug)}/publish`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ changeNote: changeNote || 'Published policy update' }),
+      },
+    )
+  },
+
+  adminGetCookieInventory() {
+    return requestJson<{ items: CookieInventoryApiItem[] }>('/api/admin/cookie-inventory')
+  },
+
+  adminCreateCookieItem(payload: {
+    name: string
+    provider: string
+    purpose: string
+    category: CookieInventoryApiItem['category']
+    storageType: string
+    duration: string
+    domain?: string
+    consentRequirement: string
+    isFirstParty: boolean
+    isPersistent: boolean
+    isActive: boolean
+    sortOrder: number
+  }) {
+    return requestJson<{ item: CookieInventoryApiItem }>('/api/admin/cookie-inventory', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminUpdateCookieItem(
+    id: number,
+    payload: {
+      name: string
+      provider: string
+      purpose: string
+      category: CookieInventoryApiItem['category']
+      storageType: string
+      duration: string
+      domain?: string
+      consentRequirement: string
+      isFirstParty: boolean
+      isPersistent: boolean
+      isActive: boolean
+      sortOrder: number
+    },
+  ) {
+    return requestJson<{ item: CookieInventoryApiItem }>(`/api/admin/cookie-inventory/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminDeleteCookieItem(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/cookie-inventory/${id}`, {
+      method: 'DELETE',
     })
   },
 }
