@@ -240,14 +240,21 @@ export const enBundle: TranslationBundle = {
         budget: 'Project budget',
         timeline: 'Expected timeline',
         preferredContact: 'Preferred contact method',
-        description: 'Project description',
+        contactNumber: 'Contact number',
+        description: 'Project overview',
       },
       placeholders: {
         name: 'Full name',
         email: 'you@company.com',
         company: 'Your organisation',
         website: 'https://yourcompany.com',
+        contactNumber: '+94 ... or international number',
         description: 'What is happening today, and what would you like to change? (min 15 characters)',
+      },
+      helpers: {
+        email: 'Used solely to respond to your enquiry. Never subscribed to marketing lists.',
+        contactNumber: 'Provided only if you prefer a phone or WhatsApp follow-up.',
+        description: 'Include context, goals, or constraints. Do not enter passwords or sensitive credentials.',
       },
       selects: {
         industryDefault: 'Select industry sector',
@@ -271,9 +278,10 @@ export const enBundle: TranslationBundle = {
       },
       submitIdle: 'Send enquiry',
       submitBusy: 'Sending enquiry...',
-      privacyNotePre: 'Protected by server-side validation, spam checks, and rate limiting. Review our ',
+      privacyNotePre:
+        'By submitting this form, you acknowledge that Zentaro Technologies will use the information provided to respond to your enquiry in accordance with our ',
       privacyLink: 'Privacy Policy',
-      privacyNotePost: '.',
+      privacyNotePost: ' Protected by server-side validation, spam checks, and rate limiting.',
       validation: {
         nameMin: 'Please enter your full name (at least 2 characters).',
         emailInvalid: 'Please enter a valid business email address.',
@@ -541,36 +549,36 @@ export const enBundle: TranslationBundle = {
     },
     cookie: {
       regionAria: 'Cookie consent notice',
-      title: 'Cookie Preferences',
-      renewalTitle: 'Updated Cookie Notice',
+      title: 'Cookie & Privacy Preferences',
+      renewalTitle: 'Updated Cookie Policy',
       bannerDesc:
-        'Essential storage runs security. Optional preferences and privacy analytics stay off unless accepted.',
+        'Essential storage supports security and consent records. Optional analytics and preferences remain off until you choose.',
       renewalDesc:
-        'Our cookie categories and privacy controls have been updated (Policy Version 2026-11-27). Please confirm or update your preferences below.',
+        'Our Cookie Policy and consent controls were updated (Policy Version 2026-12-10). Please confirm or update your preferences.',
       privacyPolicy: 'Privacy Policy',
       cookiePolicy: 'Cookie Policy',
-      customise: 'Customise',
+      customise: 'Customize Preferences',
       rejectNonEssential: 'Reject Non-Essential',
       acceptAll: 'Accept All',
       modalTitle: 'Cookie Preference Centre',
       closeAria: 'Close cookie preferences',
       modalDesc:
-        'Manage how Zentaro Technologies uses cookies and browser storage. Strictly necessary mechanisms stay active for security and consent recording, while optional categories stay off unless enabled by you.',
+        'Review each category below and choose whether optional storage may run. Strictly necessary items remain active for core security and preference saving.',
       strictTitle: 'Strictly Necessary Cookies',
       strictDesc:
-        'Essential for recording your consent status (zentaro_consent_v1) and authenticating authorised CMS editors via HttpOnly sessions (zentaro_session). Cannot be switched off.',
+        'Essential for recording your consent choice (zentaro_consent_v1) and authenticating authorised internal CMS editors via HttpOnly sessions (zentaro_session). Cannot be disabled.',
       alwaysActive: 'ALWAYS ACTIVE',
       functionalTitle: 'Functional Cookies & Preferences',
       functionalDesc:
-        'Remembers your chosen interface language (zentaro_locale_v1) across visits on non-prefixed URLs. Turning this off clears stored language preferences while URL language routes keep working.',
+        'Remembers your chosen interface language (zentaro_locale_v1) across visits on non-prefixed URLs. Disabling clears stored language preferences while URL routing continues normally.',
       analyticsTitle: 'Analytics & Performance Cookies',
       analyticsDesc:
-        'Allows privacy-focused, non-PII first-party engagement events (/api/analytics) and, when configured, Consent-Mode-gated Google Analytics 4 or cookieless Plausible measurement.',
+        'Permits privacy-masked first-party engagement telemetry (/api/analytics/batch, zentaro_vid_v1, zentaro_sid_v1) and, where configured, Consent-Mode-gated GA4, Plausible, or Clarity.',
       advertisingTitle: 'Advertising & Targeting Cookies',
       advertisingDesc:
-        'Reserved for advertising measurement or remarketing only if future marketing campaigns are introduced.',
+        'Reserved solely if advertising or remarketing tags are introduced in future.',
       advertisingNoneNote:
-        'Currently unused: zero advertising, remarketing, Meta Pixel, or ad-targeting tags exist in this website.',
+        'Currently inactive: zero advertising, remarketing, Meta Pixel, or ad-targeting tags exist in this codebase.',
       savePreferences: 'Save My Preferences',
       savedNotice: 'Preferences saved.',
       statusEnabled: 'Enabled',
