@@ -15,7 +15,8 @@ import {
 import { createRateLimiter, isPrivilegedCmsRole, resolveSessionUser } from '../middleware.ts'
 
 const router = Router()
-const enquiryLimiter = createRateLimiter(8, 15 * 60 * 1000)
+const enquiryLimiter = createRateLimiter(12, 15 * 60 * 1000)
+const privacyRequestLimiter = createRateLimiter(12, 15 * 60 * 1000)
 const analyticsLimiter = createRateLimiter(240, 60 * 1000)
 
 function sanitizePlainField(input: string): string {
@@ -434,6 +435,7 @@ const enquirySchema = z.object({
   budget: z.string().trim().max(120).optional().default(''),
   timeline: z.string().trim().max(120).optional().default(''),
   preferredContact: z.string().trim().max(80).optional().default(''),
+  contactNumber: z.string().trim().max(40).optional().default(''),
   description: z
     .string()
     .trim()
@@ -483,6 +485,7 @@ router.post('/enquiries', enquiryLimiter, (req, res) => {
   const cleanBudget = sanitizePlainField(d.budget)
   const cleanTimeline = sanitizePlainField(d.timeline)
   const cleanPreferredContact = sanitizePlainField(d.preferredContact)
+  const cleanContactNumber = sanitizePlainField(d.contactNumber)
   const cleanDescription = d.description
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/[<>]/g, '')
@@ -510,8 +513,8 @@ router.post('/enquiries', enquiryLimiter, (req, res) => {
 
   const result = db
     .prepare(
-      `INSERT INTO enquiries (name, email, company, company_website, industry, service, budget, timeline, preferred_contact, description, submission_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO enquiries (name, email, company, company_website, industry, service, budget, timeline, preferred_contact, contact_number, description, submission_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       cleanName,
@@ -523,6 +526,7 @@ router.post('/enquiries', enquiryLimiter, (req, res) => {
       cleanBudget,
       cleanTimeline,
       cleanPreferredContact,
+      cleanContactNumber,
       cleanDescription,
       submissionHash,
     )
@@ -929,7 +933,7 @@ const privacyRequestSchema = z.object({
   submittedAfterMs: z.number().nonnegative().optional(),
 })
 
-router.post('/privacy-requests', enquiryLimiter, (req, res) => {
+router.post('/privacy-requests', privacyRequestLimiter, (req, res) => {
   const honeypotA = typeof req.body?.hp_reference === 'string' ? req.body.hp_reference.trim() : ''
   const honeypotB = typeof req.body?.website === 'string' ? req.body.website.trim() : ''
   if (honeypotA.length > 0 || honeypotB.length > 0) {
@@ -1035,6 +1039,122 @@ router.post('/consent-audit', analyticsLimiter, (req, res) => {
     d.action,
   )
   res.status(202).json({ ok: true })
+})
+
+interface LegalPolicyDbRow {
+  id: number
+  slug: string
+  title: string
+  version: string
+  effective_date: string
+  last_updated_date: string
+  status: string
+  summary_notice: string
+  published_sections_json: string
+  draft_title: string
+  draft_version: string
+  draft_effective_date: string
+  draft_last_updated_date: string
+  draft_summary_notice: string
+  draft_sections_json: string
+  has_unpublished_draft: number
+  published_at: string
+  updated_at: string
+}
+
+function safeParseJsonArray<T>(raw: string): T[] {
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+router.get('/policies', (_req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT slug, title, version, effective_date, last_updated_date, status, summary_notice, published_at, updated_at
+       FROM legal_policies
+       WHERE status = 'published'
+       ORDER BY id ASC`,
+    )
+    .all()
+  res.json({ policies: rows })
+})
+
+router.get('/policies/:slug', (req, res) => {
+  const slug = String(req.params.slug ?? '').trim()
+  const row = db.prepare('SELECT * FROM legal_policies WHERE slug = ?').get(slug) as LegalPolicyDbRow | undefined
+  if (!row) {
+    res.status(404).json({ error: 'Policy not found' })
+    return
+  }
+
+  const wantsPreview = String(req.query.preview ?? '') === '1'
+  const sessionUser = wantsPreview ? resolveSessionUser(req) : null
+  const canPreview = Boolean(wantsPreview && sessionUser && isPrivilegedCmsRole(sessionUser.role))
+
+  if (row.status !== 'published' && !canPreview) {
+    res.status(404).json({ error: 'Policy not found' })
+    return
+  }
+
+  const isPreview = canPreview && Boolean(row.has_unpublished_draft || row.status !== 'published')
+  const sections = safeParseJsonArray<Record<string, unknown>>(
+    isPreview ? row.draft_sections_json : row.published_sections_json,
+  )
+
+  const cookieInventory =
+    slug === 'cookie-policy' || slug === 'privacy-policy'
+      ? db
+          .prepare(
+            `SELECT id, name, provider, purpose, category, storage_type, duration, domain, consent_requirement, is_first_party, is_persistent, sort_order
+             FROM legal_cookie_items
+             WHERE is_active = 1
+             ORDER BY sort_order ASC, id ASC`,
+          )
+          .all()
+      : undefined
+
+  res.json({
+    policy: {
+      slug: row.slug,
+      title: isPreview ? row.draft_title : row.title,
+      version: isPreview ? row.draft_version : row.version,
+      effectiveDate: isPreview ? row.draft_effective_date : row.effective_date,
+      lastUpdatedDate: isPreview ? row.draft_last_updated_date : row.last_updated_date,
+      status: row.status,
+      isPreview,
+      summaryNotice: isPreview ? row.draft_summary_notice : row.summary_notice,
+      sections,
+      publishedAt: row.published_at,
+      updatedAt: row.updated_at,
+    },
+    ...(cookieInventory ? { cookieInventory } : {}),
+  })
+})
+
+router.get('/consent-config', (_req, res) => {
+  const cookiePolicy = db
+    .prepare(`SELECT version, last_updated_date FROM legal_policies WHERE slug = 'cookie-policy' LIMIT 1`)
+    .get() as { version: string; last_updated_date: string } | undefined
+
+  const cookieInventory = db
+    .prepare(
+      `SELECT id, name, provider, purpose, category, storage_type, duration, domain, consent_requirement, is_first_party, is_persistent, sort_order
+       FROM legal_cookie_items
+       WHERE is_active = 1
+       ORDER BY sort_order ASC, id ASC`,
+    )
+    .all()
+
+  res.json({
+    policyVersion: cookiePolicy?.version || '2026-12-10',
+    lastUpdatedDate: cookiePolicy?.last_updated_date || '2026-12-10',
+    consentRenewalDays: 180,
+    cookieInventory,
+  })
 })
 
 export default router
