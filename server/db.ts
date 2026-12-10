@@ -3,6 +3,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { serverConfig } from './config.ts'
 import { INITIAL_ARTICLES, INITIAL_AUTHORS } from './seedArticles.ts'
+import { INITIAL_COOKIE_ITEMS, INITIAL_POLICIES } from './seedPolicies.ts'
 import { countWords, estimateReadingTimeMinutes, hashPassword, sanitizeRichText } from './security.ts'
 
 fs.mkdirSync(path.dirname(serverConfig.dbPath), { recursive: true })
@@ -132,6 +133,7 @@ CREATE TABLE IF NOT EXISTS enquiries (
   budget TEXT NOT NULL DEFAULT '',
   timeline TEXT NOT NULL DEFAULT '',
   preferred_contact TEXT NOT NULL DEFAULT '',
+  contact_number TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL,
   submission_hash TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -297,6 +299,62 @@ CREATE TABLE IF NOT EXISTS search_console_metrics (
   source TEXT NOT NULL DEFAULT 'gsc_manual',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS legal_policies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  version TEXT NOT NULL DEFAULT '2026-12-10',
+  effective_date TEXT NOT NULL DEFAULT '2026-12-10',
+  last_updated_date TEXT NOT NULL DEFAULT '2026-12-10',
+  status TEXT NOT NULL DEFAULT 'published',
+  summary_notice TEXT NOT NULL DEFAULT '',
+  published_sections_json TEXT NOT NULL DEFAULT '[]',
+  draft_title TEXT NOT NULL DEFAULT '',
+  draft_version TEXT NOT NULL DEFAULT '2026-12-10',
+  draft_effective_date TEXT NOT NULL DEFAULT '2026-12-10',
+  draft_last_updated_date TEXT NOT NULL DEFAULT '2026-12-10',
+  draft_summary_notice TEXT NOT NULL DEFAULT '',
+  draft_sections_json TEXT NOT NULL DEFAULT '[]',
+  has_unpublished_draft INTEGER NOT NULL DEFAULT 0,
+  updated_by TEXT NOT NULL DEFAULT '',
+  published_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS legal_policy_revisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_slug TEXT NOT NULL,
+  version TEXT NOT NULL,
+  title TEXT NOT NULL,
+  effective_date TEXT NOT NULL,
+  last_updated_date TEXT NOT NULL,
+  summary_notice TEXT NOT NULL DEFAULT '',
+  sections_json TEXT NOT NULL DEFAULT '[]',
+  change_note TEXT NOT NULL DEFAULT '',
+  published_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_legal_policy_revisions_slug ON legal_policy_revisions (policy_slug, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS legal_cookie_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  category TEXT NOT NULL,
+  storage_type TEXT NOT NULL,
+  duration TEXT NOT NULL,
+  domain TEXT NOT NULL DEFAULT 'First-party site origin',
+  consent_requirement TEXT NOT NULL,
+  is_first_party INTEGER NOT NULL DEFAULT 1,
+  is_persistent INTEGER NOT NULL DEFAULT 1,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_by TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `)
 
 for (const alterSql of [
@@ -304,6 +362,7 @@ for (const alterSql of [
   `ALTER TABLE enquiries ADD COLUMN company_website TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE enquiries ADD COLUMN industry TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE enquiries ADD COLUMN preferred_contact TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN contact_number TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE articles ADD COLUMN featured_image_position TEXT NOT NULL DEFAULT 'center center'`,
   `ALTER TABLE articles ADD COLUMN author_id INTEGER REFERENCES authors(id) ON DELETE SET NULL`,
   `ALTER TABLE articles ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0`,
@@ -631,6 +690,99 @@ export function seedDatabase() {
   db.prepare(`UPDATE articles SET author_avatar = '/images/shehani-lakshika.webp' WHERE author_avatar = '/images/shehani-lakshika.png'`).run()
   const settings = getAnalyticsSettings()
   pruneExpiredAnalytics(settings.retentionDays)
+
+  const policyCount = (db.prepare('SELECT COUNT(*) as c FROM legal_policies').get() as { c: number }).c
+  if (policyCount === 0) {
+    const insertPolicy = db.prepare(
+      `INSERT INTO legal_policies (
+        slug, title, version, effective_date, last_updated_date, status, summary_notice,
+        published_sections_json, draft_title, draft_version, draft_effective_date, draft_last_updated_date,
+        draft_summary_notice, draft_sections_json, has_unpublished_draft, updated_by, published_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'system-seed', datetime('now'), datetime('now'))`,
+    )
+    const insertRevision = db.prepare(
+      `INSERT INTO legal_policy_revisions (
+        policy_slug, version, title, effective_date, last_updated_date, summary_notice,
+        sections_json, change_note, published_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'system-seed')`,
+    )
+    for (const pol of INITIAL_POLICIES) {
+      const sectionsJson = JSON.stringify(pol.sections)
+      insertPolicy.run(
+        pol.slug,
+        pol.title,
+        pol.version,
+        pol.effectiveDate,
+        pol.lastUpdatedDate,
+        pol.status,
+        pol.summaryNotice,
+        sectionsJson,
+        pol.title,
+        pol.version,
+        pol.effectiveDate,
+        pol.lastUpdatedDate,
+        pol.summaryNotice,
+        sectionsJson,
+      )
+      insertRevision.run(
+        pol.slug,
+        pol.version,
+        pol.title,
+        pol.effectiveDate,
+        pol.lastUpdatedDate,
+        pol.summaryNotice,
+        sectionsJson,
+        'Initial verified policy seed',
+      )
+    }
+  } else {
+    const updateSeed = db.prepare(
+      `UPDATE legal_policies
+       SET title = ?, summary_notice = ?, published_sections_json = ?,
+           draft_title = ?, draft_summary_notice = ?, draft_sections_json = ?
+       WHERE slug = ? AND updated_by = 'system-seed'`,
+    )
+    for (const pol of INITIAL_POLICIES) {
+      const row = db
+        .prepare(`SELECT published_sections_json, updated_by FROM legal_policies WHERE slug = ?`)
+        .get(pol.slug) as { published_sections_json: string; updated_by: string } | undefined
+      if (!row || row.updated_by !== 'system-seed') continue
+      try {
+        const parsed = JSON.parse(row.published_sections_json)
+        if (Array.isArray(parsed) && parsed.length < pol.sections.length) {
+          const fullJson = JSON.stringify(pol.sections)
+          updateSeed.run(pol.title, pol.summaryNotice, fullJson, pol.title, pol.summaryNotice, fullJson, pol.slug)
+        }
+      } catch {
+        // Ignore malformed legacy rows
+      }
+    }
+  }
+
+  const cookieItemCount = (db.prepare('SELECT COUNT(*) as c FROM legal_cookie_items').get() as { c: number }).c
+  if (cookieItemCount === 0) {
+    const insertCookie = db.prepare(
+      `INSERT INTO legal_cookie_items (
+        name, provider, purpose, category, storage_type, duration, domain, consent_requirement,
+        is_first_party, is_persistent, is_active, sort_order, updated_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'system-seed')`,
+    )
+    for (const item of INITIAL_COOKIE_ITEMS) {
+      insertCookie.run(
+        item.name,
+        item.provider,
+        item.purpose,
+        item.category,
+        item.storageType,
+        item.duration,
+        item.domain,
+        item.consentRequirement,
+        item.isFirstParty ? 1 : 0,
+        item.isPersistent ? 1 : 0,
+        item.sortOrder,
+      )
+    }
+  }
 }
 
 seedDatabase()
