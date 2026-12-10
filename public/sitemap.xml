@@ -126,17 +126,17 @@
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://zentarotechs.com/privacy</loc>
+    <loc>https://zentarotechs.com/privacy-policy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://zentarotechs.com/cookies</loc>
+    <loc>https://zentarotechs.com/cookie-policy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://zentarotechs.com/terms</loc>
+    <loc>https://zentarotechs.com/terms-and-conditions</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
