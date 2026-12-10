@@ -748,10 +748,35 @@ router.delete('/media/:id', requireRole('admin'), (req: AuthedRequest, res) => {
 router.get('/enquiries', requireRole('admin'), (_req, res) => {
   const enquiries = db
     .prepare(
-      'SELECT id, name, email, company, company_website, industry, service, budget, timeline, preferred_contact, description, created_at FROM enquiries ORDER BY id DESC LIMIT 100',
+      'SELECT id, name, email, company, company_website, industry, service, budget, timeline, preferred_contact, contact_number, description, created_at FROM enquiries ORDER BY id DESC LIMIT 100',
     )
     .all()
   res.json({ enquiries })
+})
+
+router.delete('/enquiries/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid enquiry ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, email FROM enquiries WHERE id = ?').get(id) as
+    | { id: number; email: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Enquiry not found' })
+    return
+  }
+  db.prepare('DELETE FROM enquiries WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'enquiry_delete',
+    resourceType: 'enquiry',
+    resourceId: id,
+    details: existing.email,
+  })
+  res.json({ ok: true })
 })
 
 router.get('/privacy-requests', requireRole('admin'), (_req, res) => {
@@ -761,6 +786,63 @@ router.get('/privacy-requests', requireRole('admin'), (_req, res) => {
     )
     .all()
   res.json({ privacyRequests })
+})
+
+const updatePrivacyRequestSchema = z.object({
+  status: z.enum(['open', 'in_review', 'completed', 'declined']),
+})
+
+router.patch('/privacy-requests/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid privacy request ID' })
+    return
+  }
+  const parsed = updatePrivacyRequestSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid privacy request status' })
+    return
+  }
+  const existing = db.prepare('SELECT id FROM privacy_requests WHERE id = ?').get(id)
+  if (!existing) {
+    res.status(404).json({ error: 'Privacy request not found' })
+    return
+  }
+  db.prepare('UPDATE privacy_requests SET status = ? WHERE id = ?').run(parsed.data.status, id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'privacy_request_status_update',
+    resourceType: 'privacy_request',
+    resourceId: id,
+    details: `status=${parsed.data.status}`,
+  })
+  res.json({ ok: true, id, status: parsed.data.status })
+})
+
+router.delete('/privacy-requests/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid privacy request ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, request_type FROM privacy_requests WHERE id = ?').get(id) as
+    | { id: number; request_type: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Privacy request not found' })
+    return
+  }
+  db.prepare('DELETE FROM privacy_requests WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'privacy_request_delete',
+    resourceType: 'privacy_request',
+    resourceId: id,
+    details: existing.request_type,
+  })
+  res.json({ ok: true })
 })
 
 router.get('/analytics', requireRole('admin'), (req, res) => {
@@ -1160,6 +1242,366 @@ router.post('/ai-visibility/indexnow', requireRole('admin'), async (req: AuthedR
       urls,
     })
   }
+})
+
+const policySectionSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  heading: z.string().trim().min(2).max(200),
+  paragraphs: z.array(z.string().trim().min(1).max(5000)).min(1).max(30),
+  bullets: z.array(z.string().trim().min(1).max(1000)).max(40).optional(),
+  ctaTarget: z.enum(['preferences', 'privacy-form', 'cookies-page']).optional(),
+})
+
+const updatePolicySchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  version: z.string().trim().min(2).max(40),
+  effectiveDate: z.string().trim().min(4).max(40),
+  lastUpdatedDate: z.string().trim().min(4).max(40),
+  summaryNotice: z.string().trim().max(1500).default(''),
+  sections: z.array(policySectionSchema).min(1).max(30),
+})
+
+const publishPolicySchema = z.object({
+  changeNote: z.string().trim().max(300).optional().default('Published CMS policy update'),
+})
+
+function safeParseSections(raw: string): unknown[] {
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+router.get('/policies', requireRole('admin'), (_req, res) => {
+  const rows = db.prepare('SELECT * FROM legal_policies ORDER BY id ASC').all() as Array<{
+    id: number
+    slug: string
+    title: string
+    version: string
+    effective_date: string
+    last_updated_date: string
+    status: string
+    summary_notice: string
+    published_sections_json: string
+    draft_title: string
+    draft_version: string
+    draft_effective_date: string
+    draft_last_updated_date: string
+    draft_summary_notice: string
+    draft_sections_json: string
+    has_unpublished_draft: number
+    updated_by: string
+    published_at: string
+    updated_at: string
+  }>
+
+  const policies = rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    version: row.version,
+    effectiveDate: row.effective_date,
+    lastUpdatedDate: row.last_updated_date,
+    status: row.status,
+    summaryNotice: row.summary_notice,
+    publishedSections: safeParseSections(row.published_sections_json),
+    draftTitle: row.draft_title,
+    draftVersion: row.draft_version,
+    draftEffectiveDate: row.draft_effective_date,
+    draftLastUpdatedDate: row.draft_last_updated_date,
+    draftSummaryNotice: row.draft_summary_notice,
+    draftSections: safeParseSections(row.draft_sections_json),
+    hasUnpublishedDraft: Boolean(row.has_unpublished_draft),
+    updatedBy: row.updated_by,
+    publishedAt: row.published_at,
+    updatedAt: row.updated_at,
+  }))
+
+  res.json({ policies })
+})
+
+router.get('/policies/:slug/revisions', requireRole('admin'), (req, res) => {
+  const slug = String(req.params.slug ?? '').trim()
+  const revisions = db
+    .prepare(
+      `SELECT id, policy_slug, version, title, effective_date, last_updated_date, summary_notice, change_note, published_by, created_at
+       FROM legal_policy_revisions
+       WHERE policy_slug = ?
+       ORDER BY id DESC
+       LIMIT 30`,
+    )
+    .all(slug)
+  res.json({ revisions })
+})
+
+router.put('/policies/:slug', requireRole('admin'), (req: AuthedRequest, res) => {
+  const slug = String(req.params.slug ?? '').trim()
+  const existing = db.prepare('SELECT id FROM legal_policies WHERE slug = ?').get(slug) as { id: number } | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Policy not found' })
+    return
+  }
+
+  const parsed = updatePolicySchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid policy draft payload' })
+    return
+  }
+
+  const d = parsed.data
+  const sectionsJson = JSON.stringify(d.sections)
+
+  db.prepare(
+    `UPDATE legal_policies
+     SET draft_title = ?, draft_version = ?, draft_effective_date = ?, draft_last_updated_date = ?,
+         draft_summary_notice = ?, draft_sections_json = ?, has_unpublished_draft = 1,
+         updated_by = ?, updated_at = datetime('now')
+     WHERE slug = ?`,
+  ).run(
+    d.title,
+    d.version,
+    d.effectiveDate,
+    d.lastUpdatedDate,
+    d.summaryNotice,
+    sectionsJson,
+    req.user?.email || 'admin',
+    slug,
+  )
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'policy_draft_save',
+    resourceType: 'legal_policy',
+    resourceId: slug,
+    details: `draftVersion=${d.version}`,
+  })
+
+  res.json({ ok: true, slug, hasUnpublishedDraft: true })
+})
+
+router.post('/policies/:slug/publish', requireRole('admin'), (req: AuthedRequest, res) => {
+  const slug = String(req.params.slug ?? '').trim()
+  const existing = db.prepare('SELECT * FROM legal_policies WHERE slug = ?').get(slug) as
+    | {
+        slug: string
+        draft_title: string
+        draft_version: string
+        draft_effective_date: string
+        draft_last_updated_date: string
+        draft_summary_notice: string
+        draft_sections_json: string
+      }
+    | undefined
+
+  if (!existing) {
+    res.status(404).json({ error: 'Policy not found' })
+    return
+  }
+
+  const parsed = publishPolicySchema.safeParse(req.body ?? {})
+  const changeNote = parsed.success ? parsed.data.changeNote : 'Published CMS policy update'
+
+  db.exec('BEGIN')
+  try {
+    db.prepare(
+      `UPDATE legal_policies
+       SET title = draft_title, version = draft_version, effective_date = draft_effective_date,
+           last_updated_date = draft_last_updated_date, summary_notice = draft_summary_notice,
+           published_sections_json = draft_sections_json, status = 'published',
+           has_unpublished_draft = 0, updated_by = ?, published_at = datetime('now'), updated_at = datetime('now')
+       WHERE slug = ?`,
+    ).run(req.user?.email || 'admin', slug)
+
+    db.prepare(
+      `INSERT INTO legal_policy_revisions (
+        policy_slug, version, title, effective_date, last_updated_date, summary_notice,
+        sections_json, change_note, published_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      slug,
+      existing.draft_version,
+      existing.draft_title,
+      existing.draft_effective_date,
+      existing.draft_last_updated_date,
+      existing.draft_summary_notice,
+      existing.draft_sections_json,
+      changeNote,
+      req.user?.email || 'admin',
+    )
+    db.exec('COMMIT')
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'policy_publish',
+    resourceType: 'legal_policy',
+    resourceId: slug,
+    details: `version=${existing.draft_version}; note=${changeNote}`,
+  })
+
+  res.json({ ok: true, slug, version: existing.draft_version })
+})
+
+const cookieItemSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  provider: z.string().trim().min(2).max(160),
+  purpose: z.string().trim().min(5).max(800),
+  category: z.enum([
+    'Strictly Necessary',
+    'Functional',
+    'Analytics & Performance',
+    'Advertising & Targeting',
+  ]),
+  storageType: z.string().trim().min(2).max(120),
+  duration: z.string().trim().min(2).max(200),
+  domain: z.string().trim().max(120).optional().default('First-party site origin'),
+  consentRequirement: z.string().trim().min(2).max(200),
+  isFirstParty: z.boolean().default(true),
+  isPersistent: z.boolean().default(true),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(999).default(100),
+})
+
+router.get('/cookie-inventory', requireRole('admin'), (_req, res) => {
+  const items = db
+    .prepare('SELECT * FROM legal_cookie_items ORDER BY sort_order ASC, id ASC')
+    .all()
+  res.json({ items })
+})
+
+router.post('/cookie-inventory', requireRole('admin'), (req: AuthedRequest, res) => {
+  const parsed = cookieItemSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid cookie inventory item' })
+    return
+  }
+  const d = parsed.data
+  try {
+    const result = db
+      .prepare(
+        `INSERT INTO legal_cookie_items (
+          name, provider, purpose, category, storage_type, duration, domain,
+          consent_requirement, is_first_party, is_persistent, is_active, sort_order, updated_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        d.name,
+        d.provider,
+        d.purpose,
+        d.category,
+        d.storageType,
+        d.duration,
+        d.domain,
+        d.consentRequirement,
+        d.isFirstParty ? 1 : 0,
+        d.isPersistent ? 1 : 0,
+        d.isActive ? 1 : 0,
+        d.sortOrder,
+        req.user?.email || 'admin',
+      )
+
+    recordAdminAudit({
+      userId: req.user?.id,
+      userEmail: req.user?.email,
+      action: 'cookie_inventory_create',
+      resourceType: 'legal_cookie_item',
+      resourceId: Number(result.lastInsertRowid),
+      details: d.name,
+    })
+
+    const item = db.prepare('SELECT * FROM legal_cookie_items WHERE id = ?').get(result.lastInsertRowid)
+    res.status(201).json({ item })
+  } catch (err) {
+    const message = err instanceof Error && err.message.includes('UNIQUE')
+      ? 'A cookie or storage entry with this name already exists.'
+      : 'Unable to add cookie inventory item.'
+    res.status(409).json({ error: message })
+  }
+})
+
+router.put('/cookie-inventory/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid cookie inventory ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, name FROM legal_cookie_items WHERE id = ?').get(id)
+  if (!existing) {
+    res.status(404).json({ error: 'Cookie inventory item not found' })
+    return
+  }
+  const parsed = cookieItemSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid cookie inventory item' })
+    return
+  }
+  const d = parsed.data
+  db.prepare(
+    `UPDATE legal_cookie_items
+     SET name = ?, provider = ?, purpose = ?, category = ?, storage_type = ?, duration = ?,
+         domain = ?, consent_requirement = ?, is_first_party = ?, is_persistent = ?,
+         is_active = ?, sort_order = ?, updated_by = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(
+    d.name,
+    d.provider,
+    d.purpose,
+    d.category,
+    d.storageType,
+    d.duration,
+    d.domain,
+    d.consentRequirement,
+    d.isFirstParty ? 1 : 0,
+    d.isPersistent ? 1 : 0,
+    d.isActive ? 1 : 0,
+    d.sortOrder,
+    req.user?.email || 'admin',
+    id,
+  )
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'cookie_inventory_update',
+    resourceType: 'legal_cookie_item',
+    resourceId: id,
+    details: d.name,
+  })
+
+  const item = db.prepare('SELECT * FROM legal_cookie_items WHERE id = ?').get(id)
+  res.json({ item })
+})
+
+router.delete('/cookie-inventory/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid cookie inventory ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, name FROM legal_cookie_items WHERE id = ?').get(id) as
+    | { id: number; name: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Cookie inventory item not found' })
+    return
+  }
+  db.prepare('DELETE FROM legal_cookie_items WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'cookie_inventory_delete',
+    resourceType: 'legal_cookie_item',
+    resourceId: id,
+    details: existing.name,
+  })
+  res.json({ ok: true })
 })
 
 export default router
