@@ -218,6 +218,7 @@ export interface TranslationBundle {
         budget: string
         timeline: string
         preferredContact: string
+        contactNumber?: string
         description: string
       }
       placeholders: {
@@ -225,7 +226,13 @@ export interface TranslationBundle {
         email: string
         company: string
         website: string
+        contactNumber?: string
         description: string
+      }
+      helpers?: {
+        email?: string
+        contactNumber?: string
+        description?: string
       }
       selects: {
         industryDefault: string
