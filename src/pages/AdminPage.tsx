@@ -43,8 +43,9 @@ import { useSeoMeta } from '../lib/seo'
 import AnalyticsWorkspace from '../components/cms/AnalyticsWorkspace'
 import AiVisibilityWorkspace from '../components/cms/AiVisibilityWorkspace'
 import ArticleSeoPanel from '../components/cms/ArticleSeoPanel'
+import PoliciesWorkspace from '../components/cms/PoliciesWorkspace'
 
-type AdminTab = 'articles' | 'authors' | 'media' | 'categories' | 'analytics' | 'ai-visibility'
+type AdminTab = 'articles' | 'authors' | 'media' | 'categories' | 'analytics' | 'ai-visibility' | 'policies'
 
 const FOCAL_PRESETS = [
   { label: 'Center', value: 'center center' },
@@ -557,6 +558,7 @@ export default function AdminPage() {
                   ['categories', 'Categories', FolderPlus],
                   ['analytics', 'Analytics', BarChart3],
                   ['ai-visibility', 'AI Visibility', Compass],
+                  ['policies', 'Policies & Privacy', Shield],
                 ] as const
               ).map(([key, label, Icon]) => {
                 const active = activeTab === key
@@ -1378,6 +1380,9 @@ export default function AdminPage() {
 
             {/* AI SEARCH VISIBILITY */}
             {activeTab === 'ai-visibility' && <AiVisibilityWorkspace userRole={user.role} />}
+
+            {/* POLICIES & PRIVACY GOVERNANCE */}
+            {activeTab === 'policies' && <PoliciesWorkspace userRole={user.role} />}
           </div>
         )}
       </main>
