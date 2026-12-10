@@ -59,7 +59,7 @@ export const COOKIE_INVENTORY: CookieInventoryRow[] = [
       'HttpOnly, SameSite=Lax authentication cookie issued strictly when an authorised editor signs in to the /admin CMS Studio. Never set for ordinary public visitors.',
     category: 'Strictly Necessary',
     storageType: 'HTTP Cookie (HttpOnly, SameSite=Lax, Secure over HTTPS)',
-    duration: '7 days from sign-in (or until logout)',
+    duration: '7 days absolute expiry or 12 hours idle inactivity timeout (or until logout)',
     domain: 'First-party API origin',
     consentRequirement: 'Not required (strictly necessary for authenticated admin sessions)',
   },
@@ -67,7 +67,7 @@ export const COOKIE_INVENTORY: CookieInventoryRow[] = [
     name: 'zentaro_locale_v1',
     provider: 'Zentaro Technologies (First-Party)',
     purpose:
-      'Remembers your chosen interface language (EN, SI, TA, JA, ZH, KO, ES, NO) across visits when browsing non-prefixed URLs. Cleared automatically if Functional storage is rejected or withdrawn.',
+      'Remembers your chosen interface language across visits across all 12 supported locales (EN, SI, TA, JA, ZH, KO, ES, NO, IT, DE, NL, HI) when browsing non-prefixed URLs. Cleared automatically if Functional storage is rejected or withdrawn.',
     category: 'Functional',
     storageType: 'Browser localStorage',
     duration: 'Persistent while Functional consent remains active',
@@ -75,13 +75,13 @@ export const COOKIE_INVENTORY: CookieInventoryRow[] = [
     consentRequirement: 'Prior opt-in consent required under Functional category',
   },
   {
-    name: 'First-Party Event Telemetry (/api/analytics)',
+    name: 'First-Party Event Telemetry (/api/analytics, /api/analytics/batch)',
     provider: 'Zentaro Technologies (First-Party)',
     purpose:
-      'Records aggregate counts of page paths, capability selection, CTA clicks, and non-PII article views into local SQLite storage. Strips query strings and never logs IP addresses, form text, or cross-site IDs.',
+      'Records aggregate counts of page paths, capability selection, CTA clicks, heatmaps, and non-PII article views into backend SQLite storage. Strips query strings and never logs raw visitor IPs, form text, passwords, keystrokes, or cross-site IDs.',
     category: 'Analytics & Performance',
-    storageType: 'Stateless API POST request (no analytics cookie set)',
-    duration: 'Not stored in browser; aggregate database rows retained pending formal schedule',
+    storageType: 'Stateless API POST telemetry (no analytics HTTP cookie set)',
+    duration: 'Default 90 days in backend database (configurable 7 to 730 days by admin)',
     domain: 'First-party API origin',
     consentRequirement: 'Prior opt-in consent required under Analytics & Performance category',
   },
@@ -108,13 +108,13 @@ export const COOKIE_INVENTORY: CookieInventoryRow[] = [
     consentRequirement: 'Prior opt-in consent required; unconfigured by default in current production build',
   },
   {
-    name: 'zentaro_vid_v1, zentaro_sid_v1',
+    name: 'zentaro_vid_v1, zentaro_sid_v1, zentaro_sstart_v1',
     provider: 'Zentaro Technologies (First-Party)',
     purpose:
-      'Random pseudonymous identifiers used solely when Analytics consent is enabled to distinguish new vs returning sessions, compute active dwell time, and group structured privacy-masked replay timelines.',
+      'Random pseudonymous browser identifiers and session start timestamp used solely when Analytics consent is enabled to distinguish new vs returning sessions, compute active dwell time, and group structured privacy-masked replay timelines.',
     category: 'Analytics & Performance',
-    storageType: 'First-party localStorage (zentaro_vid_v1) & sessionStorage (zentaro_sid_v1)',
-    duration: 'Session duration / persistent until browser cleared or Analytics consent withdrawn (deleted immediately upon opt-out)',
+    storageType: 'First-party localStorage (zentaro_vid_v1) & sessionStorage (zentaro_sid_v1, zentaro_sstart_v1)',
+    duration: 'Session duration / persistent until cleared, 180-day consent renewal, or Analytics consent withdrawal (deleted immediately upon opt-out)',
     domain: 'First-party application origin',
     consentRequirement: 'Prior opt-in consent required under Analytics & Performance category',
   },
@@ -201,44 +201,44 @@ export const THIRD_PARTY_AUDIT: ThirdPartyAuditRow[] = [
 
 export const REGULATORY_FRAMEWORKS: JurisdictionAssessment[] = [
   {
-    framework: 'Sri Lanka Personal Data Protection Act (No. 9 of 2022)',
+    framework: 'Sri Lanka PDPA No. 9 of 2022 & Amendment Act No. 22 of 2025',
     region: 'Sri Lanka (Operational Base: LK, Asia/Colombo)',
     applicability:
-      'Directly relevant to personal data processed by a Sri Lanka-based organisation offering engineering services locally or internationally.',
+      'Governs personal data processing by Sri Lanka-based controllers/processors once provisions are brought into operation. Checked 2026-12-10 against dpa.gov.lk & Gazettes: Part V (DPA, Gazette 2341/59, July 17, 2023) and Parts VI/VIII/IX/X (Gazette 2366/08, Dec 1, 2023) are operational; Amendment Act No. 22 of 2025 (certified Oct 30, 2025) repealed prior fixed timelines; Gazette Extraordinary No. 2498/16 (July 22, 2026) appoints January 1, 2027 for Sections 2 & 3, Part I, and Part III; Parts II (Data Subject Rights), IV, and VII (Penalties) await separate Gazette commencement dates.',
     implementedControls:
-      'Clear controller disclosure, explicit purpose limitation for enquiry and privacy forms, technical security safeguards (hashing, sanitization, headers), and structured data subject request intake.',
+      'Transparent controller notice, explicit form purpose limits, technical security controls (HMAC IP hashing, sanitization, headers, RBAC), voluntary data subject request intake, and consent audit logging aligned ahead of Jan 1, 2027 Part I/III readiness.',
     legalReviewRequired:
-      'Verify full statutory commencement schedule, Data Protection Authority registration status, formal Data Protection Officer designation threshold, and registered street address.',
+      'Obtain legal counsel sign-off prior to January 1, 2027 regarding DPA registration, formal Data Protection Officer designation criteria, cross-border adequacy under Section 26 as amended, and registered corporate street address.',
   },
   {
-    framework: 'EU GDPR & ePrivacy Directive',
+    framework: 'EU GDPR & ePrivacy Directive (2002/58/EC)',
     region: 'European Economic Area (EEA)',
     applicability:
-      'Applies whenever services are offered to data subjects in the EEA or their website behaviour is monitored; ePrivacy requires prior opt-in consent for non-essential browser storage.',
+      'Applies conditionally when Zentaro targets or offers engineering services to individuals in the EEA or monitors their online behaviour; ePrivacy national laws require prior opt-in consent before storing or reading non-essential cookies/localStorage.',
     implementedControls:
-      'No pre-selected toggles, equal Accept All / Reject Non-Essential prominence, blocked analytics & locale storage before consent, instant withdrawal, Google Consent Mode v2 default-denied, and Art. 13 transparency structure.',
+      'Equal Accept All / Reject Non-Essential prominence alongside Customize Preferences, zero pre-checked toggles, strict pre-consent blocking of analytics & locale persistence, instant withdrawal, Google Consent Mode v2 default-denied, and Art. 13 disclosures.',
     legalReviewRequired:
-      'Confirm whether EEA targeting triggers Art. 27 EU Representative evaluation, execute Data Processing Agreements with hosting/CDN providers, and assess Google Fonts IP transfer vs self-hosting.',
+      'Confirm whether EEA commercial outreach triggers Art. 27 EU Representative review, execute Data Processing Agreements with hosting/CDN providers, and assess self-hosting Google Fonts if zero-third-party-IP transfer is required.',
   },
   {
-    framework: 'UK GDPR & PECR',
+    framework: 'UK GDPR, Data Protection Act 2018 & PECR',
     region: 'United Kingdom',
     applicability:
-      'Applies when engaging prospective clients in the UK; PECR strictly requires opt-in consent before storing non-essential cookies or functional/analytics storage.',
+      'Applies conditionally when engaging UK clients or visitors; PECR requires opt-in consent before non-essential storage/access (updated alongside UK Data (Use and Access) Act fine-tier increases aligned with UK GDPR thresholds).',
     implementedControls:
-      'Strict pre-consent blocking of functional locale persistence and analytics scripts, clear cookie inventory, and non-detrimental rejection workflow.',
+      'Default blocking of functional locale storage and all first/third-party analytics scripts until explicit opt-in consent, granular inspection of declared items, and one-click withdrawal.',
     legalReviewRequired:
-      'Confirm UK International Data Transfer Addendum / UK-adequacy basis for UK-originating enquiries and evaluate UK GDPR representative obligations if applicable.',
+      'Confirm UK International Data Transfer Agreement / UK-adequacy mechanisms for UK-originating project enquiries and evaluate UK representative thresholds with legal counsel.',
   },
   {
-    framework: 'Singapore Personal Data Protection Act (PDPA)',
-    region: 'Singapore',
+    framework: 'International Privacy Frameworks (General Service Coverage)',
+    region: 'Global Remote Clients',
     applicability:
-      'Applies to the collection, use, or disclosure of personal data from individuals in Singapore or overseas transfers into/out of Singapore.',
+      'Depending on prospective client location (such as Singapore PDPA or other national laws), additional contractual or statutory transfer notices may apply upon active client onboarding.',
     implementedControls:
-      'Purpose notification on forms, withdrawal mechanism, administrative/technical safeguards, and dedicated access/correction request flow.',
+      'Data minimisation across forms, explicit optional fields, no third-party advertising trackers, and accessible deletion/access/correction request channels.',
     legalReviewRequired:
-      'Confirm designated DPO contact publication requirements and contractual comparable-protection clauses before onboarding Singapore enterprise clients.',
+      'Confirm jurisdiction-specific addenda (such as DPAs or comparable protection clauses) inside individual Master Services Agreements.',
   },
 ]
 
@@ -272,11 +272,11 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     heading: '4. Categories of Personal Data Collected',
     paragraphs: ['We collect only the minimum personal data strictly required for the interaction you choose:'],
     bullets: [
-      'Project Enquiry Data: Full name, business email address, organisation name, optional company URL, optional industry sector, selected engineering capability, optional budget/timeline/contact preference, and free-text project description.',
+      'Project Enquiry Data: Full name, business email address, company/organisation name, optional contact phone number, optional company URL, optional industry sector, selected capability of interest, optional budget/timeline/preferred contact method, and free-text project overview.',
       'Privacy & Rights Request Data: Request category, requester name, email address, optional organisation name, optional country/jurisdiction, request explanation, and server-side SHA-256 deduplication digest.',
       'Authorised CMS & Editorial Data: Account email, display name, role, and salted password hash solely for internal CMS editors signing in to /admin, plus published author profile details (name, role, biography, portrait, optional LinkedIn/website URL).',
-      'Consent Preference & Audit Metadata: Non-identifying random consent identifier (UUID), selected cookie categories (Functional, Analytics, Advertising), consent schema/policy version, action type, and ISO timestamp. No IP address, browser fingerprint, or email is logged to the consent audit table.',
-      'Technical & Consent-Gated Usage Metadata: Standard HTTP headers transmitted during page/font delivery by infrastructure providers; when Analytics consent is explicitly granted, first-party telemetry (/api/analytics and /api/analytics/batch) records sanitised route paths (without query strings), active dwell time, scroll milestones, capability/article engagement, aggregated interaction heatmap buckets (20x40 grid), friction indicators (dead/rage clicks), coarse device/browser attributes, approximate country/city inferred from reverse-proxy headers or browser timezone, and structured privacy-masked replay timelines. IP addresses are truncated/hashed via keyed HMAC-SHA256 in memory and raw visitor IPs, keystrokes, passwords, clipboard contents, and form values are never stored or exposed.',
+      'Consent Preference & Audit Metadata: Non-identifying random consent identifier (UUID), selected cookie categories (Functional, Analytics, Advertising), consent schema/policy version, expiry timestamp, action type, and ISO timestamp. No IP address, browser fingerprint, or email is logged to the consent audit table.',
+      'Technical & Consent-Gated Usage Metadata: Standard HTTP headers transmitted during page/font delivery by infrastructure providers; when Analytics consent is explicitly granted, first-party telemetry (/api/analytics and /api/analytics/batch) records sanitised route paths (without query strings), active dwell time, scroll milestones, capability/article engagement, aggregated interaction heatmap buckets (25x50 grid), friction indicators (dead/rage clicks), coarse device/browser attributes, approximate country/city inferred from reverse-proxy headers or browser timezone, and structured privacy-masked replay timelines. IP addresses are processed solely via keyed HMAC-SHA256 in memory; raw visitor IPs, keystrokes, passwords, clipboard contents, and form values are never stored or exposed.',
     ],
   },
   {
@@ -384,10 +384,10 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
       'Retention periods reflect implemented database behaviour and operational need:',
     ],
     bullets: [
-      'CMS Editor Sessions (zentaro_session): Automatically expire 7 days after sign-in or immediately upon logout.',
-      'Consent Preference Storage (zentaro_consent_v1): Stored locally until cleared or overwritten when you modify preferences or a policy version update occurs.',
-      'Consent Audit Logs & First-Party Analytics: Contain no raw IP addresses, names, emails, or form message contents. First-party session telemetry, heatmaps, and masked replay timelines follow the configurable administrator retention policy (default 180 days, configurable 30 to 730 days) with automated and manual purge controls inside the CMS.',
-      'Project Enquiries & Privacy Requests: Retained only as long as required to respond, evaluate potential engagements, or satisfy legal accountability obligations, subject to final founder/legal retention policy approval.',
+      'CMS Editor Sessions (zentaro_session): Automatically expire 7 days after sign-in or after 12 hours of idle inactivity, or immediately upon logout.',
+      'Consent Preference Storage (zentaro_consent_v1): Stored locally in your browser with a 180-day renewal window until cleared, overwritten, or superseded by a policy version update.',
+      'Consent Audit Logs & First-Party Analytics: Contain no raw IP addresses, names, emails, or form message contents. First-party session telemetry, heatmaps, and masked replay timelines follow the configurable administrator retention policy (default 90 days, configurable 7 to 730 days inside /admin) with automated startup pruning and manual purge controls.',
+      'Project Enquiries & Privacy Requests: Retained only as long as required to evaluate, respond, or satisfy accountability obligations; authorised administrators can delete completed/expired records directly inside /admin.',
     ],
   },
   {
@@ -428,7 +428,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     id: 'childrens-privacy',
     heading: "20. Children's Privacy",
     paragraphs: [
-      'This website and our engineering consulting services are intended for business professionals and organisations. We do not knowingly collect personal data from children under 16 years of age (or the applicable statutory age of digital consent in your jurisdiction). If you believe a child has submitted personal data, submit a deletion request so we can remove it promptly.',
+      'This website and its public enquiry flow are offered without an email marketing newsletter. If optional promotional newsletters are added later, separate un-checked opt-in marketing consent and one-click unsubscribe mechanisms will be enforced separately from consultation enquiries.',
     ],
   },
   {
@@ -481,8 +481,8 @@ export const COOKIE_POLICY_SECTIONS: LegalSection[] = [
     id: 'first-vs-third-party',
     heading: '3. First-Party vs Third-Party & Session vs Persistent Storage',
     paragraphs: [
-      'First-party storage is controlled directly by Zentaro Technologies on our site domain (such as zentaro_consent_v1, zentaro_session, zentaro_locale_v1, and, only after Analytics opt-in, zentaro_vid_v1 and zentaro_sid_v1). Third-party services involve external domains requested by your browser.',
-      'Session storage or short-lived cookies expire automatically when closed or after their fixed Max-Age window (7 days for CMS admin logins), while persistent localStorage keys remain until you withdraw consent, clear browser data, or a policy update requires re-confirmation.',
+      'First-party storage is controlled directly by Zentaro Technologies on our site domain (such as zentaro_consent_v1, zentaro_session, zentaro_locale_v1, and, only after Analytics opt-in, zentaro_vid_v1, zentaro_sid_v1, and zentaro_sstart_v1). Third-party services involve external domains requested by your browser.',
+      'Session storage keys or short-lived cookies expire automatically when your tab closes or after their fixed Max-Age/idle limit (7 days absolute / 12 hours idle for CMS admin logins), while persistent localStorage keys remain until you withdraw consent, clear browser data, or reach the 180-day renewal window / policy update.',
     ],
   },
   {
@@ -503,7 +503,7 @@ export const COOKIE_POLICY_SECTIONS: LegalSection[] = [
     heading: '5. How to Manage Preferences, Withdraw Consent & Browser Controls',
     paragraphs: [
       'You can accept all categories, reject non-essential storage, or customise individual toggles on first visit or anytime later via the Cookie Preferences link in the footer or the button at the top of this page.',
-      'When you disable or withdraw Analytics or Functional consent, the application immediately stops sending analytics requests, clears zentaro_locale_v1, zentaro_vid_v1, and zentaro_sid_v1, activates Google Analytics opt-out flags, revokes Clarity consent where active, removes dynamically injected analytics scripts, expires client-accessible _ga and _clck/_clsk cookies where present, and updates Google Consent Mode v2 without needing manual browser resets.',
+      'When you disable or withdraw Analytics or Functional consent, the application immediately stops sending analytics requests, clears zentaro_locale_v1, zentaro_vid_v1, zentaro_sid_v1, and zentaro_sstart_v1, activates Google Analytics opt-out flags, revokes Clarity consent where active, removes dynamically injected analytics scripts, expires client-accessible _ga and _clck/_clsk cookies where present, and updates Google Consent Mode v2 without needing manual browser resets.',
       'You can also block or delete cookies and site data at browser level via privacy settings in Chrome, Edge, Firefox, or Safari. Blocking strictly necessary storage prevents your consent decision from persisting between page reloads, causing the consent notice to reappear.',
     ],
     ctaTarget: 'preferences',
@@ -513,6 +513,110 @@ export const COOKIE_POLICY_SECTIONS: LegalSection[] = [
     heading: '6. Policy Updates & Versioning',
     paragraphs: [
       `This Cookie Policy corresponds to Policy Version ${LEGAL_LAST_UPDATED} (Consent Schema v${LEGAL_SCHEMA_VERSION}). Material additions to cookie categories or third-party analytics providers automatically increment the consent schema version and re-display the consent prompt so you can review and update your choices.`,
+    ],
+  },
+]
+
+export const TERMS_POLICY_SECTIONS: LegalSection[] = [
+  {
+    id: 'introduction',
+    heading: '1. Introduction and Acceptance',
+    paragraphs: [
+      `These Website Terms of Use ("Terms") govern your access to and use of the public website operated by ${siteConfig.companyName} ("Zentaro", "we", "our") at ${siteConfig.canonicalOrigin}. By accessing or browsing public pages or submitting exploratory enquiries through this platform, you agree to comply with these Terms and applicable laws.`,
+    ],
+  },
+  {
+    id: 'access-permitted-use',
+    heading: '2. Website Access and Permitted Use',
+    paragraphs: [
+      'You may view public capability specifications, Insights engineering guides, author profiles, and legal notices for legitimate informational and prospective evaluation purposes. We reserve the right to restrict abusive traffic, rate-limit API requests, or suspend access where automated scraping or malicious activity is detected.',
+    ],
+  },
+  {
+    id: 'intellectual-property',
+    heading: '3. Intellectual Property',
+    paragraphs: [
+      'All website source architecture, layout designs, original architectural illustrations, 3D visual elements, editorial articles, and compiled reference materials on this site are owned by or licensed to Zentaro Technologies and protected by applicable intellectual property laws.',
+    ],
+  },
+  {
+    id: 'trademarks-content',
+    heading: '4. Website Content and Brand Marks',
+    paragraphs: [
+      'The ZENTARO name, brand marks, and tagline ("Everything Digital. One Technology Partner.") may not be copied, impersonated, framed, or reused for commercial endorsements without prior written authorisation from Zentaro Technologies.',
+    ],
+  },
+  {
+    id: 'user-submitted-info',
+    heading: '5. User-Submitted Information',
+    paragraphs: [
+      'When submitting details through our Project Enquiry or Privacy Request forms, you represent that the information provided is accurate and submitted in good faith. Do not upload confidential source code, regulated health/payment card data, credentials, or personal data of third parties without lawful authority.',
+    ],
+  },
+  {
+    id: 'enquiries-not-contract',
+    heading: '6. Contact Enquiries Do Not Form a Commercial Contract',
+    paragraphs: [
+      'Submitting an enquiry form, requesting a consultation, or exchanging exploratory messages via email does NOT create a binding client relationship, fiduciary duty, non-disclosure agreement (NDA), or commercial services contract. Commercial software, AI, cloud, and consulting engagements require a separately executed Master Services Agreement (MSA), Statement of Work (SOW), or NDA.',
+    ],
+  },
+  {
+    id: 'accuracy-of-information',
+    heading: '7. Accuracy of Website Information & Illustrative Concepts',
+    paragraphs: [
+      'Technical architectures, concept highlights, industry applications, and Insights essays reflect our engineering approach and methodology. They are illustrative guidance only rather than claims of specific past client deployments or binding performance guarantees unless expressly committed inside an executed written contract.',
+    ],
+  },
+  {
+    id: 'third-party-websites',
+    heading: '8. Third-Party Websites and Services',
+    paragraphs: [
+      'This site includes outbound links to third-party services such as verified leadership LinkedIn profiles or external technical references. Zentaro Technologies does not control, endorse, or assume responsibility for the availability, content, or privacy practices of external websites.',
+    ],
+  },
+  {
+    id: 'availability-maintenance',
+    heading: '9. Website Availability and Maintenance',
+    paragraphs: [
+      'We strive to keep public pages and APIs dependable, but do not guarantee uninterrupted, error-free availability. Pages, endpoints, or editorial articles may be updated, paused, or modified at any time for maintenance or security improvements.',
+    ],
+  },
+  {
+    id: 'security-prohibited',
+    heading: '10. Security and Prohibited Activities',
+    paragraphs: ['Strict technical safeguards protect the platform and internal CMS (/admin). Users must not:'],
+    bullets: [
+      'Attempt unauthorised access, credential stuffing, session hijacking, or privilege escalation against /admin or private API routes.',
+      'Circumvent rate limiting, honeypot spam controls, CSP security policies, or upload magic-byte verification.',
+      'Submit XSS/HTML/SQL injection payloads, automated bulk spam enquiries, or abusive dataset harvesting requests violating /robots.txt.',
+    ],
+  },
+  {
+    id: 'disclaimers-liability',
+    heading: '11. Disclaimers and Limitation of Liability',
+    paragraphs: [
+      'The website and informational content are provided strictly on an "as-is" and "as-available" basis without express or implied warranties of merchantability, fitness for a particular purpose, or uninterrupted accuracy. To the maximum extent permitted by applicable law, Zentaro Technologies excludes liability for indirect, incidental, special, or consequential damages arising from website usage.',
+    ],
+  },
+  {
+    id: 'changes-to-terms',
+    heading: '12. Changes to Website Terms',
+    paragraphs: [
+      `These Website Terms of Use are tracked at Policy Version ${LEGAL_LAST_UPDATED}. Material updates update the published effective date and revision record inside the CMS; continued use after updates take effect constitutes acceptance of revised Website Terms.`,
+    ],
+  },
+  {
+    id: 'governing-law',
+    heading: '13. Governing Law and Jurisdiction (Subject to Legal Review)',
+    paragraphs: [
+      'Operational leadership functions on Asia/Colombo time (Sri Lanka). Formal corporate entity registration details, physical notice address, and mandatory governing law jurisdiction clauses remain subject to qualified legal counsel review and any superseding executed written services agreement.',
+    ],
+  },
+  {
+    id: 'contact-terms',
+    heading: '14. Contact Information',
+    paragraphs: [
+      `Questions regarding these Website Terms of Use may be directed to ${siteConfig.contactEmail} or via our consultation pathway at ${siteConfig.canonicalOrigin}/#contact.`,
     ],
   },
 ]
