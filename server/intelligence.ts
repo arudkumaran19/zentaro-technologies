@@ -1154,6 +1154,9 @@ export interface AiVisibilityData {
     aiReferralSessions: number
     aiConvertedSessions: number
     crawlerHits: number
+    markdownCrawlerHits: number
+    htmlCrawlerHits: number
+    crawlerErrorHits: number
     indexedPublicUrls: number
     publishedArticlesCount: number
     authorProfilesCount: number
@@ -1179,13 +1182,24 @@ export interface AiVisibilityData {
   crawlerSummary: Array<{
     botName: string
     botCategory: string
+    botRole: string
     hits: number
+    markdownHits: number
     lastSeenAt: string
+  }>
+  topCrawledUrls: Array<{
+    path: string
+    hits: number
+    markdownHits: number
+    htmlHits: number
   }>
   recentCrawlers: Array<{
     id: number
     botName: string
     botCategory: string
+    botRole: string
+    representation: string
+    verificationMethod: string
     path: string
     statusCode: number
     createdAt: string
@@ -1287,35 +1301,63 @@ export function buildAiVisibilityData(days = 30): AiVisibilityData {
 
   const crawlerHitsRow = db
     .prepare(
-      `SELECT COUNT(*) AS hits
+      `SELECT
+         COUNT(*) AS hits,
+         COALESCE(SUM(CASE WHEN representation = 'markdown' THEN 1 ELSE 0 END), 0) AS markdown_hits,
+         COALESCE(SUM(CASE WHEN representation = 'html' THEN 1 ELSE 0 END), 0) AS html_hits,
+         COALESCE(SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END), 0) AS error_hits
        FROM crawler_activity_logs
        WHERE created_at >= datetime('now', ?)`,
     )
-    .get(windowModifier) as { hits?: number } | undefined
+    .get(windowModifier) as { hits?: number; markdown_hits?: number; html_hits?: number; error_hits?: number } | undefined
 
   const crawlerSummaryRaw = db
     .prepare(
       `SELECT
          bot_name,
          bot_category,
+         COALESCE(NULLIF(bot_role, ''), 'search_index') AS bot_role,
          COUNT(*) AS hits,
+         COALESCE(SUM(CASE WHEN representation = 'markdown' THEN 1 ELSE 0 END), 0) AS markdown_hits,
          MAX(created_at) AS last_seen_at
        FROM crawler_activity_logs
        WHERE created_at >= datetime('now', ?)
-       GROUP BY bot_name, bot_category
+       GROUP BY bot_name, bot_category, bot_role
        ORDER BY hits DESC, last_seen_at DESC
        LIMIT 30`,
     )
     .all(windowModifier) as Array<{
       bot_name: string
       bot_category: string
+      bot_role: string
       hits: number
+      markdown_hits: number
       last_seen_at: string
+    }>
+
+  const topCrawledUrlsRaw = db
+    .prepare(
+      `SELECT
+         path,
+         COUNT(*) AS hits,
+         COALESCE(SUM(CASE WHEN representation = 'markdown' THEN 1 ELSE 0 END), 0) AS markdown_hits,
+         COALESCE(SUM(CASE WHEN representation = 'html' THEN 1 ELSE 0 END), 0) AS html_hits
+       FROM crawler_activity_logs
+       WHERE created_at >= datetime('now', ?)
+       GROUP BY path
+       ORDER BY hits DESC
+       LIMIT 15`,
+    )
+    .all(windowModifier) as Array<{
+      path: string
+      hits: number
+      markdown_hits: number
+      html_hits: number
     }>
 
   const recentCrawlersRaw = db
     .prepare(
-      `SELECT id, bot_name, bot_category, path, status_code, created_at
+      `SELECT id, bot_name, bot_category, bot_role, representation, verification_method, path, status_code, created_at
        FROM crawler_activity_logs
        ORDER BY id DESC
        LIMIT 40`,
@@ -1324,6 +1366,9 @@ export function buildAiVisibilityData(days = 30): AiVisibilityData {
       id: number
       bot_name: string
       bot_category: string
+      bot_role: string
+      representation: string
+      verification_method: string
       path: string
       status_code: number
       created_at: string
@@ -1435,6 +1480,9 @@ export function buildAiVisibilityData(days = 30): AiVisibilityData {
       aiReferralSessions: Number(aiSessionRow?.sessions ?? 0),
       aiConvertedSessions: Number(aiSessionRow?.converted ?? 0),
       crawlerHits: Number(crawlerHitsRow?.hits ?? 0),
+      markdownCrawlerHits: Number(crawlerHitsRow?.markdown_hits ?? 0),
+      htmlCrawlerHits: Number(crawlerHitsRow?.html_hits ?? 0),
+      crawlerErrorHits: Number(crawlerHitsRow?.error_hits ?? 0),
       indexedPublicUrls,
       publishedArticlesCount,
       authorProfilesCount,
@@ -1460,13 +1508,24 @@ export function buildAiVisibilityData(days = 30): AiVisibilityData {
     crawlerSummary: crawlerSummaryRaw.map((row) => ({
       botName: row.bot_name,
       botCategory: row.bot_category,
+      botRole: row.bot_role || 'search_index',
       hits: Number(row.hits ?? 0),
+      markdownHits: Number(row.markdown_hits ?? 0),
       lastSeenAt: row.last_seen_at,
+    })),
+    topCrawledUrls: topCrawledUrlsRaw.map((row) => ({
+      path: row.path,
+      hits: Number(row.hits ?? 0),
+      markdownHits: Number(row.markdown_hits ?? 0),
+      htmlHits: Number(row.html_hits ?? 0),
     })),
     recentCrawlers: recentCrawlersRaw.map((row) => ({
       id: row.id,
       botName: row.bot_name,
       botCategory: row.bot_category,
+      botRole: row.bot_role || 'search_index',
+      representation: row.representation || 'html',
+      verificationMethod: row.verification_method || 'ua_claimed',
       path: row.path,
       statusCode: Number(row.status_code ?? 200),
       createdAt: row.created_at,

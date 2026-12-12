@@ -1344,3 +1344,96 @@ test('Policy CMS governance, 301 redirects, cookie inventory CRUD, contactNumber
   })
   assert.equal(delPr.status, 200)
 })
+
+test('AI-ready Accept: text/markdown negotiation, Vary cache headers, security isolation, and crawler telemetry', async () => {
+  // 1. Homepage Markdown negotiation with Vary: Accept and canonical Link header
+  const homeMd = await fetch(`${baseUrl}/`, {
+    headers: {
+      Accept: 'text/markdown, text/html;q=0.8',
+      'User-Agent': 'OAI-SearchBot/1.0',
+      Signature: 'sig1=:mock:',
+      'Signature-Input': 'sig1=("@method");keyid="k1"',
+      'Signature-Agent': '"https://openai.com/searchbot.json"',
+    },
+  })
+  assert.equal(homeMd.status, 200)
+  assert.ok(homeMd.headers.get('content-type')?.includes('text/markdown'))
+  assert.ok(homeMd.headers.get('vary')?.toLowerCase().includes('accept'))
+  assert.ok(Number(homeMd.headers.get('x-markdown-tokens')) > 100)
+  assert.ok(homeMd.headers.get('link')?.includes('rel="canonical"'))
+  const homeText = await homeMd.text()
+  assert.ok(homeText.includes('# Zentaro Technologies'))
+  assert.ok(homeText.includes('Custom AI model development'))
+  assert.ok(homeText.includes('Computer vision'))
+  assert.ok(homeText.includes('Retrieval-Augmented Generation'))
+  assert.ok(homeText.includes('Four Engineering Philosophies'))
+
+  // 2. Service & Article Markdown views
+  const svcMd = await fetch(`${baseUrl}/services/ai-systems`, {
+    headers: { Accept: 'text/markdown' },
+  })
+  assert.equal(svcMd.status, 200)
+  const svcText = await svcMd.text()
+  assert.ok(svcText.includes('AI & ML Intelligent Systems'))
+  assert.ok(svcText.includes('MLOps'))
+
+  const artMd = await fetch(`${baseUrl}/insights/seo-aeo-and-geo-engineering-enterprise-discoverability`, {
+    headers: { Accept: 'text/markdown', 'User-Agent': 'Claude-SearchBot/1.0' },
+  })
+  assert.equal(artMd.status, 200)
+  const artText = await artMd.text()
+  assert.ok(artText.includes('Arudkumaran Vengadeswaran'))
+  assert.ok(artText.includes('Publication Metadata'))
+
+  // 3. /api/ai-markdown?path=... works for public routes and rejects private routes
+  const apiMd = await fetch(`${baseUrl}/api/ai-markdown?path=/authors/arudkumaran-vengadeswaran`)
+  assert.equal(apiMd.status, 200)
+  assert.ok((await apiMd.text()).includes('Arudkumaran Vengadeswaran'))
+
+  const adminMdBlocked = await fetch(`${baseUrl}/api/ai-markdown?path=/admin`)
+  assert.equal(adminMdBlocked.status, 403)
+
+  const apiPrivateBlocked = await fetch(`${baseUrl}/api/ai-markdown?path=/api/admin/articles`)
+  assert.equal(apiPrivateBlocked.status, 403)
+
+  // 4. Draft /admin routes never return Markdown even with Accept: text/markdown
+  const directAdminMd = await fetch(`${baseUrl}/admin`, { headers: { Accept: 'text/markdown' } })
+  assert.ok(!directAdminMd.headers.get('content-type')?.includes('text/markdown'))
+
+  // 5. Missing slug returns 404 Markdown with noindex
+  const missingMd = await fetch(`${baseUrl}/insights/non-existent-slug-check`, {
+    headers: { Accept: 'text/markdown' },
+  })
+  assert.equal(missingMd.status, 404)
+  assert.ok(missingMd.headers.get('x-robots-tag')?.includes('noindex'))
+
+  // 6. Crawler analytics captures representation=markdown & verificationMethod=rfc9421_signed
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(loginRes.status, 200)
+  const adminSess = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+
+  const visRes = await fetch(`${baseUrl}/api/admin/ai-visibility?days=30`, {
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(visRes.status, 200)
+  const visBody = (await visRes.json()) as {
+    overview: { markdownCrawlerHits: number }
+    topCrawledUrls: Array<{ path: string; markdownHits: number }>
+    recentCrawlers: Array<{ botName: string; botRole: string; representation: string; verificationMethod: string }>
+  }
+  assert.ok(visBody.overview.markdownCrawlerHits >= 2)
+  assert.ok(
+    visBody.recentCrawlers.some(
+      (c) =>
+        c.botName === 'OAI-SearchBot' &&
+        c.botRole === 'ai_discovery' &&
+        c.representation === 'markdown' &&
+        c.verificationMethod === 'rfc9421_signed',
+    ),
+  )
+  assert.ok(visBody.topCrawledUrls.some((u) => u.markdownHits >= 1))
+})

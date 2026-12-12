@@ -285,7 +285,10 @@ export default function AiVisibilityWorkspace({ userRole }: AiVisibilityWorkspac
         <div className="analytics-ws-kpi">
           <span className="mono-text">SEARCH &amp; AI CRAWLER HITS</span>
           <strong>{ov?.crawlerHits ?? 0}</strong>
-          <small>Observed HTTP requests matching crawler User-Agents</small>
+          <small>
+            {ov?.htmlCrawlerHits ?? 0} HTML &middot; {ov?.markdownCrawlerHits ?? 0} Markdown &middot;{' '}
+            {ov?.crawlerErrorHits ?? 0} HTTP &ge;400
+          </small>
         </div>
         <div className="analytics-ws-kpi">
           <span className="mono-text">INDEXED PUBLIC URLS</span>
@@ -368,11 +371,14 @@ export default function AiVisibilityWorkspace({ userRole }: AiVisibilityWorkspac
 
           <ul className="analytics-ws-kv-list">
             {(data?.crawlerSummary ?? []).map((bot) => (
-              <li key={`${bot.botName}-${bot.botCategory}`}>
+              <li key={`${bot.botName}-${bot.botCategory}-${bot.botRole ?? 'bot'}`}>
                 <span>
                   <Bot size={14} aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />
                   <strong>{bot.botName}</strong>{' '}
-                  <small className="mono-text">({bot.botCategory})</small>
+                  <small className="mono-text">
+                    ({bot.botRole ?? bot.botCategory}
+                    {bot.markdownHits ? ` · ${bot.markdownHits} md` : ''})
+                  </small>
                 </span>
                 <strong>{bot.hits} hits</strong>
               </li>
@@ -392,7 +398,10 @@ export default function AiVisibilityWorkspace({ userRole }: AiVisibilityWorkspac
                 {data?.recentCrawlers.slice(0, 8).map((c) => (
                   <li key={c.id}>
                     <span>
-                      <strong>{c.botName}</strong> &rarr; <code>{c.path}</code>
+                      <strong>{c.botName}</strong> &rarr; <code>{c.path}</code>{' '}
+                      <small className="mono-text">
+                        [{c.representation ?? 'html'} &middot; {c.verificationMethod ?? 'ua_claimed'}]
+                      </small>
                     </span>
                     <small className="mono-text">HTTP {c.statusCode}</small>
                   </li>

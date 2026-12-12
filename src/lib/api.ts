@@ -165,6 +165,9 @@ export interface AiVisibilitySummary {
     aiReferralSessions: number
     aiConvertedSessions: number
     crawlerHits: number
+    markdownCrawlerHits?: number
+    htmlCrawlerHits?: number
+    crawlerErrorHits?: number
     indexedPublicUrls: number
     publishedArticlesCount: number
     authorProfilesCount: number
@@ -190,13 +193,24 @@ export interface AiVisibilitySummary {
   crawlerSummary: Array<{
     botName: string
     botCategory: string
+    botRole?: string
     hits: number
+    markdownHits?: number
     lastSeenAt: string
+  }>
+  topCrawledUrls?: Array<{
+    path: string
+    hits: number
+    markdownHits: number
+    htmlHits: number
   }>
   recentCrawlers: Array<{
     id: number
     botName: string
     botCategory: string
+    botRole?: string
+    representation?: string
+    verificationMethod?: string
     path: string
     statusCode: number
     createdAt: string

@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser'
 import express, { type Request } from 'express'
 import { serverConfig } from './config.ts'
 import { db } from './db.ts'
+import { renderMarkdownForRoute } from './markdownRenderer.ts'
 import { isPrivilegedCmsRole, resolveSessionUser } from './middleware.ts'
 import adminRoutes from './routes/admin.ts'
 import authRoutes from './routes/auth.ts'
@@ -173,42 +174,159 @@ interface RouteResolution {
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>
 }
 
-const BOT_SIGNATURES: Array<{ name: string; category: 'search_engine' | 'ai_search' | 'ai_training' | 'social_preview'; rx: RegExp }> = [
-  { name: 'OAI-SearchBot', category: 'ai_search', rx: /OAI-SearchBot/i },
-  { name: 'ChatGPT-User', category: 'ai_search', rx: /ChatGPT-User/i },
-  { name: 'GPTBot', category: 'ai_training', rx: /GPTBot/i },
-  { name: 'PerplexityBot', category: 'ai_search', rx: /PerplexityBot/i },
-  { name: 'Perplexity-User', category: 'ai_search', rx: /Perplexity-User/i },
-  { name: 'Claude-SearchBot', category: 'ai_search', rx: /Claude-SearchBot/i },
-  { name: 'Claude-User', category: 'ai_search', rx: /Claude-User/i },
-  { name: 'ClaudeBot', category: 'ai_training', rx: /ClaudeBot/i },
-  { name: 'anthropic-ai', category: 'ai_training', rx: /anthropic-ai/i },
-  { name: 'Google-Extended', category: 'ai_training', rx: /Google-Extended/i },
-  { name: 'Googlebot', category: 'search_engine', rx: /Googlebot|Google-InspectionTool/i },
-  { name: 'Bingbot', category: 'search_engine', rx: /Bingbot|bingpreview/i },
-  { name: 'Applebot', category: 'search_engine', rx: /Applebot/i },
-  { name: 'DuckAssistBot', category: 'ai_search', rx: /DuckAssistBot/i },
-  { name: 'DuckDuckBot', category: 'search_engine', rx: /DuckDuckBot/i },
-  { name: 'CCBot', category: 'ai_training', rx: /CCBot/i },
-  { name: 'Bytespider', category: 'ai_training', rx: /Bytespider/i },
-  { name: 'LinkedInBot', category: 'social_preview', rx: /LinkedInBot/i },
-  { name: 'Twitterbot', category: 'social_preview', rx: /Twitterbot/i },
-  { name: 'Slackbot', category: 'social_preview', rx: /Slackbot/i },
+const BOT_SIGNATURES: Array<{
+  name: string
+  category: 'search_engine' | 'ai_search' | 'ai_training' | 'social_preview'
+  role: 'search_index' | 'ai_discovery' | 'user_fetch' | 'ai_training' | 'social_preview'
+  rx: RegExp
+}> = [
+  { name: 'OAI-SearchBot', category: 'ai_search', role: 'ai_discovery', rx: /OAI-SearchBot/i },
+  { name: 'ChatGPT-User', category: 'ai_search', role: 'user_fetch', rx: /ChatGPT-User/i },
+  { name: 'GPTBot', category: 'ai_training', role: 'ai_training', rx: /GPTBot/i },
+  { name: 'PerplexityBot', category: 'ai_search', role: 'ai_discovery', rx: /PerplexityBot/i },
+  { name: 'Perplexity-User', category: 'ai_search', role: 'user_fetch', rx: /Perplexity-User/i },
+  { name: 'Claude-SearchBot', category: 'ai_search', role: 'ai_discovery', rx: /Claude-SearchBot/i },
+  { name: 'Claude-User', category: 'ai_search', role: 'user_fetch', rx: /Claude-User/i },
+  { name: 'ClaudeBot', category: 'ai_training', role: 'ai_training', rx: /ClaudeBot/i },
+  { name: 'anthropic-ai', category: 'ai_training', role: 'ai_training', rx: /anthropic-ai/i },
+  { name: 'Google-Extended', category: 'ai_training', role: 'ai_training', rx: /Google-Extended/i },
+  { name: 'Googlebot', category: 'search_engine', role: 'search_index', rx: /Googlebot|Google-InspectionTool/i },
+  { name: 'Bingbot', category: 'search_engine', role: 'search_index', rx: /Bingbot|bingpreview/i },
+  { name: 'Applebot', category: 'search_engine', role: 'search_index', rx: /Applebot/i },
+  { name: 'DuckAssistBot', category: 'ai_search', role: 'ai_discovery', rx: /DuckAssistBot/i },
+  { name: 'DuckDuckBot', category: 'search_engine', role: 'search_index', rx: /DuckDuckBot/i },
+  { name: 'CCBot', category: 'ai_training', role: 'ai_training', rx: /CCBot/i },
+  { name: 'Bytespider', category: 'ai_training', role: 'ai_training', rx: /Bytespider/i },
+  { name: 'PetalBot', category: 'ai_training', role: 'ai_training', rx: /PetalBot/i },
+  { name: 'LinkedInBot', category: 'social_preview', role: 'social_preview', rx: /LinkedInBot/i },
+  { name: 'Twitterbot', category: 'social_preview', role: 'social_preview', rx: /Twitterbot/i },
+  { name: 'Slackbot', category: 'social_preview', role: 'social_preview', rx: /Slackbot/i },
 ]
 
-function recordCrawlerHit(req: Request, statusCode = 200) {
+function detectBotVerificationMethod(req: Request): string {
+  const edgeHeader = String(req.get('x-zentaro-bot-verification') ?? '').trim()
+  if (edgeHeader === 'rfc9421_signed' || edgeHeader === 'verified_ip') {
+    return edgeHeader
+  }
+  const hasRfc9421 =
+    Boolean(req.get('signature')) && Boolean(req.get('signature-input')) && Boolean(req.get('signature-agent'))
+  if (hasRfc9421) return 'rfc9421_signed'
+  return 'ua_claimed'
+}
+
+function recordCrawlerHit(req: Request, statusCode = 200, representation: 'html' | 'markdown' | 'feed' = 'html') {
   try {
     const ua = String(req.get('user-agent') ?? '')
     if (!ua) return
     const match = BOT_SIGNATURES.find((b) => b.rx.test(ua))
     if (!match) return
     const cleanPath = String(req.path || '/').slice(0, 180)
+    const verificationMethod = detectBotVerificationMethod(req)
     db.prepare(
-      `INSERT INTO crawler_activity_logs (bot_name, bot_category, path, status_code) VALUES (?, ?, ?, ?)`,
-    ).run(match.name, match.category, cleanPath, statusCode)
+      `INSERT INTO crawler_activity_logs (bot_name, bot_category, bot_role, representation, verification_method, path, status_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(match.name, match.category, match.role, representation, verificationMethod, cleanPath, statusCode)
   } catch {
     // Never interrupt crawler responses
   }
+}
+
+function parseAcceptQuality(acceptHeader: string, mimeType: string): number {
+  const parts = acceptHeader.toLowerCase().split(',')
+  for (const part of parts) {
+    const [rawMedia, ...params] = part.trim().split(';')
+    if (rawMedia.trim() !== mimeType) continue
+    const qParam = params.find((p) => p.trim().startsWith('q='))
+    if (!qParam) return 1
+    const qVal = Number(qParam.trim().slice(2))
+    return Number.isFinite(qVal) ? Math.max(0, Math.min(1, qVal)) : 1
+  }
+  return -1
+}
+
+function wantsMarkdownRepresentation(req: Request): boolean {
+  const accept = String(req.get('accept') ?? '')
+  if (!accept) return false
+  const mdQ = parseAcceptQuality(accept, 'text/markdown')
+  if (mdQ <= 0) return false
+  const htmlQ = parseAcceptQuality(accept, 'text/html')
+  if (htmlQ > mdQ) return false
+  return true
+}
+
+function buildCoreOrgAndWebSchemas(baseUrl: string, founderRows: Array<{ name: string; slug: string; designation: string; linkedin_url: string }>) {
+  const orgId = `${baseUrl}/#organization`
+  const webId = `${baseUrl}/#website`
+  const orgSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': orgId,
+    name: 'Zentaro Technologies',
+    alternateName: ['Zentaro', 'ZENTARO Technologies'],
+    url: `${baseUrl}/`,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${baseUrl}/images/zentaro-mark.webp`,
+    },
+    description: STATIC_ROUTE_META['/'].description,
+    email: 'arudkumaranv@gmail.com',
+    contactPoint: [
+      {
+        '@type': 'ContactPoint',
+        contactType: 'technical consultation',
+        email: 'arudkumaranv@gmail.com',
+        url: `${baseUrl}/#contact`,
+        availableLanguage: ['English', 'Sinhala', 'Tamil'],
+      },
+    ],
+    foundingLocation: { '@type': 'Place', name: 'Sri Lanka' },
+    areaServed: 'Worldwide',
+    knowsAbout: [
+      'Artificial Intelligence',
+      'Machine Learning',
+      'Deep Learning',
+      'Computer Vision',
+      'Generative AI',
+      'Retrieval-Augmented Generation',
+      'AI Agents',
+      'Custom Software Engineering',
+      'Data Engineering and Analytics',
+      'Cybersecurity',
+      'Cloud and DevOps',
+      'Technical SEO and Digital Growth',
+      'Technology Consulting',
+    ],
+    ...(founderRows.length > 0
+      ? {
+          sameAs: founderRows.map((f) => f.linkedin_url).filter(Boolean),
+          founder: founderRows.map((f) => ({
+            '@type': 'Person',
+            '@id': `${baseUrl}/authors/${encodeURIComponent(f.slug)}#person`,
+            name: f.name,
+            jobTitle: f.designation,
+            url: `${baseUrl}/authors/${encodeURIComponent(f.slug)}`,
+            ...(f.linkedin_url ? { sameAs: [f.linkedin_url] } : {}),
+          })),
+        }
+      : {}),
+  }
+
+  const webSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': webId,
+    name: 'Zentaro Technologies',
+    alternateName: 'Zentaro',
+    url: `${baseUrl}/`,
+    publisher: { '@id': orgId },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${baseUrl}/insights?search={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  }
+
+  return { orgId, webId, orgSchema, webSchema }
 }
 
 function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
@@ -262,46 +380,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           }>)
         : []
 
-    const orgSchema = {
-      '@context': 'https://schema.org',
-      '@type': 'Organization',
-      '@id': orgId,
-      name: 'Zentaro Technologies',
-      alternateName: ['Zentaro', 'ZENTARO Technologies'],
-      url: `${baseUrl}/`,
-      logo: `${baseUrl}/images/zentaro-mark.webp`,
-      description: STATIC_ROUTE_META['/'].description,
-      email: 'arudkumaranv@gmail.com',
-      foundingLocation: { '@type': 'Place', name: 'Sri Lanka' },
-      areaServed: 'Worldwide',
-      ...(founderRows.length > 0
-        ? {
-            sameAs: founderRows.map((f) => f.linkedin_url).filter(Boolean),
-            founder: founderRows.map((f) => ({
-              '@type': 'Person',
-              '@id': `${baseUrl}/authors/${encodeURIComponent(f.slug)}#person`,
-              name: f.name,
-              jobTitle: f.designation,
-              url: `${baseUrl}/authors/${encodeURIComponent(f.slug)}`,
-              ...(f.linkedin_url ? { sameAs: [f.linkedin_url] } : {}),
-            })),
-          }
-        : {}),
-    }
-
-    const webSchema = {
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      '@id': webId,
-      name: 'Zentaro Technologies',
-      url: `${baseUrl}/`,
-      publisher: { '@id': orgId },
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: `${baseUrl}/insights?search={search_term_string}`,
-        'query-input': 'required name=search_term_string',
-      },
-    }
+    const { orgSchema, webSchema } = buildCoreOrgAndWebSchemas(baseUrl, founderRows)
 
     const webPageSchema =
       basePath === '/insights'
@@ -328,16 +407,36 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
                 }
               : {}),
           }
-        : {
-            '@context': 'https://schema.org',
-            '@type': 'WebPage',
-            '@id': `${canonicalUrl}#webpage`,
-            url: canonicalUrl,
-            name: m.title,
-            description: m.description,
-            isPartOf: { '@id': webId },
-            about: { '@id': orgId },
-          }
+        : basePath === '/services'
+          ? {
+              '@context': 'https://schema.org',
+              '@type': 'CollectionPage',
+              '@id': `${canonicalUrl}#webpage`,
+              url: canonicalUrl,
+              name: m.title,
+              description: m.description,
+              isPartOf: { '@id': webId },
+              about: { '@id': orgId },
+              mainEntity: {
+                '@type': 'ItemList',
+                itemListElement: SERVICE_META.map((s, idx) => ({
+                  '@type': 'ListItem',
+                  position: idx + 1,
+                  name: s.title.split('|')[0].trim(),
+                  url: `${baseUrl}${localePrefix}/services/${s.slug}`,
+                })),
+              },
+            }
+          : {
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              '@id': `${canonicalUrl}#webpage`,
+              url: canonicalUrl,
+              name: m.title,
+              description: m.description,
+              isPartOf: { '@id': webId },
+              about: { '@id': orgId },
+            }
 
     const baseJsonLd: Array<Record<string, unknown>> = m.noindex ? [] : [orgSchema, webSchema, webPageSchema]
 
@@ -369,6 +468,11 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
             }${art.category_name ? ` · ${escapeHtmlAttr(art.category_name)}` : ''}</p></article></li>`,
         )
         .join('')}</ul></section>`
+    } else if (basePath === '/services') {
+      ssrExtraHtml = `<section><h2>Core Engineering Capabilities</h2><ul>${SERVICE_META.map(
+        (s) =>
+          `<li><a href="${escapeHtmlAttr(`${localePrefix}/services/${s.slug}`)}">${escapeHtmlAttr(s.title.split('|')[0].trim())}</a>: ${escapeHtmlAttr(s.description)}</li>`,
+      ).join('')}</ul></section>`
     } else if (basePath === '/authors') {
       ssrExtraHtml = `<section><h2>Verified Contributors &amp; Founding Leadership</h2><ul>${authorRows
         .map(
@@ -419,10 +523,20 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
             '@type': 'Service',
             '@id': `${canonicalUrl}#service`,
             name: service.title.split('|')[0].trim(),
+            serviceType: service.title.split('|')[0].trim(),
             description: service.description,
             url: canonicalUrl,
             areaServed: 'Worldwide',
             provider: { '@type': 'Organization', '@id': orgId, name: 'Zentaro Technologies', url: `${baseUrl}/` },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}${localePrefix}/` },
+              { '@type': 'ListItem', position: 2, name: 'Capabilities', item: `${baseUrl}${localePrefix}/services` },
+              { '@type': 'ListItem', position: 3, name: service.title.split('|')[0].trim(), item: canonicalUrl },
+            ],
           },
         ],
       }
@@ -814,7 +928,7 @@ export function createApp() {
 
   app.get('/robots.txt', (req, res) => {
     const baseUrl = getBaseUrl(req)
-    recordCrawlerHit(req, 200)
+    recordCrawlerHit(req, 200, 'feed')
     res.type('text/plain; charset=utf-8').send(
       [
         '# Zentaro Technologies - Search & AI Crawler Governance Policy',
@@ -895,7 +1009,7 @@ export function createApp() {
 
   app.get('/llms.txt', (req, res) => {
     const baseUrl = getBaseUrl(req)
-    recordCrawlerHit(req, 200)
+    recordCrawlerHit(req, 200, 'markdown')
     const nowIso = new Date().toISOString()
     const authors = db.prepare('SELECT name, slug, designation FROM authors ORDER BY id ASC').all() as Array<{
       name: string
@@ -944,7 +1058,7 @@ export function createApp() {
 
   app.get('/sitemap.xml', (req, res) => {
     const baseUrl = getBaseUrl(req)
-    recordCrawlerHit(req, 200)
+    recordCrawlerHit(req, 200, 'feed')
     const nowIso = new Date().toISOString()
 
     const authorRows = db.prepare('SELECT slug, updated_at FROM authors ORDER BY id ASC').all() as Array<{
@@ -1014,6 +1128,33 @@ export function createApp() {
     })
   }
 
+  app.get('/api/ai-markdown', (req, res) => {
+    const rawPath = String(req.query.path ?? '/').split('?')[0].trim() || '/'
+    const { basePath, explicitLocale, locale } = stripServerLocalePrefix(rawPath)
+    if (basePath.startsWith('/admin') || basePath.startsWith('/api') || basePath.startsWith('/uploads')) {
+      res.status(403).type('text/plain; charset=utf-8').send('Forbidden')
+      return
+    }
+    const baseUrl = getBaseUrl(req)
+    const localePrefix = locale === 'en' ? '' : explicitLocale ? `/${locale}` : ''
+    const preview = req.query.preview === '1' || req.query.preview === 'true'
+    const sessionUser = preview ? resolveSessionUser(req) : null
+    const allowPreview = Boolean(sessionUser && isPrivilegedCmsRole(sessionUser.role))
+    const mdResult = renderMarkdownForRoute(basePath, baseUrl, localePrefix, { allowPreview })
+    recordCrawlerHit(req, mdResult.status, 'markdown')
+    res.setHeader('Vary', 'Accept')
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+    res.setHeader('x-markdown-tokens', String(mdResult.tokenEstimate))
+    res.setHeader('Link', `<${mdResult.canonicalUrl}>; rel="canonical"`)
+    if (allowPreview || mdResult.status === 404) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+      res.setHeader('Cache-Control', 'private, no-store')
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=300')
+    }
+    res.status(mdResult.status).send(mdResult.markdown)
+  })
+
   app.use('/api/auth', authRoutes)
   app.use('/api', publicRoutes)
   app.use('/api/admin', adminRoutes)
@@ -1039,6 +1180,50 @@ export function createApp() {
     const qsIndex = req.originalUrl.indexOf('?')
     const querySuffix = qsIndex >= 0 ? req.originalUrl.slice(qsIndex) : ''
     res.redirect(301, `${localePrefix}${targetSlug}${querySuffix}`)
+  })
+
+  // HTTP Accept: text/markdown content negotiation on public canonical routes
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next()
+      return
+    }
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/uploads') ||
+      req.path.startsWith('/assets') ||
+      /\.(js|css|map|png|jpg|jpeg|webp|svg|ico|woff2?|webmanifest|json|xml|txt)$/i.test(req.path)
+    ) {
+      next()
+      return
+    }
+    const { basePath, explicitLocale, locale } = stripServerLocalePrefix(req.path)
+    if (basePath === '/admin' || basePath.startsWith('/admin/')) {
+      next()
+      return
+    }
+    if (!wantsMarkdownRepresentation(req)) {
+      next()
+      return
+    }
+    const baseUrl = getBaseUrl(req)
+    const localePrefix = locale === 'en' ? '' : explicitLocale ? `/${locale}` : ''
+    const preview = req.query.preview === '1' || req.query.preview === 'true'
+    const sessionUser = preview ? resolveSessionUser(req) : null
+    const allowPreview = Boolean(sessionUser && isPrivilegedCmsRole(sessionUser.role))
+    const mdResult = renderMarkdownForRoute(basePath, baseUrl, localePrefix, { allowPreview })
+    recordCrawlerHit(req, mdResult.status, 'markdown')
+    res.setHeader('Vary', 'Accept')
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+    res.setHeader('x-markdown-tokens', String(mdResult.tokenEstimate))
+    res.setHeader('Link', `<${mdResult.canonicalUrl}>; rel="canonical"`)
+    if (allowPreview || mdResult.status === 404) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+      res.setHeader('Cache-Control', 'private, no-store')
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=300')
+    }
+    res.status(mdResult.status).send(mdResult.markdown)
   })
 
   app.use(
@@ -1084,7 +1269,8 @@ export function createApp() {
       }
       const baseUrl = getBaseUrl(req)
       const seo = resolveRouteSeo(req, baseUrl)
-      recordCrawlerHit(req, seo.status)
+      recordCrawlerHit(req, seo.status, 'html')
+      res.setHeader('Vary', 'Accept')
       if (seo.noindex) {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow')
       }
