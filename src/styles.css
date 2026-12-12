@@ -3322,18 +3322,18 @@ blockquote {
   right: 20px;
   width: 98px;
   height: 98px;
-  padding: 3px;
+  padding: 4px;
   border-radius: 50%;
   background: var(--color-porcelain-elevated);
-  border: 1.5px solid rgba(52, 87, 213, 0.42);
-  box-shadow: 0 8px 20px rgba(11, 13, 27, 0.1);
+  border: 1px solid rgba(11, 13, 27, 0.14);
+  box-shadow: 0 8px 22px rgba(11, 13, 27, 0.09);
   overflow: hidden;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
 }
 
 .ent-leader-card:hover .ent-leader-avatar-overlap {
   transform: translateY(-2px);
-  border-color: var(--color-cobalt);
+  border-color: rgba(52, 87, 213, 0.48);
 }
 
 .ent-leader-photo {
@@ -3353,8 +3353,8 @@ blockquote {
 }
 
 .ent-leader-photo-3 {
-  object-position: 54% 30%;
-  transform: scale(1.12);
+  object-position: 50% 24%;
+  transform: scale(1.06);
 }
 
 .ent-leader-top-text {
@@ -3362,7 +3362,7 @@ blockquote {
   flex-direction: column;
   align-items: flex-start;
   padding-right: 110px;
-  min-height: 62px;
+  min-height: 76px;
   margin-bottom: 14px;
 }
 
