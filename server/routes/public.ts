@@ -373,11 +373,24 @@ router.get('/authors', (_req, res) => {
       `SELECT au.*, COUNT(CASE WHEN a.status = 'published' THEN 1 END) as article_count
        FROM authors au
        LEFT JOIN articles a ON a.author_id = au.id
+       WHERE au.is_visible = 1
        GROUP BY au.id
-       ORDER BY au.id ASC`,
+       ORDER BY au.display_order ASC, au.id ASC`,
     )
     .all()
   res.json({ authors })
+})
+
+router.get('/leadership', (_req, res) => {
+  const leadership = db
+    .prepare(
+      `SELECT id, name, slug, designation, avatar_url, biography, expertise, background, linkedin_url, website_url, is_leadership, display_order, is_visible
+       FROM authors
+       WHERE is_leadership = 1 AND is_visible = 1
+       ORDER BY display_order ASC, id ASC`,
+    )
+    .all()
+  res.json({ leadership })
 })
 
 router.get('/authors/:slug', (req, res) => {

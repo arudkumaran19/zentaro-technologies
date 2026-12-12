@@ -56,6 +56,9 @@ CREATE TABLE IF NOT EXISTS authors (
   background TEXT NOT NULL DEFAULT '',
   linkedin_url TEXT NOT NULL DEFAULT '',
   website_url TEXT NOT NULL DEFAULT '',
+  is_leadership INTEGER NOT NULL DEFAULT 0,
+  display_order INTEGER NOT NULL DEFAULT 100,
+  is_visible INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -369,6 +372,9 @@ for (const alterSql of [
   `ALTER TABLE crawler_activity_logs ADD COLUMN bot_role TEXT NOT NULL DEFAULT 'search_index'`,
   `ALTER TABLE crawler_activity_logs ADD COLUMN representation TEXT NOT NULL DEFAULT 'html'`,
   `ALTER TABLE crawler_activity_logs ADD COLUMN verification_method TEXT NOT NULL DEFAULT 'ua_claimed'`,
+  `ALTER TABLE authors ADD COLUMN is_leadership INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE authors ADD COLUMN display_order INTEGER NOT NULL DEFAULT 100`,
+  `ALTER TABLE authors ADD COLUMN is_visible INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE articles ADD COLUMN featured_image_position TEXT NOT NULL DEFAULT 'center center'`,
   `ALTER TABLE articles ADD COLUMN author_id INTEGER REFERENCES authors(id) ON DELETE SET NULL`,
   `ALTER TABLE articles ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0`,
@@ -538,6 +544,10 @@ export function seedDatabase() {
     )
   }
 
+  db.prepare(`UPDATE authors SET is_leadership = 1, display_order = 1, is_visible = 1 WHERE slug = 'arudkumaran-vengadeswaran' AND display_order = 100`).run()
+  db.prepare(`UPDATE authors SET is_leadership = 1, display_order = 2, is_visible = 1 WHERE slug = 'ravichandran-harini' AND display_order = 100`).run()
+  db.prepare(`UPDATE authors SET is_leadership = 1, display_order = 3, is_visible = 1 WHERE slug = 'shehani-lakshika-chandrakumar' AND display_order = 100`).run()
+
   const authorRows = db.prepare('SELECT id, slug, name FROM authors').all() as Array<{
     id: number
     slug: string
@@ -694,6 +704,12 @@ export function seedDatabase() {
   db.prepare(`UPDATE articles SET author_avatar = '/images/ravichandran-harini.webp' WHERE author_avatar = '/images/ravichandran-harini.png'`).run()
   db.prepare(`UPDATE articles SET author_avatar = '/images/arudkumaran-vengadeswaran.webp' WHERE author_avatar = '/images/arudkumaran-vengadeswaran.jpg'`).run()
   db.prepare(`UPDATE articles SET author_avatar = '/images/shehani-lakshika.webp' WHERE author_avatar = '/images/shehani-lakshika.png'`).run()
+  db.prepare(`UPDATE authors SET designation = 'Founder & CEO' WHERE slug = 'arudkumaran-vengadeswaran' AND designation LIKE 'Co-Founder & Chief Executive Officer%'`).run()
+  db.prepare(`UPDATE authors SET designation = 'Co-Founder & CTO' WHERE slug = 'ravichandran-harini' AND designation LIKE 'Co-Founder & Chief Technology Officer%'`).run()
+  db.prepare(`UPDATE authors SET designation = 'Co-Founder & CISO' WHERE slug = 'shehani-lakshika-chandrakumar' AND designation LIKE 'Co-Founder & Chief Information Security Officer%'`).run()
+  db.prepare(`UPDATE articles SET author_role = 'Founder & CEO' WHERE author_role LIKE 'Co-Founder & Chief Executive Officer%'`).run()
+  db.prepare(`UPDATE articles SET author_role = 'Co-Founder & CTO' WHERE author_role LIKE 'Co-Founder & Chief Technology Officer%'`).run()
+  db.prepare(`UPDATE articles SET author_role = 'Co-Founder & CISO' WHERE author_role LIKE 'Co-Founder & Chief Information Security Officer%'`).run()
   const settings = getAnalyticsSettings()
   pruneExpiredAnalytics(settings.retentionDays)
 

@@ -39,10 +39,10 @@ export const INITIAL_AUTHORS: SeedAuthorSpec[] = [
   {
     name: 'Arudkumaran Vengadeswaran',
     slug: 'arudkumaran-vengadeswaran',
-    designation: 'Co-Founder & Chief Executive Officer · CEO',
+    designation: 'Founder & CEO',
     avatar_url: '/images/arudkumaran-vengadeswaran.webp',
     biography:
-      'Arudkumaran Vengadeswaran is Co-Founder & Chief Executive Officer at Zentaro Technologies. He leads company vision, business strategy, client discovery, and collaborative technology delivery across startups, SMEs, and enterprise teams.',
+      'Arudkumaran Vengadeswaran is Founder & CEO at Zentaro Technologies. He leads company vision, business strategy, client discovery, and collaborative technology delivery across startups, SMEs, and enterprise teams.',
     expertise: 'Business Strategy, Product Planning, Software Architecture, Client Partnerships',
     background:
       'Focuses on aligning technical architecture with real operational workflows, clear scoping, and long-term maintainability for organisations at different stages of digital maturity.',
@@ -52,10 +52,10 @@ export const INITIAL_AUTHORS: SeedAuthorSpec[] = [
   {
     name: 'Ravichandran Harini',
     slug: 'ravichandran-harini',
-    designation: 'Co-Founder & Chief Technology Officer · CTO',
+    designation: 'Co-Founder & CTO',
     avatar_url: '/images/ravichandran-harini.webp',
     biography:
-      'Ravichandran Harini is Co-Founder & Chief Technology Officer at Zentaro Technologies. She shapes technical strategy, applied artificial intelligence engineering, retrieval-augmented workflows, and dependable software architecture.',
+      'Ravichandran Harini is Co-Founder & CTO at Zentaro Technologies. She shapes technical strategy, applied artificial intelligence engineering, retrieval-augmented workflows, and dependable software architecture.',
     expertise: 'Applied AI, LLM & RAG Systems, Software Architecture, Workflow Automation',
     background:
       'Leads technical design across intelligent applications, grounded retrieval pipelines, human-in-the-loop automation, and modular system engineering.',
@@ -65,10 +65,10 @@ export const INITIAL_AUTHORS: SeedAuthorSpec[] = [
   {
     name: 'Shehani Lakshika Chandrakumar',
     slug: 'shehani-lakshika-chandrakumar',
-    designation: 'Co-Founder & Chief Information Security Officer · CISO',
+    designation: 'Co-Founder & CISO',
     avatar_url: '/images/shehani-lakshika.webp',
     biography:
-      'Shehani Lakshika Chandrakumar is Co-Founder & Chief Information Security Officer at Zentaro Technologies. She champions security-minded engineering, access governance, application security, and data protection across software lifecycles.',
+      'Shehani Lakshika Chandrakumar is Co-Founder & CISO at Zentaro Technologies. She champions security-minded engineering, access governance, application security, and data protection across software lifecycles.',
     expertise: 'Cybersecurity Strategy, Application Security, Identity & Access, Risk Management',
     background:
       'Guides secure system design, schema validation, defensive API boundaries, and responsible pre-production risk evaluation for web and enterprise platforms.',
@@ -104,7 +104,7 @@ export const INITIAL_ARTICLES: SeedArticleSpec[] = [
     featuredImagePosition: 'center center',
     authorSlug: 'ravichandran-harini',
     authorName: 'Ravichandran Harini',
-    authorRole: 'Co-Founder & Chief Technology Officer · CTO',
+    authorRole: 'Co-Founder & CTO',
     authorAvatar: '/images/ravichandran-harini.webp',
     publishedAt: '2026-11-10T09:00:00.000Z',
     tags: ['applied-ai', 'human-in-the-loop', 'architecture'],
@@ -229,7 +229,7 @@ export interface GroundedProposal&lt;T&gt; {
     featuredImagePosition: 'center center',
     authorSlug: 'arudkumaran-vengadeswaran',
     authorName: 'Arudkumaran Vengadeswaran',
-    authorRole: 'Co-Founder & Chief Executive Officer · CEO',
+    authorRole: 'Founder & CEO',
     authorAvatar: '/images/arudkumaran-vengadeswaran.webp',
     publishedAt: '2026-10-28T09:00:00.000Z',
     tags: ['architecture'],
@@ -355,7 +355,7 @@ export function assertValidStatusTransition(current: string, next: string) {
     featuredImagePosition: 'center center',
     authorSlug: 'shehani-lakshika-chandrakumar',
     authorName: 'Shehani Lakshika Chandrakumar',
-    authorRole: 'Co-Founder & Chief Information Security Officer · CISO',
+    authorRole: 'Co-Founder & CISO',
     authorAvatar: '/images/shehani-lakshika.webp',
     publishedAt: '2026-10-14T09:00:00.000Z',
     tags: ['cybersecurity', 'cloud-delivery'],
@@ -611,7 +611,7 @@ WHERE o.status != 'cancelled';</code></pre>
     featuredImagePosition: 'center center',
     authorSlug: 'ravichandran-harini',
     authorName: 'Ravichandran Harini',
-    authorRole: 'Co-Founder & Chief Technology Officer · CTO',
+    authorRole: 'Co-Founder & CTO',
     authorAvatar: '/images/ravichandran-harini.webp',
     publishedAt: '2026-11-28T09:00:00.000Z',
     tags: ['applied-ai', 'architecture'],
@@ -795,7 +795,7 @@ WHERE o.status != 'cancelled';</code></pre>
     featuredImagePosition: 'center center',
     authorSlug: 'arudkumaran-vengadeswaran',
     authorName: 'Arudkumaran Vengadeswaran',
-    authorRole: 'Co-Founder & Chief Executive Officer · CEO',
+    authorRole: 'Founder & CEO',
     authorAvatar: '/images/arudkumaran-vengadeswaran.webp',
     publishedAt: '2026-04-02T09:00:00.000Z',
     tags: ['technical-seo', 'aeo', 'geo', 'architecture'],

@@ -1206,17 +1206,17 @@ export const enBundle: TranslationBundle = {
     ],
     leadership: [
       {
-        role: 'Co-Founder & Chief Executive Officer · CEO',
+        role: 'Founder & CEO',
         focus: 'Business strategy, company vision, leadership, partnerships and business development.',
         intro: 'Guiding Zentaro’s direction and connecting business goals with thoughtful technology decisions.',
       },
       {
-        role: 'Co-Founder & Chief Technology Officer · CTO',
+        role: 'Co-Founder & CTO',
         focus: 'Technology strategy, AI engineering, software architecture, intelligent applications and technical innovation.',
         intro: 'Shaping the technical vision and engineering intelligent products with thoughtful architecture and applied AI.',
       },
       {
-        role: 'Co-Founder & Chief Information Security Officer · CISO',
+        role: 'Co-Founder & CISO',
         focus: 'Information security, cybersecurity strategy, data protection, risk management and secure technology development.',
         intro: 'Championing security-minded engineering, data protection and responsible technology practices.',
       },

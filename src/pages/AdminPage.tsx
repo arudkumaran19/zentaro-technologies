@@ -85,6 +85,9 @@ function emptyAuthorDraft(): AuthorPayload {
     background: '',
     linkedin_url: '',
     website_url: '',
+    is_leadership: false,
+    display_order: 100,
+    is_visible: true,
   }
 }
 
@@ -105,7 +108,7 @@ function emptyDraft(): ArticlePayload {
     tags: [],
     author_id: null,
     author_name: 'Ravichandran Harini',
-    author_role: 'Co-Founder & Chief Technology Officer · CTO',
+    author_role: 'Co-Founder & CTO',
     author_avatar: '/images/ravichandran-harini.webp',
     seo_title: '',
     seo_description: '',
@@ -275,7 +278,7 @@ export default function AdminPage() {
       category_id: categories[0]?.id ?? null,
       author_id: defaultAuthor?.id ?? null,
       author_name: defaultAuthor?.name ?? 'Ravichandran Harini',
-      author_role: defaultAuthor?.designation ?? 'Co-Founder & Chief Technology Officer · CTO',
+      author_role: defaultAuthor?.designation ?? 'Co-Founder & CTO',
       author_avatar: defaultAuthor?.avatar_url ?? '/images/ravichandran-harini.webp',
     })
     setTagInput('')
@@ -426,6 +429,9 @@ export default function AdminPage() {
       background: au.background,
       linkedin_url: au.linkedin_url,
       website_url: au.website_url,
+      is_leadership: Boolean(au.is_leadership),
+      display_order: typeof au.display_order === 'number' ? au.display_order : 100,
+      is_visible: au.is_visible === undefined ? true : Boolean(au.is_visible),
     })
     setFeedback('')
     setErrorMsg('')
@@ -1188,6 +1194,41 @@ export default function AdminPage() {
                           placeholder="https://..."
                         />
                       </label>
+                    </div>
+
+                    <div className="admin-form-two-col">
+                      <label>
+                        Display Order
+                        <input
+                          type="number"
+                          min={1}
+                          max={999}
+                          value={authorForm.display_order ?? 100}
+                          onChange={(e) =>
+                            setAuthorForm({ ...authorForm, display_order: Math.max(1, Number(e.target.value) || 100) })
+                          }
+                        />
+                      </label>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, justifyContent: 'center' }}>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            style={{ width: 'auto', margin: 0 }}
+                            checked={Boolean(authorForm.is_leadership)}
+                            onChange={(e) => setAuthorForm({ ...authorForm, is_leadership: e.target.checked })}
+                          />
+                          <span>Show in &ldquo;The People Behind Zentaro&rdquo;</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            style={{ width: 'auto', margin: 0 }}
+                            checked={authorForm.is_visible === undefined ? true : Boolean(authorForm.is_visible)}
+                            onChange={(e) => setAuthorForm({ ...authorForm, is_visible: e.target.checked })}
+                          />
+                          <span>Published &amp; Visible on Public Site</span>
+                        </label>
+                      </div>
                     </div>
 
                     <div className="admin-author-form-actions">

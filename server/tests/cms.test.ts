@@ -1437,3 +1437,54 @@ test('AI-ready Accept: text/markdown negotiation, Vary cache headers, security i
   )
   assert.ok(visBody.topCrawledUrls.some((u) => u.markdownHits >= 1))
 })
+
+test('Public /api/leadership returns ordered visible founders and CMS updates visibility/order', async () => {
+  const pubRes = await fetch(`${baseUrl}/api/leadership`)
+  assert.equal(pubRes.status, 200)
+  const pubBody = (await pubRes.json()) as {
+    leadership: Array<{ id: number; name: string; slug: string; designation: string; display_order: number }>
+  }
+  assert.equal(pubBody.leadership.length, 3)
+  assert.equal(pubBody.leadership[0]?.slug, 'arudkumaran-vengadeswaran')
+  assert.equal(pubBody.leadership[0]?.designation, 'Founder & CEO')
+  assert.equal(pubBody.leadership[1]?.slug, 'ravichandran-harini')
+  assert.equal(pubBody.leadership[2]?.slug, 'shehani-lakshika-chandrakumar')
+
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  assert.equal(loginRes.status, 200)
+  const adminSess = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+
+  // Create a temporary hidden leadership profile, confirm hidden, then delete
+  const createRes = await fetch(`${baseUrl}/api/admin/authors`, {
+    method: 'POST',
+    headers: { Cookie: adminSess, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Temp Leadership Test',
+      designation: 'Advisor',
+      avatar_url: '',
+      biography: 'Temporary verification record.',
+      expertise: 'Architecture',
+      background: '',
+      linkedin_url: '',
+      website_url: '',
+      is_leadership: true,
+      display_order: 4,
+      is_visible: false,
+    }),
+  })
+  assert.equal(createRes.status, 201)
+  const created = (await createRes.json()) as { author: { id: number } }
+
+  const stillThree = (await (await fetch(`${baseUrl}/api/leadership`)).json()) as { leadership: unknown[] }
+  assert.equal(stillThree.leadership.length, 3)
+
+  const delRes = await fetch(`${baseUrl}/api/admin/authors/${created.author.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(delRes.status, 200)
+})

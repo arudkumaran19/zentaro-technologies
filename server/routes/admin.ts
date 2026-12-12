@@ -458,6 +458,9 @@ const authorInputSchema = z.object({
   background: z.string().trim().max(1500).optional().default(''),
   linkedin_url: z.string().trim().max(500).optional().default(''),
   website_url: z.string().trim().max(500).optional().default(''),
+  is_leadership: z.boolean().optional().default(false),
+  display_order: z.number().int().min(1).max(999).optional().default(100),
+  is_visible: z.boolean().optional().default(true),
 })
 
 function ensureUniqueAuthorSlug(name: string, excludeId?: number): string {
@@ -475,7 +478,7 @@ function ensureUniqueAuthorSlug(name: string, excludeId?: number): string {
 }
 
 router.get('/authors', (_req, res) => {
-  const authors = db.prepare('SELECT * FROM authors ORDER BY id ASC').all() as unknown as AuthorRecord[]
+  const authors = db.prepare('SELECT * FROM authors ORDER BY display_order ASC, id ASC').all() as unknown as AuthorRecord[]
   const articles = db
     .prepare('SELECT id, author_id, title, slug, status FROM articles WHERE author_id IS NOT NULL ORDER BY updated_at DESC')
     .all() as Array<{ id: number; author_id: number; title: string; slug: string; status: string }>
@@ -507,8 +510,8 @@ router.post('/authors', (req: AuthedRequest, res) => {
   try {
     const result = db
       .prepare(
-        `INSERT INTO authors (name, slug, designation, avatar_url, biography, expertise, background, linkedin_url, website_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO authors (name, slug, designation, avatar_url, biography, expertise, background, linkedin_url, website_url, is_leadership, display_order, is_visible)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         d.name,
@@ -520,6 +523,9 @@ router.post('/authors', (req: AuthedRequest, res) => {
         d.background,
         sanitizeOptionalUrl(d.linkedin_url),
         sanitizeOptionalUrl(d.website_url),
+        d.is_leadership ? 1 : 0,
+        d.display_order,
+        d.is_visible ? 1 : 0,
       )
     const authorId = Number(result.lastInsertRowid)
     const author = db.prepare('SELECT * FROM authors WHERE id = ?').get(authorId)
@@ -557,6 +563,7 @@ router.put('/authors/:id', (req: AuthedRequest, res) => {
       `UPDATE authors SET
          name = ?, slug = ?, designation = ?, avatar_url = ?, biography = ?,
          expertise = ?, background = ?, linkedin_url = ?, website_url = ?,
+         is_leadership = ?, display_order = ?, is_visible = ?,
          updated_at = datetime('now')
        WHERE id = ?`,
     ).run(
@@ -569,6 +576,9 @@ router.put('/authors/:id', (req: AuthedRequest, res) => {
       d.background,
       sanitizeOptionalUrl(d.linkedin_url),
       sanitizeOptionalUrl(d.website_url),
+      d.is_leadership ? 1 : 0,
+      d.display_order,
+      d.is_visible ? 1 : 0,
       id,
     )
     // Sync linked articles so updated designation/avatar/name propagate consistently

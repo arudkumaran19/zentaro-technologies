@@ -29,6 +29,9 @@ export interface CmsAuthor {
   background: string
   linkedin_url: string
   website_url: string
+  is_leadership?: number | boolean
+  display_order?: number
+  is_visible?: number | boolean
   article_count?: number
   articles?: Array<{ id: number; title: string; slug: string; status: string }>
 }
@@ -449,6 +452,9 @@ export interface AuthorPayload {
   background: string
   linkedin_url: string
   website_url: string
+  is_leadership?: boolean
+  display_order?: number
+  is_visible?: boolean
 }
 
 export interface LegalPolicySection {
@@ -628,6 +634,10 @@ export const cmsApi = {
 
   getPublicAuthors() {
     return requestJson<{ authors: CmsAuthor[] }>('/api/authors')
+  },
+
+  getPublicLeadership() {
+    return requestJson<{ leadership: CmsAuthor[] }>('/api/leadership')
   },
 
   getPublicAuthor(slug: string) {

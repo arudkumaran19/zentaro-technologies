@@ -31,7 +31,7 @@ export const siteConfig = {
 export const leadership = [
   {
     name: 'Arudkumaran Vengadeswaran',
-    role: 'Co-Founder & Chief Executive Officer · CEO',
+    role: 'Founder & CEO',
     portrait: '/images/arudkumaran-vengadeswaran.webp',
     portraitWidth: 720,
     portraitHeight: 720,
@@ -42,7 +42,7 @@ export const leadership = [
   },
   {
     name: 'Ravichandran Harini',
-    role: 'Co-Founder & Chief Technology Officer · CTO',
+    role: 'Co-Founder & CTO',
     portrait: '/images/ravichandran-harini.webp',
     portraitWidth: 460,
     portraitHeight: 325,
@@ -53,7 +53,7 @@ export const leadership = [
   },
   {
     name: 'Shehani Lakshika Chandrakumar',
-    role: 'Co-Founder & Chief Information Security Officer · CISO',
+    role: 'Co-Founder & CISO',
     portrait: '/images/shehani-lakshika.webp',
     portraitWidth: 585,
     portraitHeight: 420,

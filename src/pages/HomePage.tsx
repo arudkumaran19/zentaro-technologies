@@ -31,7 +31,7 @@ import { PhilosophySymbol, SectionAtmosphere } from '../components/backgrounds/S
 import { findAuthorProfileUrl } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
-import { cmsApi, type CmsArticle } from '../lib/api'
+import { cmsApi, type CmsArticle, type CmsAuthor } from '../lib/api'
 import { recordReplayFormStage, trackEvent } from '../lib/analytics'
 import { EASE_EDITORIAL, EASE_UI, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
 import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebPageJsonLd, buildWebsiteJsonLd, slugifyAuthorName, useSeoMeta } from '../lib/seo'
@@ -102,6 +102,7 @@ export default function HomePage({
 
   const [cmsArticles, setCmsArticles] = useState<CmsArticle[]>([])
   const [articlesLoaded, setArticlesLoaded] = useState(false)
+  const [cmsLeadership, setCmsLeadership] = useState<CmsAuthor[] | null>(null)
 
   const [selectedService, setSelectedService] = useState('')
   const [formState, setFormState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
@@ -183,6 +184,14 @@ export default function HomePage({
       .catch(() => {
         if (active) setArticlesLoaded(true)
       })
+    cmsApi
+      .getPublicLeadership()
+      .then((res) => {
+        if (active && Array.isArray(res?.leadership) && res.leadership.length > 0) {
+          setCmsLeadership(res.leadership)
+        }
+      })
+      .catch(() => {})
     return () => {
       active = false
     }
@@ -1207,48 +1216,73 @@ export default function HomePage({
               </div>
 
               <div className="ent-leadership-grid gsap-reveal-group">
-                {leadership.map((person, index) => (
+                {(cmsLeadership && cmsLeadership.length > 0
+                  ? cmsLeadership.map((au) => {
+                      const staticMatch = leadership.find(
+                        (s) => s.name.toLowerCase() === au.name.trim().toLowerCase(),
+                      )
+                      return {
+                        name: au.name,
+                        slug: au.slug,
+                        role: au.designation || staticMatch?.role || '',
+                        portrait: au.avatar_url || staticMatch?.portrait || '/images/zentaro-mark.webp',
+                        portraitWidth: staticMatch?.portraitWidth ?? 600,
+                        portraitHeight: staticMatch?.portraitHeight ?? 600,
+                        intro: staticMatch?.intro || au.background || au.biography || '',
+                        focus: staticMatch?.focus || au.expertise || au.background || '',
+                        linkedin: au.linkedin_url || staticMatch?.linkedin || '',
+                      }
+                    })
+                  : leadership.map((p) => ({
+                      ...p,
+                      slug: slugifyAuthorName(p.name),
+                    }))
+                ).map((person, index) => (
                   <article className="ent-leader-card" key={person.name}>
-                    <div className="ent-leader-photo-wrap">
+                    <div className="ent-leader-avatar-overlap">
                       <img
-                        className={`ent-leader-photo ent-leader-photo-${index + 1}`}
+                        className={`ent-leader-photo ent-leader-photo-${(index % 3) + 1}`}
                         src={person.portrait}
-                        alt={`${person.name} (${person.role})`}
+                        alt={`${person.name}, ${person.role} at Zentaro Technologies`}
                         width={person.portraitWidth}
                         height={person.portraitHeight}
                         loading="lazy"
                         decoding="async"
                       />
                     </div>
-                    <div className="ent-leader-content">
-                      <div className="ent-leader-top">
-                        <span className="ent-leader-role mono-text">{person.role}</span>
-                        {person.linkedin && (
-                          <a
-                            className="ent-leader-linkedin"
-                            href={person.linkedin}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`${person.name} ${ui.leadershipSection.linkedinAria}`}
-                          >
-                            <Linkedin size={16} />
-                          </a>
-                        )}
-                      </div>
+
+                    <div className="ent-leader-top-text">
+                      <span className="ent-leader-role mono-text">{person.role}</span>
                       <h3>
                         <Link
-                          className="ent-leader-profile-link"
-                          to={localizePath(`/authors/${slugifyAuthorName(person.name)}`)}
+                          className="ent-leader-name-link"
+                          to={localizePath(`/authors/${person.slug}`)}
                         >
                           {person.name}
                         </Link>
                       </h3>
-                      <p>{person.intro}</p>
-                      <div className="ent-leader-focus">
-                        <span className="mono-text">{ui.leadershipSection.focusLabel}</span>
-                        <small>{person.focus}</small>
-                      </div>
                     </div>
+
+                    <p className="ent-leader-intro">{person.intro}</p>
+
+                    <div className="ent-leader-focus">
+                      <span className="mono-text">{ui.leadershipSection.focusLabel}</span>
+                      <small>{person.focus}</small>
+                    </div>
+
+                    {person.linkedin && (
+                      <div className="ent-leader-actions">
+                        <a
+                          className="ent-leader-linkedin"
+                          href={person.linkedin}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`${person.name} ${ui.leadershipSection.linkedinAria}`}
+                        >
+                          <Linkedin size={14} aria-hidden="true" /> LinkedIn <ArrowUpRight size={13} aria-hidden="true" />
+                        </a>
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>
