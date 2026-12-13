@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
-import { AlertTriangle, ArrowLeft, CheckCircle2, Mail, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import PrivacyRequestForm from '../components/legal/PrivacyRequestForm'
@@ -552,49 +552,6 @@ export function TermsPage() {
           </span>
         )}
       </div>
-    </LegalPageShell>
-  )
-}
-
-export function CareersPage() {
-  const { ui, site, careersPotentialAreas, partnershipCategories } = useLocalizedData()
-  const page = ui.careersPage
-
-  useSeoMeta({
-    title: ui.seo.careersTitle,
-    description: ui.seo.careersDescription,
-    canonicalPath: '/careers',
-  })
-
-  return (
-    <LegalPageShell backLabel={ui.common.backToHome}>
-      <div className="gsap-reveal-head">
-        <h1>{page.title}</h1>
-        <p className="legal-meta mono-text">{page.meta}</p>
-      </div>
-      <p className="gsap-reveal-text">{page.intro1}</p>
-      <p className="gsap-reveal-text">{page.intro2}</p>
-
-      <h2 className="gsap-reveal-head">{page.practiceHeading}</h2>
-      <ul className="legal-pill-list gsap-reveal-list">
-        {careersPotentialAreas.map((area) => (
-          <li key={area}>{area}</li>
-        ))}
-      </ul>
-
-      <h2 className="gsap-reveal-head">{page.partnersHeading}</h2>
-      <p className="gsap-reveal-text">{page.partnersIntro}</p>
-      <ul className="legal-pill-list gsap-reveal-list">
-        {partnershipCategories.map((cat) => (
-          <li key={cat}>{cat}</li>
-        ))}
-      </ul>
-
-      {site.contactEmail && (
-        <a className="ent-pill-primary" href={`mailto:${site.contactEmail}?subject=Zentaro%20Introduction`}>
-          <Mail size={16} aria-hidden="true" /> {page.cta}
-        </a>
-      )}
     </LegalPageShell>
   )
 }
