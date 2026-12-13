@@ -356,11 +356,14 @@ export function renderMarkdownForRoute(
     return { status: 200, canonicalUrl, markdown: md, tokenEstimate: estimateMarkdownTokens(md) }
   }
 
-  if (basePath.startsWith('/authors/')) {
-    const slug = decodeURIComponent(basePath.slice('/authors/'.length))
+  if (basePath.startsWith('/authors/') || basePath.startsWith('/leadership/')) {
+    const isLeadershipPath = basePath.startsWith('/leadership/')
+    const slug = decodeURIComponent(
+      basePath.slice(isLeadershipPath ? '/leadership/'.length : '/authors/'.length),
+    )
     const author = authors.find((a) => a.slug === slug)
     if (author) {
-      const canonicalUrl = `${baseUrl}${localePrefix}/authors/${encodeURIComponent(author.slug)}`
+      const canonicalUrl = `${baseUrl}${localePrefix}/${isLeadershipPath ? 'leadership' : 'authors'}/${encodeURIComponent(author.slug)}`
       const nowIso = new Date().toISOString()
       const authorArticles = db
         .prepare(
