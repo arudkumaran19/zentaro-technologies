@@ -5,7 +5,7 @@ import { ArrowRight, Clock, Globe, Search, Tag, X } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import { SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
-import { findAuthorProfileUrl } from '../config/site'
+import { findAuthorProfileUrl, getAuthorBasePath } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle, type CmsCategory, type CmsTag } from '../lib/api'
@@ -355,7 +355,7 @@ export default function InsightsPage() {
                               <div>
                                 {featuredArticle.author?.slug ? (
                                   <Link
-                                    to={localizePath(`/authors/${featuredArticle.author.slug}`)}
+                                    to={localizePath(getAuthorBasePath(featuredArticle.author.slug))}
                                     className="author-profile-link"
                                   >
                                     <strong>{featuredArticle.author_name}</strong>
@@ -435,7 +435,7 @@ export default function InsightsPage() {
                                     />
                                     <div className="ent-author-meta">
                                       {article.author?.slug ? (
-                                        <Link to={localizePath(`/authors/${article.author.slug}`)}>
+                                        <Link to={localizePath(getAuthorBasePath(article.author.slug))}>
                                           {article.author_name}
                                         </Link>
                                       ) : authorUrl ? (
