@@ -545,9 +545,9 @@ export const itBundle: TranslationBundle = {
       { category: 'Consulenza, UX & Crescita Digitale', tools: ['Strategia IT', 'UX design', 'SEO tecnico', 'Web analytics'] },
     ],
     leadership: [
-      { role: 'Co-Fondatore & Chief Executive Officer · CEO', focus: 'Strategia aziendale, visione, leadership e partnership.', intro: 'Guida la direzione di Zentaro collegando obiettivi d impresa e scelte tecnologiche.' },
-      { role: 'Co-Fondatore & Chief Technology Officer · CTO', focus: 'Strategia tecnologica, ingegneria AI e architettura software.', intro: 'Definisce l architettura tecnica e lo sviluppo di soluzioni intelligenti affidabili.' },
-      { role: 'Co-Fondatore & Chief Information Security Officer · CISO', focus: 'Sicurezza informatica, protezione dati e gestione dei rischi.', intro: 'Promuove sviluppo sicuro fin dalla progettazione e governance responsabile dei dati.' },
+      { role: 'Fondatore & CEO', focus: 'Strategia aziendale, visione, leadership e partnership.', intro: 'Guida la direzione di Zentaro collegando obiettivi d impresa e scelte tecnologiche.' },
+      { role: 'Co-Fondatrice & CTO', focus: 'Strategia tecnologica, ingegneria AI e architettura software.', intro: 'Definisce l architettura tecnica e lo sviluppo di soluzioni intelligenti affidabili.' },
+      { role: 'Co-Fondatrice & CISO', focus: 'Sicurezza informatica, protezione dati e gestione dei rischi.', intro: 'Promuove sviluppo sicuro fin dalla progettazione e governance responsabile dei dati.' },
     ],
     fallbackInsights: [
       { id: 'ai-friction', category: 'AI & SISTEMI INTELLIGENTI', title: 'Dove l AI elimina attriti operativi e dove le persone restano al comando', desc: 'Modelli ML, visione artificiale, assistenti RAG e controllo umano.', status: 'Tema editoriale · Articoli aggiunti dopo revisione' },
