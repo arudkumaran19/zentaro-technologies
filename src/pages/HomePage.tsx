@@ -300,7 +300,7 @@ export default function HomePage({
     title: ui.seo.homeTitle,
     description: ui.seo.homeDescription,
     canonicalPath: '/',
-    ogImage: '/images/capabilities/ai-systems.webp',
+    ogImage: '/images/zentaro-og-card.png',
     jsonLd: [
       buildOrganizationJsonLd({
         description: ui.seo.homeDescription,
