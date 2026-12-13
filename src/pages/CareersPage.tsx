@@ -120,7 +120,7 @@ export default function CareersPage() {
   const formsSectionRef = useRef<HTMLElement>(null)
   const location = useLocation()
   const { locale, localizePath } = useI18n()
-  const { ui } = useLocalizedData()
+  const { ui, careersPotentialAreas, partnershipCategories } = useLocalizedData()
 
   const [opportunities, setOpportunities] = useState<CareerOpportunity[]>([])
   const [opportunitiesLoaded, setOpportunitiesLoaded] = useState(false)
@@ -156,9 +156,14 @@ export default function CareersPage() {
   const collabLoadedAtRef = useRef(Date.now())
 
   const seoMeta = useMemo(() => {
-    const title = "Careers & Collaboration | Build What's Next With Zentaro Technologies"
+    const title =
+      locale === 'en'
+        ? "Careers & Collaboration | Build What's Next With Zentaro Technologies"
+        : ui.seo.careersTitle
     const description =
-      'Explore engineering careers, internships, and strategic technology collaboration opportunities with Zentaro Technologies.'
+      locale === 'en'
+        ? 'Explore engineering careers, internships, and strategic technology collaboration opportunities with Zentaro Technologies.'
+        : ui.seo.careersDescription
     return {
       title,
       description,
@@ -400,11 +405,11 @@ export default function CareersPage() {
             <div className="careers-hero-grid gsap-reveal-head">
               <div>
                 <span className="ent-kicker mono-text">CAREERS &amp; COLLABORATIONS</span>
-                <h1>Build What&apos;s Next With Zentaro.</h1>
+                <h1>{locale === 'en' ? "Build What's Next With Zentaro." : ui.careersPage.title}</h1>
                 <p className="careers-hero-lead">
-                  Zentaro Technologies is an engineering-led company built around continuous learning, practical
-                  innovation, and accountable delivery. We welcome thoughtful engineers, applied AI specialists,
-                  designers, and aligned organisations interested in building dependable technology together.
+                  {locale === 'en'
+                    ? 'Zentaro Technologies is an engineering-led company built around continuous learning, practical innovation, and accountable delivery. We welcome thoughtful engineers, applied AI specialists, designers, and aligned organisations interested in building dependable technology together.'
+                    : ui.careersPage.intro1}
                 </p>
                 <div className="careers-hero-actions">
                   <button
@@ -450,10 +455,11 @@ export default function CareersPage() {
           <SectionAtmosphere variant="porcelain-grid" />
           <div className="ent-container careers-container">
             <div className="ent-center-head gsap-reveal-head">
-              <h2>Opportunities at Zentaro</h2>
+              <h2>{locale === 'en' ? 'Opportunities at Zentaro' : ui.careersPage.practiceHeading}</h2>
               <p>
-                Approved open roles appear below as they become active. If no listed role matches your background,
-                you can still introduce yourself across our core practice areas.
+                {locale === 'en'
+                  ? 'Approved open roles appear below as they become active. If no listed role matches your background, you can still introduce yourself across our core practice areas.'
+                  : ui.careersPage.intro2}
               </p>
             </div>
 
@@ -496,20 +502,22 @@ export default function CareersPage() {
             )}
 
             <div className="careers-areas-grid gsap-reveal-group">
-              {PRACTICE_AREAS.map((area) => {
+              {PRACTICE_AREAS.map((area, idx) => {
                 const Icon = area.icon
+                const localizedTitle =
+                  locale !== 'en' && careersPotentialAreas[idx] ? careersPotentialAreas[idx] : area.title
                 return (
                   <button
                     key={area.title}
                     type="button"
                     className="careers-area-card"
-                    onClick={() => jumpToForm('careers', area.title)}
+                    onClick={() => jumpToForm('careers', localizedTitle)}
                   >
                     <span className="careers-area-icon">
                       <Icon size={18} aria-hidden="true" />
                     </span>
                     <div className="careers-area-copy">
-                      <h3>{area.title}</h3>
+                      <h3>{localizedTitle}</h3>
                       <p>{area.description}</p>
                     </div>
                     <ArrowRight size={15} className="careers-area-arrow" aria-hidden="true" />
@@ -525,29 +533,33 @@ export default function CareersPage() {
           <SectionAtmosphere variant="mist-matrix" />
           <div className="ent-container careers-container">
             <div className="ent-center-head gsap-reveal-head">
-              <h2>Collaboration Pathways</h2>
+              <h2>{locale === 'en' ? 'Collaboration Pathways' : ui.careersPage.partnersHeading}</h2>
               <p>
-                Beyond full-time hiring, Zentaro collaborates with independent specialists, delivery partners,
-                academic researchers, and strategic technology alliances.
+                {locale === 'en'
+                  ? 'Beyond full-time hiring, Zentaro collaborates with independent specialists, delivery partners, academic researchers, and strategic technology alliances.'
+                  : ui.careersPage.partnersIntro}
               </p>
             </div>
 
             <div className="careers-collab-grid gsap-reveal-group">
-              {COLLABORATION_PATHWAYS.map((pathway) => {
+              {COLLABORATION_PATHWAYS.map((pathway, idx) => {
                 const Icon = pathway.icon
+                const localizedTitle =
+                  locale !== 'en' && partnershipCategories[idx] ? partnershipCategories[idx] : pathway.title
                 return (
                   <article key={pathway.title} className="careers-collab-card">
                     <span className="careers-area-icon">
                       <Icon size={18} aria-hidden="true" />
                     </span>
-                    <h3>{pathway.title}</h3>
+                    <h3>{localizedTitle}</h3>
                     <p>{pathway.description}</p>
                     <button
                       type="button"
                       className="ent-link-action"
-                      onClick={() => jumpToForm('collaboration', pathway.title)}
+                      onClick={() => jumpToForm('collaboration', localizedTitle)}
                     >
-                      Propose partnership <ArrowRight size={14} aria-hidden="true" />
+                      {locale === 'en' ? 'Propose partnership' : ui.careersPage.cta}{' '}
+                      <ArrowRight size={14} aria-hidden="true" />
                     </button>
                   </article>
                 )
