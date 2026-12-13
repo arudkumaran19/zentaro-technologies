@@ -6,7 +6,7 @@ import { getAuthorBasePath } from '../../config/site'
 import { extractLocaleFromPath } from '../../i18n/config'
 import { useI18n } from '../../i18n/I18nContext'
 import { useLocalizedData } from '../../i18n/useLocalizedData'
-import { EASE_EDITORIAL, EASE_UI, scrollToSection, scrollToTop } from '../../lib/motion'
+import { EASE_EDITORIAL, EASE_UI, scrollToSection, scrollToTop, SPRING_PILL } from '../../lib/motion'
 import { trackEvent } from '../../lib/analytics'
 import { cmsApi, type CmsArticle, type CmsAuthor } from '../../lib/api'
 
@@ -38,6 +38,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const { ui, services, industries, searchCatalog } = useLocalizedData()
 
   const [openMenu, setOpenMenu] = useState<MenuKey>(null)
+  const [hoveredNav, setHoveredNav] = useState<'capabilities' | 'industries' | 'company' | 'insights' | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
@@ -399,41 +400,104 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
           </div>
         </div>
 
-        <nav className="ent-nav" aria-label={ui.nav.primaryAria}>
-          <button
-            type="button"
-            className={openMenu === 'capabilities' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
-            aria-expanded={openMenu === 'capabilities'}
-            aria-controls="ent-megamenu-panel"
-            onClick={(e) => toggleMenu('capabilities', e.currentTarget)}
-          >
-            {ui.nav.capabilities} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={openMenu === 'industries' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
-            aria-expanded={openMenu === 'industries'}
-            aria-controls="ent-megamenu-panel"
-            onClick={(e) => toggleMenu('industries', e.currentTarget)}
-          >
-            {ui.nav.industries} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={openMenu === 'company' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
-            aria-expanded={openMenu === 'company'}
-            aria-controls="ent-megamenu-panel"
-            onClick={(e) => toggleMenu('company', e.currentTarget)}
-          >
-            {ui.nav.company} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
-          </button>
-          <Link
-            className={basePath.startsWith('/insights') ? 'ent-nav-link active' : 'ent-nav-link'}
-            to={localizePath('/insights')}
-            onClick={() => setOpenMenu(null)}
-          >
-            {ui.nav.insights}
-          </Link>
+        <nav
+          className="ent-nav"
+          aria-label={ui.nav.primaryAria}
+          onMouseLeave={() => setHoveredNav(null)}
+        >
+          {(() => {
+            const activeNavKey =
+              hoveredNav ??
+              (openMenu === 'capabilities' || openMenu === 'industries' || openMenu === 'company'
+                ? openMenu
+                : basePath.startsWith('/insights')
+                  ? 'insights'
+                  : null)
+            return (
+              <>
+                <button
+                  type="button"
+                  className={openMenu === 'capabilities' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
+                  aria-expanded={openMenu === 'capabilities'}
+                  aria-controls="ent-megamenu-panel"
+                  onMouseEnter={() => setHoveredNav('capabilities')}
+                  onFocus={() => setHoveredNav('capabilities')}
+                  onClick={(e) => toggleMenu('capabilities', e.currentTarget)}
+                >
+                  {activeNavKey === 'capabilities' && !reducedMotion && (
+                    <motion.span
+                      layoutId="navbar-top-pill"
+                      className="ent-nav-sliding-pill"
+                      transition={SPRING_PILL}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="ent-nav-label">
+                    {ui.nav.capabilities} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={openMenu === 'industries' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
+                  aria-expanded={openMenu === 'industries'}
+                  aria-controls="ent-megamenu-panel"
+                  onMouseEnter={() => setHoveredNav('industries')}
+                  onFocus={() => setHoveredNav('industries')}
+                  onClick={(e) => toggleMenu('industries', e.currentTarget)}
+                >
+                  {activeNavKey === 'industries' && !reducedMotion && (
+                    <motion.span
+                      layoutId="navbar-top-pill"
+                      className="ent-nav-sliding-pill"
+                      transition={SPRING_PILL}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="ent-nav-label">
+                    {ui.nav.industries} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={openMenu === 'company' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
+                  aria-expanded={openMenu === 'company'}
+                  aria-controls="ent-megamenu-panel"
+                  onMouseEnter={() => setHoveredNav('company')}
+                  onFocus={() => setHoveredNav('company')}
+                  onClick={(e) => toggleMenu('company', e.currentTarget)}
+                >
+                  {activeNavKey === 'company' && !reducedMotion && (
+                    <motion.span
+                      layoutId="navbar-top-pill"
+                      className="ent-nav-sliding-pill"
+                      transition={SPRING_PILL}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="ent-nav-label">
+                    {ui.nav.company} <ChevronDown size={14} className="ent-chevron" aria-hidden="true" />
+                  </span>
+                </button>
+                <Link
+                  className={basePath.startsWith('/insights') ? 'ent-nav-link active' : 'ent-nav-link'}
+                  to={localizePath('/insights')}
+                  onMouseEnter={() => setHoveredNav('insights')}
+                  onFocus={() => setHoveredNav('insights')}
+                  onClick={() => setOpenMenu(null)}
+                >
+                  {activeNavKey === 'insights' && !reducedMotion && (
+                    <motion.span
+                      layoutId="navbar-top-pill"
+                      className="ent-nav-sliding-pill"
+                      transition={SPRING_PILL}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="ent-nav-label">{ui.nav.insights}</span>
+                </Link>
+              </>
+            )
+          })()}
         </nav>
 
         <div className="ent-topbar-right">
