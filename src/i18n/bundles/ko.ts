@@ -521,7 +521,7 @@ export const koBundle: TranslationBundle = {
       { category: '자문, UX 및 디지털 성장', tools: ['제품 탐색 · AI 타당성', 'UI/UX 설계', '기술 SEO 전략', '전환·웹 분석'] },
     ],
     leadership: [
-      { role: '공동 창립자 & CEO', focus: '비즈니스 전략, 기업 비전, 리더십 및 파트너십 개발.', intro: 'Zentaro의 방향을 이끌며 사업 목표와 신중한 기술 결정을 연결합니다.' },
+      { role: '창립자 & CEO', focus: '비즈니스 전략, 기업 비전, 리더십 및 파트너십 개발.', intro: 'Zentaro의 방향을 이끌며 사업 목표와 신중한 기술 결정을 연결합니다.' },
       { role: '공동 창립자 & CTO', focus: '기술 전략, AI 엔지니어링, 소프트웨어 아키텍처 및 기술 혁신.', intro: '탄탄한 아키텍처와 응용 AI로 지능형 제품 개발을 총괄합니다.' },
       { role: '공동 창립자 & CISO', focus: '정보 보안, 사이버 보안 전략, 데이터 보호 및 리스크 관리.', intro: '보안 중심의 엔지니어링과 책임 있는 기술 실무를 주도합니다.' },
     ],
