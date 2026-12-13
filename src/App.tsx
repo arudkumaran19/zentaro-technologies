@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import HomePage from './pages/HomePage'
-import { CareersPage, CookiePolicyPage, PrivacyPage, TermsPage } from './pages/LegalAndCareersPages'
+import CareersPage from './pages/CareersPage'
+import { CookiePolicyPage, PrivacyPage, TermsPage } from './pages/LegalAndCareersPages'
 import CookieConsentBanner from './components/legal/CookieConsentBanner'
 import { I18nProvider } from './i18n/I18nContext'
 import { isSupportedLocale } from './i18n/config'
@@ -59,6 +60,8 @@ function PublicRouteTree({
       <Route path="insights/:slug" element={<ArticleDetailPage />} />
       <Route path="authors" element={<AuthorPage />} />
       <Route path="authors/:slug" element={<AuthorPage />} />
+      <Route path="leadership" element={<AuthorPage />} />
+      <Route path="leadership/:slug" element={<AuthorPage />} />
       <Route path="privacy-policy" element={<PrivacyPage />} />
       <Route path="cookie-policy" element={<CookiePolicyPage />} />
       <Route path="terms-and-conditions" element={<TermsPage />} />
@@ -116,6 +119,8 @@ function App() {
             <Route path="/insights/:slug" element={<ArticleDetailPage />} />
             <Route path="/authors" element={<AuthorPage />} />
             <Route path="/authors/:slug" element={<AuthorPage />} />
+            <Route path="/leadership" element={<AuthorPage />} />
+            <Route path="/leadership/:slug" element={<AuthorPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/privacy-policy" element={<PrivacyPage />} />
             <Route path="/cookie-policy" element={<CookiePolicyPage />} />
