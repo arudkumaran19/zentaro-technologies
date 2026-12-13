@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,7 +32,7 @@ import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { ApiError, cmsApi, type CareerOpportunity } from '../lib/api'
 import { trackEvent } from '../lib/analytics'
-import { scrollToTop, setupScrollReveal } from '../lib/motion'
+import { scrollToTop, setupScrollReveal, SPRING_PILL } from '../lib/motion'
 import { buildBreadcrumbJsonLd, buildWebPageJsonLd, useSeoMeta } from '../lib/seo'
 
 const PRACTICE_AREAS = [
@@ -416,7 +416,7 @@ export default function CareersPage() {
                   </button>
                   <button
                     type="button"
-                    className="ent-pill-outline"
+                    className="ent-pill-outline-dark"
                     onClick={() => jumpToForm('collaboration')}
                   >
                     <Handshake size={16} aria-hidden="true" /> Propose a Collaboration
@@ -512,6 +512,7 @@ export default function CareersPage() {
                       <h3>{area.title}</h3>
                       <p>{area.description}</p>
                     </div>
+                    <ArrowRight size={15} className="careers-area-arrow" aria-hidden="true" />
                   </button>
                 )
               })}
@@ -568,7 +569,17 @@ export default function CareersPage() {
                   className={`careers-tab-btn${activeFormTab === 'careers' ? ' is-active' : ''}`}
                   onClick={() => setActiveFormTab('careers')}
                 >
-                  <Briefcase size={16} aria-hidden="true" /> Employment &amp; Talent Application
+                  {activeFormTab === 'careers' && (
+                    <motion.span
+                      layoutId="careers-tab-indicator"
+                      transition={reducedMotion ? { duration: 0 } : SPRING_PILL}
+                      className="careers-tab-pill"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="careers-tab-label">
+                    <Briefcase size={16} aria-hidden="true" /> Employment &amp; Talent Application
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -577,7 +588,17 @@ export default function CareersPage() {
                   className={`careers-tab-btn${activeFormTab === 'collaboration' ? ' is-active' : ''}`}
                   onClick={() => setActiveFormTab('collaboration')}
                 >
-                  <Handshake size={16} aria-hidden="true" /> Collaboration &amp; Partnership Proposal
+                  {activeFormTab === 'collaboration' && (
+                    <motion.span
+                      layoutId="careers-tab-indicator"
+                      transition={reducedMotion ? { duration: 0 } : SPRING_PILL}
+                      className="careers-tab-pill"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="careers-tab-label">
+                    <Handshake size={16} aria-hidden="true" /> Collaboration &amp; Partnership Proposal
+                  </span>
                 </button>
               </div>
 
