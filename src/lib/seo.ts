@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { siteConfig } from '../config/site'
+import { getAuthorBasePath, isLeadershipSlugOrName, siteConfig } from '../config/site'
 import { buildLocalizedPath, extractLocaleFromPath, getLocaleMeta, SUPPORTED_LOCALES } from '../i18n/config'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -255,15 +255,20 @@ export function buildOrganizationJsonLd(options: {
     ...(options.sameAs && options.sameAs.length > 0 ? { sameAs: options.sameAs } : {}),
     ...(options.founders && options.founders.length > 0
       ? {
-          founder: options.founders.map((f) => ({
-            '@type': 'Person',
-            '@id': resolveAbsoluteUrl(`/authors/${slugifyAuthorName(f.name)}#person`),
-            name: f.name,
-            jobTitle: f.role,
-            ...(f.focus ? { knowsAbout: f.focus } : {}),
-            ...(f.linkedin ? { sameAs: [f.linkedin] } : {}),
-            url: resolveAbsoluteUrl(`/authors/${slugifyAuthorName(f.name)}`),
-          })),
+          founder: options.founders.map((f) => {
+            const leaderSlug = slugifyAuthorName(f.name)
+            const leaderPath = `/leadership/${leaderSlug}`
+            return {
+              '@type': 'Person',
+              '@id': resolveAbsoluteUrl(`${leaderPath}#person`),
+              name: f.name,
+              jobTitle: f.role,
+              ...(f.focus ? { knowsAbout: f.focus } : {}),
+              ...(f.linkedin ? { sameAs: [f.linkedin] } : {}),
+              url: resolveAbsoluteUrl(leaderPath),
+              worksFor: { '@id': orgId },
+            }
+          }),
         }
       : {}),
   }
@@ -391,9 +396,11 @@ export function buildPersonJsonLd(options: {
   image?: string
   expertise?: string[]
   sameAs?: string[]
+  isLeadership?: boolean
 }) {
   const root = resolveAbsoluteUrl('/').replace(/\/+$/, '')
-  const profileUrl = resolveAbsoluteUrl(`/authors/${options.slug}`)
+  const isLeader = options.isLeadership ?? isLeadershipSlugOrName(options.slug)
+  const profileUrl = resolveAbsoluteUrl(getAuthorBasePath(options.slug, isLeader))
   return {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
@@ -433,6 +440,7 @@ export function buildArticleJsonLd(options: {
   const root = resolveAbsoluteUrl('/').replace(/\/+$/, '')
   const articleUrl = resolveAbsoluteUrl(options.path)
   const resolvedAuthorSlug = options.authorSlug || slugifyAuthorName(options.authorName)
+  const authorProfileUrl = resolveAbsoluteUrl(getAuthorBasePath(resolvedAuthorSlug))
   return {
     '@context': 'https://schema.org',
     '@type': 'TechArticle',
@@ -449,11 +457,12 @@ export function buildArticleJsonLd(options: {
     ...(options.wordCount && options.wordCount > 0 ? { wordCount: options.wordCount } : {}),
     author: {
       '@type': 'Person',
-      '@id': resolveAbsoluteUrl(`/authors/${resolvedAuthorSlug}#person`),
+      '@id': `${authorProfileUrl}#person`,
       name: options.authorName,
       ...(options.authorRole ? { jobTitle: options.authorRole } : {}),
-      url: resolveAbsoluteUrl(`/authors/${resolvedAuthorSlug}`),
+      url: authorProfileUrl,
       ...(options.authorUrl ? { sameAs: [options.authorUrl] } : {}),
+      worksFor: { '@id': `${root}/#organization` },
     },
     publisher: {
       '@type': 'Organization',
