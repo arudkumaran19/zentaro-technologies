@@ -55,6 +55,165 @@ const SERVE_ICONS: Record<string, typeof Rocket> = {
   'external-partners': Handshake,
 }
 
+type LeadershipPerson = {
+  name: string
+  slug: string
+  role: string
+  portrait: string
+  portraitWidth: number
+  portraitHeight: number
+  intro: string
+  focus: string
+  linkedin: string
+}
+
+/**
+ * Builds the custom SVG bay-cutout card path that cradles the elevated
+ * upper-right circular portrait while adapting cleanly to any card size.
+ */
+function buildZentaroCardPath(w: number, h: number, compact: boolean): string {
+  const safeW = Math.max(w, 260)
+  const safeH = Math.max(h, 240)
+  const r = compact ? 14 : 18
+  const rightInset = compact ? 16 : 20
+  const avatarR = compact ? 43 : 52
+  const avatarTop = compact ? -24 : -28
+  const cx = safeW - rightInset - avatarR
+  const cy = avatarTop + avatarR
+  const rc = avatarR + (compact ? 9 : 10)
+
+  const bayStart = Math.max(r + 12, cx - rc - (compact ? 32 : 40))
+  const leftDipX = cx - rc - 2
+  const leftDipY = cy + (compact ? 13 : 15)
+  const bottomY = cy + rc
+  const rightShoulderX = safeW - rightInset
+  const rightShoulderY = cy + (compact ? 32 : 38)
+  const rightCurveEndY = rightShoulderY + (compact ? 16 : 20)
+
+  return [
+    `M 0,${r}`,
+    `Q 0,0 ${r},0`,
+    `L ${bayStart},0`,
+    `C ${bayStart + (compact ? 18 : 24)},0 ${leftDipX - 8},${compact ? 8 : 10} ${leftDipX},${leftDipY}`,
+    `C ${leftDipX},${bottomY - (compact ? 14 : 18)} ${cx - rc * 0.45},${bottomY} ${cx},${bottomY}`,
+    `C ${cx + rc * 0.45},${bottomY} ${rightShoulderX - 10},${rightShoulderY} ${rightShoulderX},${rightShoulderY}`,
+    `Q ${safeW},${rightShoulderY} ${safeW},${rightCurveEndY}`,
+    `L ${safeW},${safeH - r}`,
+    `Q ${safeW},${safeH} ${safeW - r},${safeH}`,
+    `L ${r},${safeH}`,
+    `Q 0,${safeH} 0,${safeH - r}`,
+    'Z',
+  ].join(' ')
+}
+
+function LeadershipCard({
+  person,
+  index,
+  authorHref,
+  focusLabel,
+  linkedinAria,
+}: {
+  person: LeadershipPerson
+  index: number
+  authorHref: string
+  focusLabel: string
+  linkedinAria: string
+}) {
+  const cardRef = useRef<HTMLElement>(null)
+  const [cardSize, setCardSize] = useState<{ w: number; h: number; compact: boolean }>({
+    w: 384,
+    h: 360,
+    compact: false,
+  })
+
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el) return
+
+    const update = () => {
+      const rect = el.getBoundingClientRect()
+      const w = Math.round(rect.width)
+      const h = Math.round(rect.height)
+      if (w > 0 && h > 0) {
+        const compact = typeof window !== 'undefined' && window.innerWidth <= 430
+        setCardSize((prev) =>
+          prev.w === w && prev.h === h && prev.compact === compact ? prev : { w, h, compact },
+        )
+      }
+    }
+
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  return (
+    <article ref={cardRef} className="ent-leader-card">
+      <svg
+        aria-hidden="true"
+        className="ent-leader-svg-card"
+        viewBox={`0 0 ${cardSize.w} ${cardSize.h}`}
+        preserveAspectRatio="none"
+      >
+        <path
+          className="ent-leader-svg-path"
+          d={buildZentaroCardPath(cardSize.w, cardSize.h, cardSize.compact)}
+        />
+      </svg>
+
+      <div className="ent-leader-avatar-overlap">
+        <img
+          className={`ent-leader-photo ent-leader-photo-${(index % 3) + 1}`}
+          src={person.portrait}
+          alt={`${person.name}, ${person.role} at Zentaro Technologies`}
+          width={person.portraitWidth}
+          height={person.portraitHeight}
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+
+      <div className="ent-leader-body">
+        <div className="ent-leader-top-text">
+          <span className="ent-leader-role mono-text">{person.role}</span>
+          <div className="ent-leader-name-block">
+            <h3>
+              <Link className="ent-leader-name-link" to={authorHref}>
+                {person.name}
+              </Link>
+            </h3>
+            <span className="ent-leader-divider" aria-hidden="true" />
+          </div>
+        </div>
+
+        <p className="ent-leader-intro">{person.intro}</p>
+
+        <div className="ent-leader-focus">
+          <span className="mono-text">{focusLabel}</span>
+          <small>{person.focus}</small>
+        </div>
+
+        {person.linkedin && (
+          <div className="ent-leader-actions">
+            <a
+              className="ent-leader-linkedin"
+              href={person.linkedin}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${person.name} ${linkedinAria}`}
+            >
+              <Linkedin size={14} aria-hidden="true" /> LinkedIn{' '}
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </a>
+          </div>
+        )}
+      </div>
+    </article>
+  )
+}
+
 export default function HomePage({
   activeCapability,
   setActiveCapability,
@@ -369,6 +528,10 @@ export default function HomePage({
       contactNumber: String(data.get('contactNumber') ?? '').trim(),
       description: String(data.get('description') ?? '').trim(),
       hp_company_ref: String(data.get('hp_company_ref') ?? '').trim(),
+      sourcePage: location.pathname,
+      sourceContext:
+        (location.state as { sourceContext?: string } | null)?.sourceContext ||
+        (selectedService ? `capability:${selectedService}` : 'home_contact'),
       submittedAfterMs: Math.max(0, Date.now() - formLoadedAtRef.current),
     }
 
@@ -423,7 +586,11 @@ export default function HomePage({
       formSubmittedRef.current = true
       const matchedCapability = services.find((s) => s.title === payload.service)
       setFormState('success')
-      setFormMessage(ui.contactSection.validation.submitSuccessFallback)
+      setFormMessage(
+        typeof body.message === 'string' && body.message.trim()
+          ? body.message
+          : ui.contactSection.validation.submitSuccessFallback,
+      )
       trackEvent('enquiry_submit', {
         label: payload.service,
         category: 'enquiry',
@@ -453,6 +620,13 @@ export default function HomePage({
     })
     scrollToSection('#contact', reducedMotion)
   }
+
+  useEffect(() => {
+    const state = location.state as { preselectedService?: string } | null
+    if (state?.preselectedService) {
+      setSelectedService(state.preselectedService)
+    }
+  }, [location.state])
 
   useEffect(() => {
     if (!location.hash) return
@@ -1238,52 +1412,14 @@ export default function HomePage({
                       slug: slugifyAuthorName(p.name),
                     }))
                 ).map((person, index) => (
-                  <article className="ent-leader-card" key={person.name}>
-                    <div className="ent-leader-avatar-overlap">
-                      <img
-                        className={`ent-leader-photo ent-leader-photo-${(index % 3) + 1}`}
-                        src={person.portrait}
-                        alt={`${person.name}, ${person.role} at Zentaro Technologies`}
-                        width={person.portraitWidth}
-                        height={person.portraitHeight}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-
-                    <div className="ent-leader-top-text">
-                      <span className="ent-leader-role mono-text">{person.role}</span>
-                      <h3>
-                        <Link
-                          className="ent-leader-name-link"
-                          to={localizePath(`/authors/${person.slug}`)}
-                        >
-                          {person.name}
-                        </Link>
-                      </h3>
-                    </div>
-
-                    <p className="ent-leader-intro">{person.intro}</p>
-
-                    <div className="ent-leader-focus">
-                      <span className="mono-text">{ui.leadershipSection.focusLabel}</span>
-                      <small>{person.focus}</small>
-                    </div>
-
-                    {person.linkedin && (
-                      <div className="ent-leader-actions">
-                        <a
-                          className="ent-leader-linkedin"
-                          href={person.linkedin}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={`${person.name} ${ui.leadershipSection.linkedinAria}`}
-                        >
-                          <Linkedin size={14} aria-hidden="true" /> LinkedIn <ArrowUpRight size={13} aria-hidden="true" />
-                        </a>
-                      </div>
-                    )}
-                  </article>
+                  <LeadershipCard
+                    key={person.name}
+                    person={person}
+                    index={index}
+                    authorHref={localizePath(`/leadership/${person.slug}`)}
+                    focusLabel={ui.leadershipSection.focusLabel}
+                    linkedinAria={ui.leadershipSection.linkedinAria}
+                  />
                 ))}
               </div>
             </div>
