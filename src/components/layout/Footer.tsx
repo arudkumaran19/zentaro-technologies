@@ -42,13 +42,34 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
 
   return (
     <footer className="ent-footer">
-      <svg className="ent-footer-watermark" viewBox="0 0 420 280" fill="none" aria-hidden="true">
-        <path
-          d="M40 36 H380 V92 L154 188 H380 V244 H40 V188 L266 92 H40 Z"
-          stroke="rgba(200, 206, 216, 0.08)"
-          strokeWidth="1.25"
+      <svg className="ent-footer-watermark" viewBox="0 0 770 505" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="footer-z-grad" x1="8%" y1="92%" x2="94%" y2="28%">
+            <stop offset="0%" stopColor="rgba(0, 168, 255, 0.16)" />
+            <stop offset="48%" stopColor="rgba(52, 87, 213, 0.14)" />
+            <stop offset="100%" stopColor="rgba(203, 239, 255, 0.12)" />
+          </linearGradient>
+        </defs>
+        <circle
+          cx="490"
+          cy="252"
+          r="212"
+          stroke="rgba(184, 155, 114, 0.13)"
+          strokeWidth="1.5"
+          strokeDasharray="6 10"
         />
-        <circle cx="330" cy="140" r="118" stroke="rgba(184, 155, 114, 0.12)" strokeDasharray="4 8" />
+        <polygon
+          points="105,107 511,107 320,351 483,351 766,2 187,2"
+          fill="rgba(248, 250, 255, 0.045)"
+          stroke="rgba(200, 206, 216, 0.14)"
+          strokeWidth="1.6"
+        />
+        <polygon
+          points="2,503 660,503 765,368 232,404 426,151 281,147"
+          fill="url(#footer-z-grad)"
+          stroke="rgba(66, 191, 248, 0.2)"
+          strokeWidth="1.6"
+        />
       </svg>
 
       <div className="ent-container ent-footer-inner">
