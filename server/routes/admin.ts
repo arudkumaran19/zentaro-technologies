@@ -758,10 +758,385 @@ router.delete('/media/:id', requireRole('admin'), (req: AuthedRequest, res) => {
 router.get('/enquiries', requireRole('admin'), (_req, res) => {
   const enquiries = db
     .prepare(
-      'SELECT id, name, email, company, company_website, industry, service, budget, timeline, preferred_contact, contact_number, description, created_at FROM enquiries ORDER BY id DESC LIMIT 100',
+      'SELECT id, reference_code, name, email, company, company_website, industry, service, budget, timeline, preferred_contact, contact_number, description, source_page, source_context, email_delivery_status, delivered_at, created_at FROM enquiries ORDER BY id DESC LIMIT 100',
     )
     .all()
   res.json({ enquiries })
+})
+
+router.get('/email-logs', requireRole('admin'), (_req, res) => {
+  const logs = db
+    .prepare(
+      'SELECT id, submission_type, submission_id, recipient_type, subject, provider, status, message_id, error_message, created_at FROM email_delivery_logs ORDER BY id DESC LIMIT 100',
+    )
+    .all()
+  res.json({ logs })
+})
+
+const opportunitySchema = z.object({
+  title: z.string().trim().min(2).max(140),
+  slug: z.string().trim().max(160).optional(),
+  department: z.string().trim().min(2).max(100),
+  employmentType: z.string().trim().min(2).max(60).optional().default('Full-time'),
+  location: z.string().trim().min(2).max(120).optional().default('Remote · Sri Lanka / Global'),
+  experienceLevel: z.string().trim().min(2).max(80).optional().default('Mid to Senior'),
+  summary: z.string().trim().min(10).max(2000),
+  responsibilities: z.array(z.string().trim().min(2).max(300)).max(15).optional().default([]),
+  requirements: z.array(z.string().trim().min(2).max(300)).max(15).optional().default([]),
+  status: z.enum(['draft', 'open', 'closed']).optional().default('draft'),
+  displayOrder: z.number().int().min(0).max(9999).optional().default(100),
+})
+
+router.get('/careers/opportunities', requireRole('admin'), (_req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT id, title, slug, department, employment_type, location, experience_level, summary, responsibilities_json, requirements_json, status, display_order, created_at, updated_at
+       FROM career_opportunities
+       ORDER BY display_order ASC, id DESC`,
+    )
+    .all() as Array<{
+    id: number
+    title: string
+    slug: string
+    department: string
+    employment_type: string
+    location: string
+    experience_level: string
+    summary: string
+    responsibilities_json: string
+    requirements_json: string
+    status: 'draft' | 'open' | 'closed'
+    display_order: number
+    created_at: string
+    updated_at: string
+  }>
+
+  const opportunities = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    department: row.department,
+    employmentType: row.employment_type,
+    location: row.location,
+    experienceLevel: row.experience_level,
+    summary: row.summary,
+    responsibilities: (() => {
+      try {
+        return JSON.parse(row.responsibilities_json || '[]')
+      } catch {
+        return []
+      }
+    })(),
+    requirements: (() => {
+      try {
+        return JSON.parse(row.requirements_json || '[]')
+      } catch {
+        return []
+      }
+    })(),
+    status: row.status,
+    displayOrder: row.display_order,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }))
+  res.json({ opportunities })
+})
+
+router.post('/careers/opportunities', requireRole('admin'), (req: AuthedRequest, res) => {
+  const parsed = opportunitySchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid opportunity payload.' })
+    return
+  }
+  const d = parsed.data
+  const baseSlug = slugify(d.slug || d.title) || `role-${Date.now()}`
+  let uniqueSlug = baseSlug
+  let counter = 2
+  while (db.prepare('SELECT id FROM career_opportunities WHERE slug = ?').get(uniqueSlug)) {
+    uniqueSlug = `${baseSlug}-${counter++}`
+  }
+
+  const result = db
+    .prepare(
+      `INSERT INTO career_opportunities (title, slug, department, employment_type, location, experience_level, summary, responsibilities_json, requirements_json, status, display_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      d.title,
+      uniqueSlug,
+      d.department,
+      d.employmentType,
+      d.location,
+      d.experienceLevel,
+      d.summary,
+      JSON.stringify(d.responsibilities),
+      JSON.stringify(d.requirements),
+      d.status,
+      d.displayOrder,
+    )
+
+  const id = Number(result.lastInsertRowid)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'career_opportunity_create',
+    resourceType: 'career_opportunity',
+    resourceId: id,
+    details: `${d.title} (${d.status})`,
+  })
+  res.status(201).json({ id, slug: uniqueSlug })
+})
+
+router.put('/careers/opportunities/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid opportunity ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, slug FROM career_opportunities WHERE id = ?').get(id) as
+    | { id: number; slug: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Opportunity not found' })
+    return
+  }
+  const parsed = opportunitySchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid opportunity payload.' })
+    return
+  }
+  const d = parsed.data
+  db.prepare(
+    `UPDATE career_opportunities
+     SET title = ?, department = ?, employment_type = ?, location = ?, experience_level = ?, summary = ?, responsibilities_json = ?, requirements_json = ?, status = ?, display_order = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(
+    d.title,
+    d.department,
+    d.employmentType,
+    d.location,
+    d.experienceLevel,
+    d.summary,
+    JSON.stringify(d.responsibilities),
+    JSON.stringify(d.requirements),
+    d.status,
+    d.displayOrder,
+    id,
+  )
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'career_opportunity_update',
+    resourceType: 'career_opportunity',
+    resourceId: id,
+    details: `${d.title} (${d.status})`,
+  })
+  res.json({ ok: true })
+})
+
+router.delete('/careers/opportunities/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid opportunity ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, title FROM career_opportunities WHERE id = ?').get(id) as
+    | { id: number; title: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Opportunity not found' })
+    return
+  }
+  db.prepare('DELETE FROM career_opportunities WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'career_opportunity_delete',
+    resourceType: 'career_opportunity',
+    resourceId: id,
+    details: existing.title,
+  })
+  res.json({ ok: true })
+})
+
+router.get('/careers/applications', requireRole('admin'), (_req, res) => {
+  const applications = db
+    .prepare(
+      `SELECT id, reference_code, opportunity_id, full_name, email, phone, area_of_interest, experience_level, linkedin_url, cv_original_name, cv_mime_type, cv_size_bytes, cover_letter, status, internal_notes, email_delivery_status, source_page, created_at, updated_at
+       FROM career_applications
+       ORDER BY id DESC LIMIT 150`,
+    )
+    .all()
+  res.json({ applications })
+})
+
+router.get('/careers/applications/:id/cv', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid application ID' })
+    return
+  }
+  const row = db
+    .prepare('SELECT cv_file_path, cv_original_name, cv_mime_type FROM career_applications WHERE id = ?')
+    .get(id) as { cv_file_path: string; cv_original_name: string; cv_mime_type: string } | undefined
+  if (!row || !row.cv_file_path) {
+    res.status(404).json({ error: 'CV file not found' })
+    return
+  }
+  const safeBasename = path.basename(row.cv_file_path)
+  const fullPath = path.join(serverConfig.cvUploadDir, safeBasename)
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).json({ error: 'CV file missing from storage' })
+    return
+  }
+  res.setHeader('Content-Type', row.cv_mime_type || 'application/octet-stream')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${(row.cv_original_name || 'resume.pdf').replace(/"/g, '')}"`,
+  )
+  res.sendFile(fullPath)
+})
+
+router.put('/careers/applications/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid application ID' })
+    return
+  }
+  const parsed = z
+    .object({
+      status: z.enum(['new', 'reviewing', 'shortlisted', 'archived', 'rejected']),
+      internalNotes: z.string().trim().max(2000).optional().default(''),
+    })
+    .safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid application status payload.' })
+    return
+  }
+  const existing = db.prepare('SELECT id, reference_code FROM career_applications WHERE id = ?').get(id) as
+    | { id: number; reference_code: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Application not found' })
+    return
+  }
+  db.prepare(
+    `UPDATE career_applications SET status = ?, internal_notes = ?, updated_at = datetime('now') WHERE id = ?`,
+  ).run(parsed.data.status, parsed.data.internalNotes, id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'career_application_update',
+    resourceType: 'career_application',
+    resourceId: id,
+    details: `${existing.reference_code} -> ${parsed.data.status}`,
+  })
+  res.json({ ok: true })
+})
+
+router.delete('/careers/applications/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid application ID' })
+    return
+  }
+  const existing = db
+    .prepare('SELECT id, reference_code, cv_file_path FROM career_applications WHERE id = ?')
+    .get(id) as { id: number; reference_code: string; cv_file_path: string } | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Application not found' })
+    return
+  }
+  if (existing.cv_file_path) {
+    const fullPath = path.join(serverConfig.cvUploadDir, path.basename(existing.cv_file_path))
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath)
+    }
+  }
+  db.prepare('DELETE FROM career_applications WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'career_application_delete',
+    resourceType: 'career_application',
+    resourceId: id,
+    details: existing.reference_code,
+  })
+  res.json({ ok: true })
+})
+
+router.get('/careers/collaborations', requireRole('admin'), (_req, res) => {
+  const collaborations = db
+    .prepare(
+      `SELECT id, reference_code, contact_name, organisation, business_email, category, website_or_profile, proposal, status, internal_notes, email_delivery_status, source_page, created_at, updated_at
+       FROM collaboration_enquiries
+       ORDER BY id DESC LIMIT 150`,
+    )
+    .all()
+  res.json({ collaborations })
+})
+
+router.put('/careers/collaborations/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid collaboration ID' })
+    return
+  }
+  const parsed = z
+    .object({
+      status: z.enum(['new', 'reviewing', 'active', 'archived']),
+      internalNotes: z.string().trim().max(2000).optional().default(''),
+    })
+    .safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid collaboration status payload.' })
+    return
+  }
+  const existing = db.prepare('SELECT id, reference_code FROM collaboration_enquiries WHERE id = ?').get(id) as
+    | { id: number; reference_code: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Collaboration enquiry not found' })
+    return
+  }
+  db.prepare(
+    `UPDATE collaboration_enquiries SET status = ?, internal_notes = ?, updated_at = datetime('now') WHERE id = ?`,
+  ).run(parsed.data.status, parsed.data.internalNotes, id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'collaboration_update',
+    resourceType: 'collaboration_enquiry',
+    resourceId: id,
+    details: `${existing.reference_code} -> ${parsed.data.status}`,
+  })
+  res.json({ ok: true })
+})
+
+router.delete('/careers/collaborations/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid collaboration ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, reference_code FROM collaboration_enquiries WHERE id = ?').get(id) as
+    | { id: number; reference_code: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Collaboration enquiry not found' })
+    return
+  }
+  db.prepare('DELETE FROM collaboration_enquiries WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'collaboration_delete',
+    resourceType: 'collaboration_enquiry',
+    resourceId: id,
+    details: existing.reference_code,
+  })
+  res.json({ ok: true })
 })
 
 router.delete('/enquiries/:id', requireRole('admin'), (req: AuthedRequest, res) => {
@@ -1159,7 +1534,10 @@ router.post('/ai-visibility/search-metrics', requireRole('admin'), (req: AuthedR
 function buildPublicCanonicalUrlList(origin: string): string[] {
   const cleanOrigin = origin.replace(/\/+$/, '')
   const nowIso = new Date().toISOString()
-  const authors = db.prepare('SELECT slug FROM authors ORDER BY id ASC').all() as Array<{ slug: string }>
+  const authors = db.prepare('SELECT slug, is_leadership FROM authors ORDER BY id ASC').all() as Array<{
+    slug: string
+    is_leadership: number
+  }>
   const articles = db
     .prepare(
       `SELECT slug FROM articles
@@ -1172,7 +1550,8 @@ function buildPublicCanonicalUrlList(origin: string): string[] {
     `${cleanOrigin}/`,
     `${cleanOrigin}/insights`,
     `${cleanOrigin}/authors`,
-    ...authors.map((a) => `${cleanOrigin}/authors/${encodeURIComponent(a.slug)}`),
+    `${cleanOrigin}/careers`,
+    ...authors.map((a) => `${cleanOrigin}/${a.is_leadership ? 'leadership' : 'authors'}/${encodeURIComponent(a.slug)}`),
     ...[
       'ai-systems',
       'software-engineering',
