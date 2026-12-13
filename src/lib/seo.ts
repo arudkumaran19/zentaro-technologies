@@ -66,7 +66,7 @@ export function useSeoMeta(options: SeoMetaOptions) {
     canonicalPath,
     canonicalUrl,
     ogType = 'website',
-    ogImage = '/images/capabilities/ai-systems.webp',
+    ogImage = '/images/zentaro-og-card.png',
     noindex = false,
     publishedTime,
     modifiedTime,
@@ -86,7 +86,7 @@ export function useSeoMeta(options: SeoMetaOptions) {
       ? resolveAbsoluteUrl(canonicalUrl)
       : resolveAbsoluteUrl(localizedCanonicalPath)
 
-    const resolvedImage = resolveAbsoluteUrl(ogImage || '/images/capabilities/ai-systems.webp')
+    const resolvedImage = resolveAbsoluteUrl(ogImage || '/images/zentaro-og-card.png')
     const directives = noindex
       ? 'noindex, nofollow'
       : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
