@@ -134,8 +134,11 @@ function escapeHtmlAttr(val: string): string {
 
 function getBaseUrl(req: Request): string {
   if (serverConfig.publicSiteUrl) return serverConfig.publicSiteUrl
+  const host = (req.get('host') || '').toLowerCase()
+  if (host === 'zentarotechs.com' || host === 'www.zentarotechs.com') {
+    return serverConfig.canonicalDomain
+  }
   const proto = req.get('x-forwarded-proto')?.split(',')[0].trim() || req.protocol || 'http'
-  const host = req.get('host') || ''
   if (host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
     return `${proto}://${host}`
   }
@@ -201,6 +204,11 @@ const BOT_SIGNATURES: Array<{
   { name: 'LinkedInBot', category: 'social_preview', role: 'social_preview', rx: /LinkedInBot/i },
   { name: 'Twitterbot', category: 'social_preview', role: 'social_preview', rx: /Twitterbot/i },
   { name: 'Slackbot', category: 'social_preview', role: 'social_preview', rx: /Slackbot/i },
+  { name: 'WhatsApp', category: 'social_preview', role: 'social_preview', rx: /WhatsApp/i },
+  { name: 'FacebookBot', category: 'social_preview', role: 'social_preview', rx: /facebookexternalhit|Facebot/i },
+  { name: 'Instagram', category: 'social_preview', role: 'social_preview', rx: /Instagram/i },
+  { name: 'TelegramBot', category: 'social_preview', role: 'social_preview', rx: /TelegramBot/i },
+  { name: 'Discordbot', category: 'social_preview', role: 'social_preview', rx: /Discordbot/i },
 ]
 
 function detectBotVerificationMethod(req: Request): string {
@@ -776,6 +784,14 @@ function injectHtmlSeo(template: string, seo: RouteResolution, baseUrl: string):
     ? 'noindex, nofollow'
     : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
 
+  const imgLower = seo.ogImage.toLowerCase()
+  const imgMime = imgLower.endsWith('.png')
+    ? 'image/png'
+    : imgLower.endsWith('.webp')
+      ? 'image/webp'
+      : 'image/jpeg'
+  const isDefaultOgCard = imgLower.endsWith('/zentaro-og-card.png')
+
   let html = template
     .replace(/<html\s+lang="[^"]*"/i, `<html lang="${escapeHtmlAttr(seo.locale)}"`)
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
@@ -785,9 +801,19 @@ function injectHtmlSeo(template: string, seo: RouteResolution, baseUrl: string):
     .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/i, `<meta property="og:description" content="${safeDesc}" />`)
     .replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/>/i, `<meta property="og:type" content="${seo.ogType}" />`)
     .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image" content="${safeImg}" />`)
+    .replace(/<meta\s+property="og:image:secure_url"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image:secure_url" content="${safeImg}" />`)
+    .replace(/<meta\s+property="og:image:type"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image:type" content="${imgMime}" />`)
+    .replace(/<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image:alt" content="${safeTitle}" />`)
     .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:title" content="${safeTitle}" />`)
     .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:description" content="${safeDesc}" />`)
     .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image" content="${safeImg}" />`)
+    .replace(/<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image:alt" content="${safeTitle}" />`)
+
+  if (!isDefaultOgCard) {
+    html = html
+      .replace(/<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/>\s*/i, '')
+      .replace(/<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/>\s*/i, '')
+  }
 
   if (seo.author) {
     html = html.replace(/<\/head>/i, `  <meta name="author" content="${escapeHtmlAttr(seo.author)}" />\n  </head>`)
@@ -854,15 +880,20 @@ export function createApp() {
 
   app.disable('x-powered-by')
 
-  // Production HTTPS enforcement behind TLS reverse proxy
+  // Production HTTPS + canonical apex domain enforcement (301 www. -> zentarotechs.com and http -> https)
   app.use((req, res, next) => {
+    const rawHost = (req.get('host') || '').trim()
+    const hostLower = rawHost.toLowerCase()
+    const isLocalLoopback = hostLower.startsWith('localhost') || hostLower.startsWith('127.0.0.1')
+    if (!isLocalLoopback && hostLower === 'www.zentarotechs.com') {
+      res.redirect(301, `${serverConfig.canonicalDomain}${req.originalUrl}`)
+      return
+    }
     if (serverConfig.forceHttps) {
       const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0].trim()
       const isSecure = req.secure || forwardedProto === 'https'
-      const host = req.get('host') || ''
-      const isLocalLoopback = host.startsWith('localhost') || host.startsWith('127.0.0.1')
-      if (!isSecure && !isLocalLoopback && host) {
-        res.redirect(301, `https://${host}${req.originalUrl}`)
+      if (!isSecure && !isLocalLoopback && rawHost) {
+        res.redirect(301, `https://${rawHost}${req.originalUrl}`)
         return
       }
     }
