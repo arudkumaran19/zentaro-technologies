@@ -117,7 +117,9 @@ export default function ServiceDetailPage() {
                         category: 'service',
                         capabilitySlug: service.id,
                       })
-                      navigate(`${localizePath('/')}#contact`)
+                      navigate(`${localizePath('/')}#contact`, {
+                        state: { preselectedService: service.title, sourceContext: location.pathname },
+                      })
                     }}
                   >
                     {ui.servicePage.discussPrefix}
@@ -265,7 +267,9 @@ export default function ServiceDetailPage() {
                     className="ent-pill-primary"
                     onClick={() => {
                       trackEvent('cta_click', { label: `story_discuss_${service.id}`, category: 'service' })
-                      navigate(`${localizePath('/')}#contact`)
+                      navigate(`${localizePath('/')}#contact`, {
+                        state: { preselectedService: service.title, sourceContext: location.pathname },
+                      })
                     }}
                   >
                     {ui.servicePage.discussPrefix}
