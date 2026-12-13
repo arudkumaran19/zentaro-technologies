@@ -9955,6 +9955,13 @@ blockquote {
   max-width: 1120px;
 }
 
+#opportunities,
+#collaborate,
+#apply,
+.careers-form-shell {
+  scroll-margin-top: 96px;
+}
+
 .careers-hero-section {
   padding-top: 116px;
 }
