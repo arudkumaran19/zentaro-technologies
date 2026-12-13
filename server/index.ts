@@ -301,10 +301,11 @@ function buildCoreOrgAndWebSchemas(baseUrl: string, founderRows: Array<{ name: s
           sameAs: founderRows.map((f) => f.linkedin_url).filter(Boolean),
           founder: founderRows.map((f) => ({
             '@type': 'Person',
-            '@id': `${baseUrl}/authors/${encodeURIComponent(f.slug)}#person`,
+            '@id': `${baseUrl}/leadership/${encodeURIComponent(f.slug)}#person`,
             name: f.name,
             jobTitle: f.designation,
-            url: `${baseUrl}/authors/${encodeURIComponent(f.slug)}`,
+            url: `${baseUrl}/leadership/${encodeURIComponent(f.slug)}`,
+            worksFor: { '@id': orgId },
             ...(f.linkedin_url ? { sameAs: [f.linkedin_url] } : {}),
           })),
         }
@@ -350,8 +351,8 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     const authorRows = m.noindex
       ? []
       : (db
-          .prepare('SELECT name, slug, designation, expertise, linkedin_url FROM authors ORDER BY id ASC')
-          .all() as Array<{ name: string; slug: string; designation: string; expertise: string; linkedin_url: string }>)
+          .prepare('SELECT name, slug, designation, expertise, linkedin_url, is_leadership FROM authors ORDER BY id ASC')
+          .all() as Array<{ name: string; slug: string; designation: string; expertise: string; linkedin_url: string; is_leadership: number }>)
 
     const founderRows = authorRows.filter((a) =>
       ['arudkumaran-vengadeswaran', 'ravichandran-harini', 'shehani-lakshika-chandrakumar'].includes(a.slug),
@@ -448,7 +449,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
       ).join('')}</ul><h2>Founding Leadership</h2><ul>${founderRows
         .map(
           (f) =>
-            `<li><a href="${escapeHtmlAttr(`${localePrefix}/authors/${encodeURIComponent(f.slug)}`)}">${escapeHtmlAttr(f.name)}</a> - ${escapeHtmlAttr(f.designation)}</li>`,
+            `<li><a href="${escapeHtmlAttr(`${localePrefix}/leadership/${encodeURIComponent(f.slug)}`)}">${escapeHtmlAttr(f.name)}</a> - ${escapeHtmlAttr(f.designation)}</li>`,
         )
         .join('')}</ul><h2>Recent Engineering Insights</h2><ul>${publishedSummaryRows
         .slice(0, 8)
@@ -473,11 +474,11 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
         (s) =>
           `<li><a href="${escapeHtmlAttr(`${localePrefix}/services/${s.slug}`)}">${escapeHtmlAttr(s.title.split('|')[0].trim())}</a>: ${escapeHtmlAttr(s.description)}</li>`,
       ).join('')}</ul></section>`
-    } else if (basePath === '/authors') {
+    } else if (basePath === '/authors' || basePath === '/leadership') {
       ssrExtraHtml = `<section><h2>Verified Contributors &amp; Founding Leadership</h2><ul>${authorRows
         .map(
           (a) =>
-            `<li><a href="${escapeHtmlAttr(`${localePrefix}/authors/${encodeURIComponent(a.slug)}`)}">${escapeHtmlAttr(a.name)}</a> - ${escapeHtmlAttr(a.designation)} (${escapeHtmlAttr(a.expertise)})</li>`,
+            `<li><a href="${escapeHtmlAttr(`${localePrefix}/${a.is_leadership ? 'leadership' : 'authors'}/${encodeURIComponent(a.slug)}`)}">${escapeHtmlAttr(a.name)}</a> - ${escapeHtmlAttr(a.designation)} (${escapeHtmlAttr(a.expertise)})</li>`,
         )
         .join('')}</ul></section>`
     }
@@ -543,10 +544,13 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     }
   }
 
-  if (basePath.startsWith('/authors/')) {
-    const slug = decodeURIComponent(basePath.slice('/authors/'.length))
+  if (basePath.startsWith('/authors/') || basePath.startsWith('/leadership/')) {
+    const isLeadershipPath = basePath.startsWith('/leadership/')
+    const slug = decodeURIComponent(
+      basePath.slice(isLeadershipPath ? '/leadership/'.length : '/authors/'.length),
+    )
     const author = db
-      .prepare('SELECT id, name, slug, designation, biography, expertise, avatar_url, linkedin_url FROM authors WHERE slug = ?')
+      .prepare('SELECT id, name, slug, designation, biography, expertise, avatar_url, linkedin_url, is_leadership FROM authors WHERE slug = ?')
       .get(slug) as
       | {
           id: number
@@ -557,10 +561,12 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           expertise: string
           avatar_url: string
           linkedin_url: string
+          is_leadership: number
         }
       | undefined
     if (author) {
-      const canonicalUrl = `${baseUrl}${localePrefix}/authors/${encodeURIComponent(author.slug)}`
+      const profileSegment = author.is_leadership ? 'leadership' : 'authors'
+      const canonicalUrl = `${baseUrl}${localePrefix}/${profileSegment}/${encodeURIComponent(author.slug)}`
       const nowIso = new Date().toISOString()
       const authorArticles = db
         .prepare(
@@ -605,11 +611,12 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'ProfilePage',
+          '@id': `${canonicalUrl}#webpage`,
           url: canonicalUrl,
           isPartOf: { '@id': webId },
           mainEntity: {
             '@type': 'Person',
-            '@id': `${baseUrl}/authors/${encodeURIComponent(author.slug)}#person`,
+            '@id': `${baseUrl}/${profileSegment}/${encodeURIComponent(author.slug)}#person`,
             name: author.name,
             jobTitle: author.designation,
             description: author.biography,
@@ -695,7 +702,13 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/(^-|-$)/g, '')
-      const authorUrl = `${baseUrl}${localePrefix}/authors/${encodeURIComponent(resolvedAuthorSlug)}`
+      const leaderRow = db
+        .prepare('SELECT is_leadership FROM authors WHERE slug = ? LIMIT 1')
+        .get(resolvedAuthorSlug) as { is_leadership: number } | undefined
+      const isLeaderAuthor = Boolean(leaderRow?.is_leadership) ||
+        ['arudkumaran-vengadeswaran', 'ravichandran-harini', 'shehani-lakshika-chandrakumar'].includes(resolvedAuthorSlug)
+      const authorSegment = isLeaderAuthor ? 'leadership' : 'authors'
+      const authorUrl = `${baseUrl}${localePrefix}/${authorSegment}/${encodeURIComponent(resolvedAuthorSlug)}`
       return {
         status: 200,
         locale,
@@ -726,10 +739,11 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           ...(article.updated_at ? { dateModified: article.updated_at } : {}),
           author: {
             '@type': 'Person',
-            '@id': `${baseUrl}/authors/${encodeURIComponent(resolvedAuthorSlug)}#person`,
+            '@id': `${baseUrl}/${authorSegment}/${encodeURIComponent(resolvedAuthorSlug)}#person`,
             name: article.author_name,
             ...(article.author_role ? { jobTitle: article.author_role } : {}),
-            url: `${baseUrl}/authors/${encodeURIComponent(resolvedAuthorSlug)}`,
+            url: `${baseUrl}/${authorSegment}/${encodeURIComponent(resolvedAuthorSlug)}`,
+            worksFor: { '@id': orgId },
             ...(article.author_linkedin ? { sameAs: [article.author_linkedin] } : {}),
           },
           publisher: { '@type': 'Organization', '@id': orgId, name: 'Zentaro Technologies' },
@@ -1061,9 +1075,10 @@ export function createApp() {
     recordCrawlerHit(req, 200, 'feed')
     const nowIso = new Date().toISOString()
 
-    const authorRows = db.prepare('SELECT slug, updated_at FROM authors ORDER BY id ASC').all() as Array<{
+    const authorRows = db.prepare('SELECT slug, updated_at, is_leadership FROM authors ORDER BY id ASC').all() as Array<{
       slug: string
       updated_at: string
+      is_leadership: number
     }>
 
     const staticUrls: Array<{ loc: string; changefreq: string; priority: string; lastmod?: string }> = [
@@ -1076,9 +1091,9 @@ export function createApp() {
       { loc: `${baseUrl}/insights`, changefreq: 'weekly', priority: '0.9' },
       { loc: `${baseUrl}/authors`, changefreq: 'monthly', priority: '0.8' },
       ...authorRows.map((a) => ({
-        loc: `${baseUrl}/authors/${encodeURIComponent(a.slug)}`,
+        loc: `${baseUrl}/${a.is_leadership ? 'leadership' : 'authors'}/${encodeURIComponent(a.slug)}`,
         changefreq: 'monthly',
-        priority: '0.7',
+        priority: a.is_leadership ? '0.85' : '0.7',
         lastmod: a.updated_at ? new Date(a.updated_at).toISOString().split('T')[0] : undefined,
       })),
       ...SERVICE_META.map((s) => ({
@@ -1159,11 +1174,25 @@ export function createApp() {
   app.use('/api', publicRoutes)
   app.use('/api/admin', adminRoutes)
 
-  // Permanent 301 redirects from legacy policy URLs to canonical paths
+  // Permanent 301 redirects from legacy policy URLs & leadership /authors/:slug to canonical /leadership/:slug
   app.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       next()
       return
+    }
+    const leadershipMatch = req.path.match(/^\/(?:(en|si|ta|ja|zh|ko|es|no|it|de|nl|hi)\/)?authors\/([^/]+)\/?$/)
+    if (leadershipMatch) {
+      const localePrefix = leadershipMatch[1] ? `/${leadershipMatch[1]}` : ''
+      const slug = decodeURIComponent(leadershipMatch[2])
+      const leaderRow = db
+        .prepare('SELECT slug FROM authors WHERE slug = ? AND is_leadership = 1 LIMIT 1')
+        .get(slug) as { slug: string } | undefined
+      if (leaderRow) {
+        const qsIndex = req.originalUrl.indexOf('?')
+        const querySuffix = qsIndex >= 0 ? req.originalUrl.slice(qsIndex) : ''
+        res.redirect(301, `${localePrefix}/leadership/${encodeURIComponent(leaderRow.slug)}${querySuffix}`)
+        return
+      }
     }
     const match = req.path.match(/^\/(?:(en|si|ta|ja|zh|ko|es|no|it|de|nl|hi)\/)?(privacy|cookies|terms)\/?$/)
     if (!match) {
