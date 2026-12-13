@@ -491,7 +491,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
       description: m.description,
       canonicalUrl,
       ogType: 'website',
-      ogImage: `${baseUrl}/images/capabilities/ai-systems.webp`,
+      ogImage: `${baseUrl}/images/zentaro-og-card.png`,
       noindex: Boolean(m.noindex),
       ssrHeading: m.title.split('|')[0].trim(),
       ssrSummary: m.description,
