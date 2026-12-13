@@ -439,6 +439,7 @@ blockquote {
 
 .ent-nav-trigger,
 .ent-nav-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -453,16 +454,31 @@ blockquote {
   transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
 }
 
+.ent-nav-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ent-nav-sliding-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(248, 249, 250, 0.08);
+  border: 1px solid rgba(200, 206, 216, 0.2);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .ent-nav-trigger:hover,
 .ent-nav-link:hover {
   color: #ffffff;
-  background: rgba(248, 249, 250, 0.05);
 }
 
 .ent-nav-trigger.active,
 .ent-nav-link.active {
-  border-color: rgba(200, 206, 216, 0.22);
-  background: rgba(248, 249, 250, 0.09);
   color: #ffffff;
 }
 
@@ -472,6 +488,19 @@ blockquote {
 
 .ent-chevron {
   transition: transform var(--duration-ui) var(--ease-editorial);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ent-nav-trigger,
+  .ent-nav-link,
+  .ent-chevron,
+  .ent-mega-col li button {
+    transition: none;
+  }
+
+  .ent-mega-col li button:hover {
+    transform: none;
+  }
 }
 
 .ent-topbar-right {
