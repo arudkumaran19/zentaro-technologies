@@ -3313,13 +3313,13 @@ blockquote {
   flex-direction: column;
   padding: 24px 24px 22px;
   filter: drop-shadow(0 14px 30px rgba(11, 13, 27, 0.055));
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
   min-width: 0;
 }
 
 .ent-leader-card:hover {
-  transform: translateY(-2px);
-  filter: drop-shadow(0 18px 36px rgba(11, 13, 27, 0.09));
+  transform: translateY(-4px);
+  filter: drop-shadow(0 20px 40px rgba(11, 13, 27, 0.1));
 }
 
 .ent-leader-svg-card {
@@ -3336,11 +3336,11 @@ blockquote {
   fill: var(--color-porcelain-elevated);
   stroke: var(--border-light);
   stroke-width: 1;
-  transition: stroke 0.22s ease;
+  transition: stroke 0.24s ease;
 }
 
 .ent-leader-card:hover .ent-leader-svg-path {
-  stroke: var(--border-light-strong);
+  stroke: rgba(52, 87, 213, 0.34);
 }
 
 .ent-leader-avatar-overlap {
@@ -3356,12 +3356,13 @@ blockquote {
   box-shadow: 0 10px 22px -6px rgba(11, 13, 27, 0.14);
   overflow: hidden;
   z-index: 3;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.28s ease;
 }
 
 .ent-leader-card:hover .ent-leader-avatar-overlap {
-  transform: translateY(-2px);
+  transform: translateY(-3px) scale(1.02);
   border-color: var(--color-cobalt);
+  box-shadow: 0 14px 28px -6px rgba(52, 87, 213, 0.22), 0 0 0 4px rgba(52, 87, 213, 0.1);
 }
 
 .ent-leader-photo {
@@ -3453,6 +3454,12 @@ blockquote {
   height: 2px;
   border-radius: 9999px;
   background: var(--color-champagne);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ent-leader-card:hover .ent-leader-divider {
+  transform: scaleX(1.38);
 }
 
 .ent-leader-name-link {
@@ -3575,12 +3582,18 @@ blockquote {
 
 @media (prefers-reduced-motion: reduce) {
   .ent-leader-card,
-  .ent-leader-avatar-overlap {
+  .ent-leader-avatar-overlap,
+  .ent-leader-divider,
+  .ent-leader-photo {
     transition: none;
   }
 
   .ent-leader-card:hover,
-  .ent-leader-card:hover .ent-leader-avatar-overlap {
+  .ent-leader-card:hover .ent-leader-avatar-overlap,
+  .ent-leader-card:hover .ent-leader-divider,
+  .ent-leader-card:hover .ent-leader-photo-1,
+  .ent-leader-card:hover .ent-leader-photo-2,
+  .ent-leader-card:hover .ent-leader-photo-3 {
     transform: none;
   }
 }
