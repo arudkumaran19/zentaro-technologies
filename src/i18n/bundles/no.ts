@@ -521,9 +521,9 @@ export const noBundle: TranslationBundle = {
       { category: 'Rådgivning, UX & Digital Vekst', tools: ['AI-gjennomførbarhet', 'UI/UX-arkitektur', 'Teknisk SEO', 'Konverteringsanalyse'] },
     ],
     leadership: [
-      { role: 'Medgründer & Daglig Leder · CEO', focus: 'Forretningsstrategi, visjon, ledelse og partnerskap.', intro: 'Leder Zentaros retning og knytter forretningsmål til gjennomtenkte teknologivalg.' },
-      { role: 'Medgründer & Teknologidirektør · CTO', focus: 'Teknologistrategi, AI-utvikling og systemarkitektur.', intro: 'Former teknisk retning og leder utviklingen av intelligente løsninger.' },
-      { role: 'Medgründer & Sikkerhetssjef · CISO', focus: 'Informasjonssikkerhet, cybersikkerhet, databeskyttelse og risikostyring.', intro: 'Sikrer trygg systemdesign og ansvarlige sikkerhetsrutiner i hele leveransen.' },
+      { role: 'Grunnlegger & CEO', focus: 'Forretningsstrategi, visjon, ledelse og partnerskap.', intro: 'Leder Zentaros retning og knytter forretningsmål til gjennomtenkte teknologivalg.' },
+      { role: 'Medgründer & CTO', focus: 'Teknologistrategi, AI-utvikling og systemarkitektur.', intro: 'Former teknisk retning og leder utviklingen av intelligente løsninger.' },
+      { role: 'Medgründer & CISO', focus: 'Informasjonssikkerhet, cybersikkerhet, databeskyttelse og risikostyring.', intro: 'Sikrer trygg systemdesign og ansvarlige sikkerhetsrutiner i hele leveransen.' },
     ],
     fallbackInsights: [
       { id: 'ai-friction', category: 'AI & AUTOMATISERING', title: 'Hvor AI fjerner friksjon, og hvor mennesker må beholde styringen', desc: 'AI-agenter, LLM, RAG og sikker automatisering.', status: 'Tema · Publiseres etter redaksjonell gjennomgang' },
