@@ -545,9 +545,9 @@ export const nlBundle: TranslationBundle = {
       { category: 'Advies, UX & Digitale Groei', tools: ['IT-planning', 'UX-ontwerp', 'Technische SEO', 'Webanalytics'] },
     ],
     leadership: [
-      { role: 'Mede-oprichter & Chief Executive Officer · CEO', focus: 'Bedrijfsstrategie, visie, leiderschap en partnerships.', intro: 'Geeft richting aan Zentaro door bedrijfsdoelen en technologiekeuzes te verbinden.' },
-      { role: 'Mede-oprichter & Chief Technology Officer · CTO', focus: 'Technologiestrategie, AI-engineering en softwarearchitectuur.', intro: 'Leidt technische architectuur en ontwikkeling van intelligente, duurzame producten.' },
-      { role: 'Mede-oprichter & Chief Information Security Officer · CISO', focus: 'Informatiebeveiliging, cybersecuritystrategie en risicobeheer.', intro: 'Verankert security-bewuste engineering en dataprotectie binnen elk traject.' },
+      { role: 'Oprichter & CEO', focus: 'Bedrijfsstrategie, visie, leiderschap en partnerships.', intro: 'Geeft richting aan Zentaro door bedrijfsdoelen en technologiekeuzes te verbinden.' },
+      { role: 'Mede-oprichter & CTO', focus: 'Technologiestrategie, AI-engineering en softwarearchitectuur.', intro: 'Leidt technische architectuur en ontwikkeling van intelligente, duurzame producten.' },
+      { role: 'Mede-oprichter & CISO', focus: 'Informatiebeveiliging, cybersecuritystrategie en risicobeheer.', intro: 'Verankert security-bewuste engineering en dataprotectie binnen elk traject.' },
     ],
     fallbackInsights: [
       { id: 'ai-friction', category: 'AI & INTELLIGENTE SYSTEMEN', title: 'Waar AI werkdruk wegneemt en waar mensen de regie behouden', desc: 'ML-modellen, computer vision, RAG-assistenten en menselijke controle.', status: 'Redactiethema · Artikelen verschijnen na redactiebeoordeling' },
