@@ -1680,3 +1680,33 @@ test('Founder URL /leadership/arudkumaran-vengadeswaran, 301 redirect from /auth
   assert.ok(sitemapXml.includes('https://zentarotechs.com/leadership/arudkumaran-vengadeswaran'))
   assert.ok(!sitemapXml.includes('https://zentarotechs.com/authors/arudkumaran-vengadeswaran'))
 })
+
+test('Social link previews (WhatsApp/Facebook/Instagram) serve Zentaro OG card & www redirects 301 to apex', async () => {
+  const http = await import('node:http')
+  const wwwResult = await new Promise<{ statusCode: number; location?: string }>((resolve, reject) => {
+    const req = http.request(
+      `${baseUrl}/`,
+      { method: 'GET', headers: { Host: 'www.zentarotechs.com' } },
+      (res) => {
+        res.resume()
+        resolve({ statusCode: res.statusCode ?? 0, location: res.headers.location })
+      },
+    )
+    req.on('error', reject)
+    req.end()
+  })
+  assert.equal(wwwResult.statusCode, 301)
+  assert.equal(wwwResult.location, 'https://zentarotechs.com/')
+
+  const distIndex = path.join(process.cwd(), 'dist', 'index.html')
+  if (fs.existsSync(distIndex)) {
+    for (const ua of ['WhatsApp/2.23.20.0', 'facebookexternalhit/1.1', 'Instagram 269.0.0.18.75']) {
+      const socialRes = await fetch(`${baseUrl}/`, { headers: { 'User-Agent': ua } })
+      assert.equal(socialRes.status, 200)
+      const html = await socialRes.text()
+      assert.ok(html.includes('og:image" content="https://zentarotechs.com/images/zentaro-og-card.png"'))
+      assert.ok(html.includes('og:image:secure_url" content="https://zentarotechs.com/images/zentaro-og-card.png"'))
+      assert.ok(html.includes('og:image:type" content="image/png"'))
+    }
+  }
+})
