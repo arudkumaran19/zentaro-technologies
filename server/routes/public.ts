@@ -36,6 +36,23 @@ function sanitizePlainField(input: string): string {
     .trim()
 }
 
+function sanitizeOptionalHttpUrl(input: string): string {
+  const clean = sanitizePlainField(input)
+  if (!clean) return ''
+  const candidate = /^https?:\/\//i.test(clean)
+    ? clean
+    : /^[a-z][a-z0-9+.-]*:/i.test(clean)
+      ? ''
+      : `https://${clean}`
+  if (!candidate) return ''
+  try {
+    const parsed = new URL(candidate)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
 export interface AuthorRecord {
   id: number
   name: string
@@ -536,7 +553,7 @@ router.post('/enquiries', enquiryLimiter, async (req, res) => {
   const cleanName = sanitizePlainField(d.name)
   const cleanEmail = d.email.trim().toLowerCase()
   const cleanCompany = sanitizePlainField(d.company)
-  const cleanCompanyWebsite = sanitizePlainField(d.companyWebsite)
+  const cleanCompanyWebsite = sanitizeOptionalHttpUrl(d.companyWebsite)
   const cleanIndustry = sanitizePlainField(d.industry)
   const cleanService = sanitizePlainField(d.service)
   const cleanBudget = sanitizePlainField(d.budget)
@@ -793,7 +810,7 @@ router.post('/careers/apply', enquiryLimiter, (req, res) => {
     const cleanPhone = sanitizePlainField(d.phone)
     const cleanArea = sanitizePlainField(d.areaOfInterest)
     const cleanExp = sanitizePlainField(d.experienceLevel)
-    const cleanLinkedin = sanitizePlainField(d.linkedinUrl)
+    const cleanLinkedin = sanitizeOptionalHttpUrl(d.linkedinUrl)
     const cleanSourcePage = normalizePagePath(d.sourcePage || '/careers')
     const cleanCover = d.coverLetter
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
@@ -945,7 +962,7 @@ router.post('/collaborations', enquiryLimiter, async (req, res) => {
   const cleanOrganisation = sanitizePlainField(d.organisation)
   const cleanEmail = d.businessEmail.trim().toLowerCase()
   const cleanCategory = sanitizePlainField(d.category)
-  const cleanWebsite = sanitizePlainField(d.websiteOrProfile)
+  const cleanWebsite = sanitizeOptionalHttpUrl(d.websiteOrProfile)
   const cleanSourcePage = normalizePagePath(d.sourcePage || '/careers')
   const cleanProposal = d.proposal
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
