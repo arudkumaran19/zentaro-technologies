@@ -206,7 +206,11 @@ export default function AuthorPage() {
                   decoding="async"
                 />
                 <div className="author-hero-copy">
-                  <span className="mono-badge">ZENTARO TECHNOLOGIES · CONTRIBUTOR PROFILE</span>
+                  <span className="mono-badge">
+                    {author.is_leadership || isLeadershipSlugOrName(author.slug)
+                      ? 'ZENTARO TECHNOLOGIES · LEADERSHIP PROFILE'
+                      : 'ZENTARO TECHNOLOGIES · CONTRIBUTOR PROFILE'}
+                  </span>
                   <h1>{author.name}</h1>
                   {author.designation && <p className="author-hero-role">{author.designation}</p>}
                   {author.biography && <p className="insights-hero-lead">{author.biography}</p>}
@@ -263,7 +267,10 @@ export default function AuthorPage() {
                           />
                           <div>
                             <h2>
-                              <Link to={localizePath(`/authors/${a.slug}`)} className="ent-cms-title-link">
+                              <Link
+                                to={localizePath(getAuthorBasePath(a.slug, a.is_leadership))}
+                                className="ent-cms-title-link"
+                              >
                                 {a.name}
                               </Link>
                             </h2>
@@ -293,7 +300,10 @@ export default function AuthorPage() {
                                 <Linkedin size={15} aria-hidden="true" />
                               </a>
                             )}
-                            <Link className="archive-read-cta" to={localizePath(`/authors/${a.slug}`)}>
+                            <Link
+                              className="archive-read-cta"
+                              to={localizePath(getAuthorBasePath(a.slug, a.is_leadership))}
+                            >
                               Profile <ArrowRight size={14} aria-hidden="true" />
                             </Link>
                           </div>
