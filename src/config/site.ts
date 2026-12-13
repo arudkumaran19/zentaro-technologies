@@ -69,3 +69,28 @@ export function findAuthorProfileUrl(authorName: string): string | null {
   const founder = leadership.find((p) => p.name.toLowerCase() === normalized)
   return founder?.linkedin || null
 }
+
+const LEADERSHIP_SLUGS = new Set([
+  'arudkumaran-vengadeswaran',
+  'ravichandran-harini',
+  'shehani-lakshika-chandrakumar',
+])
+
+export function isLeadershipSlugOrName(slugOrName: string): boolean {
+  const normalized = slugOrName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+  return LEADERSHIP_SLUGS.has(normalized)
+}
+
+export function getAuthorBasePath(slugOrName: string, isLeadershipFlag?: number | boolean): string {
+  const cleanSlug = slugOrName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+  const isLeader = Boolean(isLeadershipFlag) || LEADERSHIP_SLUGS.has(cleanSlug)
+  return isLeader ? `/leadership/${cleanSlug}` : `/authors/${cleanSlug}`
+}
