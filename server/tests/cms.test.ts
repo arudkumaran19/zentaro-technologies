@@ -8,12 +8,15 @@ import test from 'node:test'
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zentaro-cms-test-'))
 process.env.DB_PATH = path.join(tmpDir, 'test.db')
 process.env.UPLOAD_DIR = path.join(tmpDir, 'uploads')
+process.env.CV_UPLOAD_DIR = path.join(tmpDir, 'cvs')
+process.env.MAIL_MODE = 'memory'
 process.env.ADMIN_EMAIL = 'testadmin@zentaro.local'
 process.env.ADMIN_PASSWORD = 'TestPassword!2026'
 process.env.SESSION_SECRET = 'test-session-secret-zentaro-only'
 
 const { db } = await import('../db.ts')
 const { createApp } = await import('../index.ts')
+const { clearMemoryMailbox, getMemoryMailbox, setMailTransportForTesting } = await import('../mailer.ts')
 
 const app = createApp()
 const server = app.listen(0)
@@ -727,7 +730,7 @@ test('GEO/AEO discovery files, crawler telemetry, AI referral attribution & AI V
   assert.equal(sitemapRes.status, 200)
   const sitemapXml = await sitemapRes.text()
   assert.ok(sitemapXml.includes('https://zentarotechs.com/services/ai-systems'))
-  assert.ok(sitemapXml.includes('https://zentarotechs.com/authors/ravichandran-harini'))
+  assert.ok(sitemapXml.includes('https://zentarotechs.com/leadership/ravichandran-harini'))
   assert.ok(
     sitemapXml.includes(
       'https://zentarotechs.com/insights/training-custom-ml-and-computer-vision-models-on-business-datasets',
@@ -737,12 +740,12 @@ test('GEO/AEO discovery files, crawler telemetry, AI referral attribution & AI V
   // 4. SSR HTML metadata, JSON-LD, and crawler HTML snapshot (when built dist exists)
   const distIndex = path.join(process.cwd(), 'dist', 'index.html')
   if (fs.existsSync(distIndex)) {
-    const ssrRes = await fetch(`${baseUrl}/authors/ravichandran-harini`, {
+    const ssrRes = await fetch(`${baseUrl}/leadership/ravichandran-harini`, {
       headers: { 'User-Agent': 'PerplexityBot/1.0' },
     })
     assert.equal(ssrRes.status, 200)
     const ssrHtml = await ssrRes.text()
-    assert.ok(ssrHtml.includes('https://zentarotechs.com/authors/ravichandran-harini'))
+    assert.ok(ssrHtml.includes('https://zentarotechs.com/leadership/ravichandran-harini'))
     assert.ok(ssrHtml.includes('application/ld+json'))
     assert.ok(ssrHtml.includes('data-ssr-snapshot="1"'))
     assert.ok(ssrHtml.includes('Ravichandran Harini'))
@@ -896,7 +899,7 @@ test('GEO/AEO discovery files, crawler telemetry, AI referral attribution & AI V
   }
   assert.ok(idxStatus.sitemapUrl.endsWith('/sitemap.xml'))
   assert.ok(idxStatus.urlCount >= 18)
-  assert.ok(idxStatus.priorityUrls.some((u) => u.endsWith('/authors/arudkumaran-vengadeswaran')))
+  assert.ok(idxStatus.priorityUrls.some((u) => u.endsWith('/leadership/arudkumaran-vengadeswaran')))
   assert.ok(idxStatus.priorityUrls.some((u) => u.endsWith('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability')))
 
   const idxNowRes = await fetch(`${baseUrl}/api/admin/ai-visibility/indexnow`, {
@@ -1059,7 +1062,7 @@ test('Master SEO/AEO/GEO upgrades: canonical alignment, crawler policy, topic co
 
     // 3b. SSR /, /insights, /authors/arudkumaran-vengadeswaran, and CEO article include linked HTML, author meta & connected JSON-LD
     assert.ok(homeHtml.includes('SearchAction'))
-    assert.ok(homeHtml.includes('/authors/arudkumaran-vengadeswaran'))
+    assert.ok(homeHtml.includes('/leadership/arudkumaran-vengadeswaran'))
     assert.ok(homeHtml.includes('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability'))
 
     const insightsSsr = await fetch(`${baseUrl}/insights`, { headers: { 'User-Agent': 'Googlebot/2.1' } })
@@ -1069,7 +1072,7 @@ test('Master SEO/AEO/GEO upgrades: canonical alignment, crawler policy, topic co
     assert.ok(insightsHtml.includes('CollectionPage'))
     assert.ok(insightsHtml.includes('ItemList'))
 
-    const ceoSsr = await fetch(`${baseUrl}/authors/arudkumaran-vengadeswaran`, { headers: { 'User-Agent': 'Googlebot/2.1' } })
+    const ceoSsr = await fetch(`${baseUrl}/leadership/arudkumaran-vengadeswaran`, { headers: { 'User-Agent': 'Googlebot/2.1' } })
     assert.equal(ceoSsr.status, 200)
     const ceoHtml = await ceoSsr.text()
     assert.ok(ceoHtml.includes('/insights/seo-aeo-and-geo-engineering-enterprise-discoverability'))
@@ -1082,7 +1085,7 @@ test('Master SEO/AEO/GEO upgrades: canonical alignment, crawler policy, topic co
     assert.equal(seoArticleSsr.status, 200)
     const seoArticleHtml = await seoArticleSsr.text()
     assert.ok(seoArticleHtml.includes('<meta name="author" content="Arudkumaran Vengadeswaran" />'))
-    assert.ok(seoArticleHtml.includes('https://zentarotechs.com/authors/arudkumaran-vengadeswaran#person'))
+    assert.ok(seoArticleHtml.includes('https://zentarotechs.com/leadership/arudkumaran-vengadeswaran#person'))
     assert.ok(seoArticleHtml.includes('TechArticle'))
   }
 
@@ -1487,4 +1490,193 @@ test('Public /api/leadership returns ordered visible founders and CMS updates vi
     headers: { Cookie: adminSess },
   })
   assert.equal(delRes.status, 200)
+})
+
+test('Project enquiry email delivery sends company + acknowledgement emails and fails honestly on transport error', async () => {
+  clearMemoryMailbox()
+  const okRes = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Nadia Fernando',
+      email: 'nadia@enterprise-example.com',
+      company: 'Enterprise Example Ltd',
+      service: 'AI & Intelligent Systems',
+      description: 'We need an internal RAG assistant and workflow automation across our operations.',
+      sourcePage: '/services/ai-systems',
+      sourceContext: 'capability:AI & Intelligent Systems',
+      submittedAfterMs: 3500,
+    }),
+  })
+  assert.equal(okRes.status, 201)
+  const okBody = (await okRes.json()) as {
+    id: number
+    referenceCode: string
+    emailDelivered: boolean
+    acknowledgementSent: boolean
+  }
+  assert.ok(okBody.referenceCode.startsWith('ZEN-ENQ-'))
+  assert.equal(okBody.emailDelivered, true)
+  assert.equal(okBody.acknowledgementSent, true)
+
+  const sent = getMemoryMailbox()
+  assert.equal(sent.length, 2)
+  assert.ok(sent[0]?.subject.includes('[Zentaro Enquiry]'))
+  assert.ok(sent[0]?.subject.includes(okBody.referenceCode))
+  assert.equal(sent[1]?.to, 'nadia@enterprise-example.com')
+
+  // Simulate transport failure -> must return 502 and not report emailDelivered
+  setMailTransportForTesting({
+    providerName: 'failing-smtp',
+    send: async () => {
+      throw new Error('Simulated SMTP connection failure')
+    },
+  })
+  try {
+    const failRes = await fetch(`${baseUrl}/api/enquiries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Failure Test User',
+        email: 'failtest@enterprise-example.com',
+        company: 'FailCo',
+        service: 'Cybersecurity',
+        description: 'Testing honest failure response when SMTP delivery fails.',
+        submittedAfterMs: 3000,
+      }),
+    })
+    assert.equal(failRes.status, 502)
+  } finally {
+    setMailTransportForTesting(null)
+  }
+})
+
+test('Careers & Collaboration workflows: CV upload validation, emails, and protected CMS management', async () => {
+  clearMemoryMailbox()
+
+  // Unauthenticated access to protected career admin routes must be rejected
+  const unauthApps = await fetch(`${baseUrl}/api/admin/careers/applications`)
+  assert.equal(unauthApps.status, 401)
+  const unauthCollab = await fetch(`${baseUrl}/api/admin/careers/collaborations`)
+  assert.equal(unauthCollab.status, 401)
+
+  // Reject invalid CV file magic bytes
+  const badForm = new FormData()
+  badForm.append('fullName', 'Kavin Perera')
+  badForm.append('email', 'kavin@example.com')
+  badForm.append('areaOfInterest', 'Software Engineering')
+  badForm.append('experienceLevel', 'Senior (5+ years)')
+  badForm.append('coverLetter', 'Experienced full-stack TypeScript engineer interested in joining Zentaro.')
+  badForm.append('consentAccepted', 'true')
+  badForm.append('submittedAfterMs', '3000')
+  badForm.append('cv', new Blob(['NOT_A_REAL_PDF'], { type: 'application/pdf' }), 'fake.pdf')
+  const badRes = await fetch(`${baseUrl}/api/careers/apply`, { method: 'POST', body: badForm })
+  assert.equal(badRes.status, 400)
+
+  // Valid PDF upload & application
+  const goodForm = new FormData()
+  goodForm.append('fullName', 'Kavin Perera')
+  goodForm.append('email', 'kavin@example.com')
+  goodForm.append('phone', '+94771234567')
+  goodForm.append('areaOfInterest', 'Software Engineering')
+  goodForm.append('experienceLevel', 'Senior (5+ years)')
+  goodForm.append('linkedinUrl', 'https://linkedin.com/in/kavin-example')
+  goodForm.append('coverLetter', 'Experienced full-stack TypeScript engineer interested in joining Zentaro.')
+  goodForm.append('consentAccepted', 'true')
+  goodForm.append('submittedAfterMs', '3200')
+  goodForm.append('cv', new Blob(['%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'], { type: 'application/pdf' }), 'kavin-cv.pdf')
+
+  const applyRes = await fetch(`${baseUrl}/api/careers/apply`, { method: 'POST', body: goodForm })
+  assert.equal(applyRes.status, 201)
+  const applyBody = (await applyRes.json()) as { id: number; referenceCode: string; emailDelivered: boolean }
+  assert.ok(applyBody.referenceCode.startsWith('ZEN-CAR-'))
+  assert.equal(applyBody.emailDelivered, true)
+
+  // Collaboration proposal
+  const collabRes = await fetch(`${baseUrl}/api/collaborations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contactName: 'Dr. Maya Silva',
+      organisation: 'Colombo AI Research Lab',
+      businessEmail: 'maya@researchlab.example',
+      category: 'Research and academic collaborations',
+      websiteOrProfile: 'https://researchlab.example',
+      proposal: 'Joint applied research collaboration on computer vision inspection systems.',
+      consentAccepted: true,
+      submittedAfterMs: 3200,
+    }),
+  })
+  assert.equal(collabRes.status, 201)
+  const collabBody = (await collabRes.json()) as { id: number; referenceCode: string; emailDelivered: boolean }
+  assert.ok(collabBody.referenceCode.startsWith('ZEN-COL-'))
+  assert.equal(collabBody.emailDelivered, true)
+
+  const sent = getMemoryMailbox()
+  assert.equal(sent.length, 4)
+  assert.ok(sent.some((m) => m.subject.includes('[Zentaro Careers] Application:')))
+  assert.ok(sent.some((m) => m.subject.includes('[Zentaro Collaboration] Partnership Enquiry:')))
+
+  // Admin review, CV download, opportunity creation, and cleanup
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  const adminSess = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+
+  const cvRes = await fetch(`${baseUrl}/api/admin/careers/applications/${applyBody.id}/cv`, {
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(cvRes.status, 200)
+  assert.ok(cvRes.headers.get('content-disposition')?.includes('kavin-cv.pdf'))
+
+  const oppCreate = await fetch(`${baseUrl}/api/admin/careers/opportunities`, {
+    method: 'POST',
+    headers: { Cookie: adminSess, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Applied AI Engineer',
+      department: 'Artificial Intelligence and Machine Learning',
+      employmentType: 'Full-time',
+      location: 'Remote',
+      experienceLevel: 'Mid to Senior',
+      summary: 'Build and evaluate custom ML and RAG pipelines with the Zentaro engineering team.',
+      status: 'open',
+      displayOrder: 1,
+    }),
+  })
+  assert.equal(oppCreate.status, 201)
+  const createdOpp = (await oppCreate.json()) as { id: number }
+
+  const pubOpps = (await (await fetch(`${baseUrl}/api/careers/opportunities`)).json()) as {
+    opportunities: Array<{ id: number; title: string }>
+  }
+  assert.ok(pubOpps.opportunities.some((o) => o.id === createdOpp.id && o.title === 'Applied AI Engineer'))
+
+  // Clean up created records
+  await fetch(`${baseUrl}/api/admin/careers/opportunities/${createdOpp.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+  await fetch(`${baseUrl}/api/admin/careers/applications/${applyBody.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+  await fetch(`${baseUrl}/api/admin/careers/collaborations/${collabBody.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+})
+
+test('Founder URL /leadership/arudkumaran-vengadeswaran, 301 redirect from /authors/, and Schema.org @id link', async () => {
+  const redirectRes = await fetch(`${baseUrl}/authors/arudkumaran-vengadeswaran`, {
+    redirect: 'manual',
+  })
+  assert.equal(redirectRes.status, 301)
+  assert.equal(redirectRes.headers.get('location'), '/leadership/arudkumaran-vengadeswaran')
+
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`)
+  const sitemapXml = await sitemapRes.text()
+  assert.ok(sitemapXml.includes('https://zentarotechs.com/leadership/arudkumaran-vengadeswaran'))
+  assert.ok(!sitemapXml.includes('https://zentarotechs.com/authors/arudkumaran-vengadeswaran'))
 })
