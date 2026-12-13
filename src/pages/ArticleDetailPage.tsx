@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
-import { findAuthorProfileUrl } from '../config/site'
+import { findAuthorProfileUrl, getAuthorBasePath } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle } from '../lib/api'
@@ -265,8 +265,8 @@ export default function ArticleDetailPage() {
   const authorLinkedIn = authorProfile?.linkedin_url || (article ? findAuthorProfileUrl(article.author_name) : null)
   const authorWebsite = authorProfile?.website_url || ''
   const authorProfileHref = authorProfile?.slug
-    ? localizePath(`/authors/${authorProfile.slug}`)
-    : localizePath(`/authors/${slugifyAuthorName(article?.author_name || '')}`)
+    ? localizePath(getAuthorBasePath(authorProfile.slug))
+    : localizePath(getAuthorBasePath(article?.author_name || ''))
   const authorFilterHref = authorProfile?.slug
     ? `${localizePath('/insights')}?author=${encodeURIComponent(authorProfile.slug)}`
     : localizePath('/insights')
