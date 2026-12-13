@@ -545,9 +545,9 @@ export const deBundle: TranslationBundle = {
       { category: 'Beratung, UX & Digital Growth', tools: ['IT-Planung', 'UX-Design', 'Technisches SEO', 'Web-Analytics'] },
     ],
     leadership: [
-      { role: 'Mitgründer & Chief Executive Officer · CEO', focus: 'Unternehmensstrategie, Vision, Führung und Partnerschaften.', intro: 'Gestaltet Zentaros Ausrichtung und verbindet Geschäftsziele mit klaren Technologieentscheidungen.' },
-      { role: 'Mitgründer & Chief Technology Officer · CTO', focus: 'Technologiestrategie, AI-Engineering und Softwarearchitektur.', intro: 'Verantwortet technische Architektur und die Entwicklung intelligenter, wartbarer Systeme.' },
-      { role: 'Mitgründer & Chief Information Security Officer · CISO', focus: 'Informationssicherheit, Cybersecurity-Strategie und Risikomanagement.', intro: 'Verankert sicherheitsbewusstes Engineering und verantwortungsvollen Datenschutz in jedem System.' },
+      { role: 'Gründer & CEO', focus: 'Unternehmensstrategie, Vision, Führung und Partnerschaften.', intro: 'Gestaltet Zentaros Ausrichtung und verbindet Geschäftsziele mit klaren Technologieentscheidungen.' },
+      { role: 'Mitgründerin & CTO', focus: 'Technologiestrategie, AI-Engineering und Softwarearchitektur.', intro: 'Verantwortet technische Architektur und die Entwicklung intelligenter, wartbarer Systeme.' },
+      { role: 'Mitgründerin & CISO', focus: 'Informationssicherheit, Cybersecurity-Strategie und Risikomanagement.', intro: 'Verankert sicherheitsbewusstes Engineering und verantwortungsvollen Datenschutz in jedem System.' },
     ],
     fallbackInsights: [
       { id: 'ai-friction', category: 'AI & INTELLIGENTE SYSTEME', title: 'Wo AI Reibung abbaut und wo Menschen steuern müssen', desc: 'ML-Modelle, Vision, RAG-Assistenten und menschliche Kontrolle.', status: 'Themenfeld · Beiträge folgen nach redaktioneller Prüfung' },
