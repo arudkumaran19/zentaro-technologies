@@ -1,7 +1,16 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { Router } from 'express'
+import multer from 'multer'
 import { z } from 'zod'
+import { serverConfig } from '../config.ts'
 import { db, getAnalyticsSettings } from '../db.ts'
+import {
+  sendCareerApplicationEmails,
+  sendCollaborationEmails,
+  sendProjectEnquiryEmails,
+} from '../mailer.ts'
 import {
   detectArticleSlugFromPath,
   detectCapabilitySlugFromPath,
@@ -456,10 +465,45 @@ const enquirySchema = z.object({
     .max(4000),
   hp_company_ref: z.string().max(200).optional().default(''),
   website: z.string().max(200).optional().default(''),
+  sourcePage: z.string().trim().max(240).optional().default('/'),
+  sourceContext: z.string().trim().max(240).optional().default(''),
   submittedAfterMs: z.number().nonnegative().optional(),
 })
 
-router.post('/enquiries', enquiryLimiter, (req, res) => {
+function generateReferenceCode(prefix: 'ENQ' | 'CAR' | 'COL'): string {
+  return `ZEN-${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`
+}
+
+function validateResumeMagicBytes(buffer: Buffer, ext: string): { valid: boolean; mime: string } {
+  if (ext === '.pdf') {
+    const valid = buffer.length >= 4 && buffer.subarray(0, 4).toString('ascii') === '%PDF'
+    return { valid, mime: 'application/pdf' }
+  }
+  if (ext === '.doc') {
+    const valid =
+      buffer.length >= 4 &&
+      buffer[0] === 0xd0 &&
+      buffer[1] === 0xcf &&
+      buffer[2] === 0x11 &&
+      buffer[3] === 0xe0
+    return { valid, mime: 'application/msword' }
+  }
+  if (ext === '.docx') {
+    const valid = buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b
+    return {
+      valid,
+      mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }
+  }
+  return { valid: false, mime: '' }
+}
+
+const cvUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: serverConfig.maxUploadBytes },
+})
+
+router.post('/enquiries', enquiryLimiter, async (req, res) => {
   const honeypotA = typeof req.body?.hp_company_ref === 'string' ? req.body.hp_company_ref.trim() : ''
   const honeypotB = typeof req.body?.website === 'string' ? req.body.website.trim() : ''
   if (honeypotA.length > 0 || honeypotB.length > 0) {
@@ -499,6 +543,8 @@ router.post('/enquiries', enquiryLimiter, (req, res) => {
   const cleanTimeline = sanitizePlainField(d.timeline)
   const cleanPreferredContact = sanitizePlainField(d.preferredContact)
   const cleanContactNumber = sanitizePlainField(d.contactNumber)
+  const cleanSourcePage = normalizePagePath(d.sourcePage || '/')
+  const cleanSourceContext = sanitizePlainField(d.sourceContext || '')
   const cleanDescription = d.description
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/[<>]/g, '')
@@ -524,10 +570,13 @@ router.post('/enquiries', enquiryLimiter, (req, res) => {
     return
   }
 
+  const referenceCode = generateReferenceCode('ENQ')
+  const submittedAt = new Date().toISOString()
+
   const result = db
     .prepare(
-      `INSERT INTO enquiries (name, email, company, company_website, industry, service, budget, timeline, preferred_contact, contact_number, description, submission_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO enquiries (name, email, company, company_website, industry, service, budget, timeline, preferred_contact, contact_number, description, submission_hash, reference_code, source_page, source_context, email_delivery_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
     )
     .run(
       cleanName,
@@ -542,11 +591,442 @@ router.post('/enquiries', enquiryLimiter, (req, res) => {
       cleanContactNumber,
       cleanDescription,
       submissionHash,
+      referenceCode,
+      cleanSourcePage,
+      cleanSourceContext,
     )
 
+  const enquiryId = Number(result.lastInsertRowid)
+  const mailResult = await sendProjectEnquiryEmails({
+    enquiryId,
+    referenceCode,
+    name: cleanName,
+    email: cleanEmail,
+    company: cleanCompany,
+    companyWebsite: cleanCompanyWebsite,
+    industry: cleanIndustry,
+    service: cleanService,
+    budget: cleanBudget,
+    timeline: cleanTimeline,
+    preferredContact: cleanPreferredContact,
+    contactNumber: cleanContactNumber,
+    description: cleanDescription,
+    sourcePage: cleanSourcePage,
+    sourceContext: cleanSourceContext,
+    submittedAt,
+  })
+
+  if (!mailResult.ok) {
+    db.prepare(
+      `UPDATE enquiries
+       SET email_delivery_status = 'failed', email_error = ?
+       WHERE id = ?`,
+    ).run((mailResult.error ?? 'Delivery failed').slice(0, 300), enquiryId)
+
+    const status = mailResult.code === 'EMAIL_NOT_CONFIGURED' ? 503 : 502
+    res.status(status).json({
+      error:
+        mailResult.code === 'EMAIL_NOT_CONFIGURED'
+          ? 'Email delivery is not configured on this server. Please configure SMTP or Resend credentials, or email arudkumaranv@gmail.com directly.'
+          : mailResult.error || 'Unable to deliver your enquiry by email right now. Please try again.',
+      code: mailResult.code,
+      referenceCode,
+    })
+    return
+  }
+
+  db.prepare(
+    `UPDATE enquiries
+     SET email_delivery_status = 'sent', delivered_at = datetime('now')
+     WHERE id = ?`,
+  ).run(enquiryId)
+
   res.status(201).json({
-    id: Number(result.lastInsertRowid),
-    message: 'Your enquiry has been received by Zentaro Technologies.',
+    id: enquiryId,
+    referenceCode,
+    emailDelivered: true,
+    acknowledgementSent: mailResult.acknowledgementSent,
+    message: `Your enquiry (${referenceCode}) has been received and delivered to Zentaro Technologies.`,
+  })
+})
+
+router.get('/careers/opportunities', (_req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT id, title, slug, department, employment_type, location, experience_level, summary, responsibilities_json, requirements_json, created_at
+       FROM career_opportunities
+       WHERE status = 'open'
+       ORDER BY display_order ASC, id DESC`,
+    )
+    .all() as Array<{
+    id: number
+    title: string
+    slug: string
+    department: string
+    employment_type: string
+    location: string
+    experience_level: string
+    summary: string
+    responsibilities_json: string
+    requirements_json: string
+    created_at: string
+  }>
+
+  const opportunities = rows.map((row) => {
+    let responsibilities: string[] = []
+    let requirements: string[] = []
+    try {
+      responsibilities = JSON.parse(row.responsibilities_json || '[]')
+    } catch {
+      responsibilities = []
+    }
+    try {
+      requirements = JSON.parse(row.requirements_json || '[]')
+    } catch {
+      requirements = []
+    }
+    return {
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      department: row.department,
+      employmentType: row.employment_type,
+      location: row.location,
+      experienceLevel: row.experience_level,
+      summary: row.summary,
+      responsibilities,
+      requirements,
+      createdAt: row.created_at,
+    }
+  })
+
+  res.json({ opportunities })
+})
+
+const careerApplicationSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your full name (at least 2 characters).').max(120),
+  email: z.string().trim().email('Enter a valid email address.').max(160),
+  phone: z.string().trim().max(40).optional().default(''),
+  areaOfInterest: z.string().trim().min(2, 'Select a position or area of interest.').max(160),
+  experienceLevel: z.string().trim().min(2, 'Select your experience level.').max(80),
+  linkedinUrl: z.string().trim().max(260).optional().default(''),
+  coverLetter: z
+    .string()
+    .trim()
+    .min(20, 'Please provide a brief introduction or cover letter (at least 20 characters).')
+    .max(5000),
+  opportunityId: z.coerce.number().int().positive().optional(),
+  consentAccepted: z.union([z.boolean(), z.string()]).transform((v) => v === true || v === 'true' || v === '1' || v === 'on'),
+  sourcePage: z.string().trim().max(240).optional().default('/careers'),
+  hp_company_ref: z.string().max(200).optional().default(''),
+  submittedAfterMs: z.coerce.number().nonnegative().optional(),
+})
+
+router.post('/careers/apply', enquiryLimiter, (req, res) => {
+  cvUpload.single('cv')(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      res.status(400).json({
+        error:
+          uploadErr instanceof Error && uploadErr.message.includes('File too large')
+            ? 'CV file must be 5 MB or smaller.'
+            : 'Unable to process CV upload. Upload a PDF, DOC, or DOCX file up to 5 MB.',
+      })
+      return
+    }
+
+    const honeypot = typeof req.body?.hp_company_ref === 'string' ? req.body.hp_company_ref.trim() : ''
+    if (honeypot.length > 0) {
+      res.status(400).json({ error: 'Submission rejected by spam protection.' })
+      return
+    }
+
+    const parsed = careerApplicationSchema.safeParse(req.body)
+    if (!parsed.success) {
+      const fieldErrors: Record<string, string> = {}
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? '')
+        if (key && !fieldErrors[key]) {
+          fieldErrors[key] = issue.message
+        }
+      }
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Please complete all required application fields.',
+        fieldErrors,
+      })
+      return
+    }
+
+    const d = parsed.data
+    if (!d.consentAccepted) {
+      res.status(400).json({
+        error: 'Please confirm that you consent to Zentaro processing your application details.',
+        fieldErrors: { consentAccepted: 'Consent is required to submit your application.' },
+      })
+      return
+    }
+
+    if (typeof d.submittedAfterMs === 'number' && d.submittedAfterMs < 1200) {
+      res.status(400).json({ error: 'Please review your application details before submitting.' })
+      return
+    }
+
+    if (!req.file) {
+      res.status(400).json({
+        error: 'Please attach your CV or resume (PDF, DOC, or DOCX, max 5 MB).',
+        fieldErrors: { cv: 'CV or resume file is required.' },
+      })
+      return
+    }
+
+    const ext = path.extname(req.file.originalname || '').toLowerCase()
+    const magic = validateResumeMagicBytes(req.file.buffer, ext)
+    if (!magic.valid) {
+      res.status(400).json({
+        error: 'Invalid CV file format. Only verified PDF, DOC, or DOCX documents are accepted.',
+        fieldErrors: { cv: 'Upload a valid PDF, DOC, or DOCX file.' },
+      })
+      return
+    }
+
+    const cleanName = sanitizePlainField(d.fullName)
+    const cleanEmail = d.email.trim().toLowerCase()
+    const cleanPhone = sanitizePlainField(d.phone)
+    const cleanArea = sanitizePlainField(d.areaOfInterest)
+    const cleanExp = sanitizePlainField(d.experienceLevel)
+    const cleanLinkedin = sanitizePlainField(d.linkedinUrl)
+    const cleanSourcePage = normalizePagePath(d.sourcePage || '/careers')
+    const cleanCover = d.coverLetter
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+      .replace(/[<>]/g, '')
+      .trim()
+
+    const submissionHash = crypto
+      .createHash('sha256')
+      .update(`${cleanEmail}::${cleanArea}::${cleanCover}`)
+      .digest('hex')
+
+    const recentDup = db
+      .prepare(
+        `SELECT id FROM career_applications
+         WHERE submission_hash = ? AND created_at >= datetime('now', '-10 minutes')
+         LIMIT 1`,
+      )
+      .get(submissionHash) as { id: number } | undefined
+
+    if (recentDup) {
+      res.status(409).json({
+        error: 'A matching application was already received recently. Please allow time for our team to review it.',
+      })
+      return
+    }
+
+    fs.mkdirSync(serverConfig.cvUploadDir, { recursive: true })
+    const safeFilename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`
+    const cvFilePath = path.join(serverConfig.cvUploadDir, safeFilename)
+    fs.writeFileSync(cvFilePath, req.file.buffer)
+    const originalSafeName = path.basename(req.file.originalname).replace(/[^\w.\-() ]+/g, '_')
+
+    const referenceCode = generateReferenceCode('CAR')
+    const submittedAt = new Date().toISOString()
+
+    const result = db
+      .prepare(
+        `INSERT INTO career_applications (reference_code, opportunity_id, full_name, email, phone, area_of_interest, experience_level, linkedin_url, cv_file_path, cv_original_name, cv_mime_type, cv_size_bytes, cover_letter, consent_accepted, status, email_delivery_status, submission_hash, source_page)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'new', 'pending', ?, ?)`,
+      )
+      .run(
+        referenceCode,
+        d.opportunityId ?? null,
+        cleanName,
+        cleanEmail,
+        cleanPhone,
+        cleanArea,
+        cleanExp,
+        cleanLinkedin,
+        safeFilename,
+        originalSafeName,
+        magic.mime,
+        req.file.size,
+        cleanCover,
+        submissionHash,
+        cleanSourcePage,
+      )
+
+    const applicationId = Number(result.lastInsertRowid)
+    const mailResult = await sendCareerApplicationEmails({
+      applicationId,
+      referenceCode,
+      fullName: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      areaOfInterest: cleanArea,
+      experienceLevel: cleanExp,
+      linkedinUrl: cleanLinkedin,
+      cvFilePath,
+      cvOriginalName: originalSafeName,
+      cvMimeType: magic.mime,
+      coverLetter: cleanCover,
+      sourcePage: cleanSourcePage,
+      submittedAt,
+    })
+
+    if (!mailResult.ok) {
+      db.prepare(`UPDATE career_applications SET email_delivery_status = 'failed' WHERE id = ?`).run(applicationId)
+      const status = mailResult.code === 'EMAIL_NOT_CONFIGURED' ? 503 : 502
+      res.status(status).json({
+        error:
+          mailResult.code === 'EMAIL_NOT_CONFIGURED'
+            ? 'Email delivery is not configured on this server. Please configure SMTP or Resend credentials.'
+            : mailResult.error || 'Unable to deliver your application notification right now. Please try again.',
+        code: mailResult.code,
+        referenceCode,
+      })
+      return
+    }
+
+    db.prepare(`UPDATE career_applications SET email_delivery_status = 'sent' WHERE id = ?`).run(applicationId)
+    res.status(201).json({
+      id: applicationId,
+      referenceCode,
+      emailDelivered: true,
+      acknowledgementSent: mailResult.acknowledgementSent,
+      message: `Your application (${referenceCode}) has been received and delivered to Zentaro Technologies.`,
+    })
+  })
+})
+
+const collaborationSchema = z.object({
+  contactName: z.string().trim().min(2, 'Enter your full name (at least 2 characters).').max(120),
+  organisation: z.string().trim().min(2, 'Enter your organisation or practice name.').max(160),
+  businessEmail: z.string().trim().email('Enter a valid business email address.').max(160),
+  category: z.string().trim().min(2, 'Select a collaboration category.').max(140),
+  websiteOrProfile: z.string().trim().max(260).optional().default(''),
+  proposal: z
+    .string()
+    .trim()
+    .min(20, 'Please describe your collaboration proposal in at least 20 characters.')
+    .max(5000),
+  consentAccepted: z.boolean().refine((v) => v === true, 'Consent is required to submit your proposal.'),
+  sourcePage: z.string().trim().max(240).optional().default('/careers'),
+  hp_company_ref: z.string().max(200).optional().default(''),
+  submittedAfterMs: z.number().nonnegative().optional(),
+})
+
+router.post('/collaborations', enquiryLimiter, async (req, res) => {
+  const honeypot = typeof req.body?.hp_company_ref === 'string' ? req.body.hp_company_ref.trim() : ''
+  if (honeypot.length > 0) {
+    res.status(400).json({ error: 'Submission rejected by spam protection.' })
+    return
+  }
+
+  const parsed = collaborationSchema.safeParse(req.body)
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? '')
+      if (key && !fieldErrors[key]) {
+        fieldErrors[key] = issue.message
+      }
+    }
+    res.status(400).json({
+      error: parsed.error.issues[0]?.message || 'Please complete all required collaboration fields.',
+      fieldErrors,
+    })
+    return
+  }
+
+  const d = parsed.data
+  if (typeof d.submittedAfterMs === 'number' && d.submittedAfterMs < 1200) {
+    res.status(400).json({ error: 'Please review your proposal details before submitting.' })
+    return
+  }
+
+  const cleanContactName = sanitizePlainField(d.contactName)
+  const cleanOrganisation = sanitizePlainField(d.organisation)
+  const cleanEmail = d.businessEmail.trim().toLowerCase()
+  const cleanCategory = sanitizePlainField(d.category)
+  const cleanWebsite = sanitizePlainField(d.websiteOrProfile)
+  const cleanSourcePage = normalizePagePath(d.sourcePage || '/careers')
+  const cleanProposal = d.proposal
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[<>]/g, '')
+    .trim()
+
+  const submissionHash = crypto
+    .createHash('sha256')
+    .update(`${cleanEmail}::${cleanCategory}::${cleanProposal}`)
+    .digest('hex')
+
+  const recentDup = db
+    .prepare(
+      `SELECT id FROM collaboration_enquiries
+       WHERE submission_hash = ? AND created_at >= datetime('now', '-10 minutes')
+       LIMIT 1`,
+    )
+    .get(submissionHash) as { id: number } | undefined
+
+  if (recentDup) {
+    res.status(409).json({
+      error: 'A matching collaboration proposal was already received recently.',
+    })
+    return
+  }
+
+  const referenceCode = generateReferenceCode('COL')
+  const submittedAt = new Date().toISOString()
+
+  const result = db
+    .prepare(
+      `INSERT INTO collaboration_enquiries (reference_code, contact_name, organisation, business_email, category, website_or_profile, proposal, consent_accepted, status, email_delivery_status, submission_hash, source_page)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'new', 'pending', ?, ?)`,
+    )
+    .run(
+      referenceCode,
+      cleanContactName,
+      cleanOrganisation,
+      cleanEmail,
+      cleanCategory,
+      cleanWebsite,
+      cleanProposal,
+      submissionHash,
+      cleanSourcePage,
+    )
+
+  const collaborationId = Number(result.lastInsertRowid)
+  const mailResult = await sendCollaborationEmails({
+    collaborationId,
+    referenceCode,
+    contactName: cleanContactName,
+    organisation: cleanOrganisation,
+    businessEmail: cleanEmail,
+    category: cleanCategory,
+    websiteOrProfile: cleanWebsite,
+    proposal: cleanProposal,
+    sourcePage: cleanSourcePage,
+    submittedAt,
+  })
+
+  if (!mailResult.ok) {
+    db.prepare(`UPDATE collaboration_enquiries SET email_delivery_status = 'failed' WHERE id = ?`).run(collaborationId)
+    const status = mailResult.code === 'EMAIL_NOT_CONFIGURED' ? 503 : 502
+    res.status(status).json({
+      error:
+        mailResult.code === 'EMAIL_NOT_CONFIGURED'
+          ? 'Email delivery is not configured on this server. Please configure SMTP or Resend credentials.'
+          : mailResult.error || 'Unable to deliver your collaboration proposal right now. Please try again.',
+      code: mailResult.code,
+      referenceCode,
+    })
+    return
+  }
+
+  db.prepare(`UPDATE collaboration_enquiries SET email_delivery_status = 'sent' WHERE id = ?`).run(collaborationId)
+  res.status(201).json({
+    id: collaborationId,
+    referenceCode,
+    emailDelivered: true,
+    acknowledgementSent: mailResult.acknowledgementSent,
+    message: `Your collaboration enquiry (${referenceCode}) has been received and delivered to Zentaro Technologies.`,
   })
 })
 
