@@ -20,6 +20,17 @@ import {
 
 type SubTab = 'applications' | 'collaborations' | 'opportunities'
 
+function safeExternalHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
+
 export default function CareersWorkspace({ isAdmin }: { isAdmin: boolean }) {
   const [subTab, setSubTab] = useState<SubTab>('applications')
   const [loading, setLoading] = useState(true)
@@ -276,13 +287,16 @@ export default function CareersWorkspace({ isAdmin }: { isAdmin: boolean }) {
                         <Download size={13} aria-hidden="true" /> {app.cv_original_name}
                       </a>
                     )}
-                    {app.linkedin_url && (
-                      <div className="cms-muted">
-                        <a href={app.linkedin_url} target="_blank" rel="noreferrer">
-                          Profile
-                        </a>
-                      </div>
-                    )}
+                    {(() => {
+                      const safeLinkedin = app.linkedin_url ? safeExternalHttpUrl(app.linkedin_url) : null
+                      return safeLinkedin ? (
+                        <div className="cms-muted">
+                          <a href={safeLinkedin} target="_blank" rel="noopener noreferrer">
+                            Profile
+                          </a>
+                        </div>
+                      ) : null
+                    })()}
                   </td>
                   <td>
                     <select
@@ -355,11 +369,14 @@ export default function CareersWorkspace({ isAdmin }: { isAdmin: boolean }) {
                   </td>
                   <td style={{ maxWidth: 320 }}>
                     <div>{col.proposal}</div>
-                    {col.website_or_profile && (
-                      <a href={col.website_or_profile} target="_blank" rel="noreferrer" className="cms-inline-link">
-                        {col.website_or_profile}
-                      </a>
-                    )}
+                    {(() => {
+                      const safeUrl = col.website_or_profile ? safeExternalHttpUrl(col.website_or_profile) : null
+                      return safeUrl ? (
+                        <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="cms-inline-link">
+                          {safeUrl}
+                        </a>
+                      ) : null
+                    })()}
                   </td>
                   <td>
                     <select
