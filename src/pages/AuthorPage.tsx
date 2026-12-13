@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink, Linkedin, ShieldCheck } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import { SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
-import { findAuthorProfileUrl, siteConfig } from '../config/site'
+import { findAuthorProfileUrl, getAuthorBasePath, isLeadershipSlugOrName, siteConfig } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle, type CmsAuthor } from '../lib/api'
@@ -14,10 +14,14 @@ import { buildBreadcrumbJsonLd, buildPersonJsonLd, buildWebPageJsonLd, useSeoMet
 
 export default function AuthorPage() {
   const { slug } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const reducedMotion = Boolean(useReducedMotion())
   const pageRef = useRef<HTMLDivElement>(null)
   const { locale, localizePath } = useI18n()
   const { ui } = useLocalizedData()
+
+  const isLeadershipRoute = location.pathname.includes('/leadership')
 
   const [authors, setAuthors] = useState<CmsAuthor[]>([])
   const [author, setAuthor] = useState<CmsAuthor | null>(null)
@@ -98,6 +102,8 @@ export default function AuthorPage() {
     }
 
     if (author) {
+      const isLeader = Boolean(author.is_leadership) || isLeadershipSlugOrName(author.slug)
+      const canonicalProfilePath = getAuthorBasePath(author.slug, isLeader)
       const title = `${author.name}${author.designation ? ` - ${author.designation}` : ''} | Zentaro Technologies`
       const description =
         author.biography ||
@@ -105,7 +111,7 @@ export default function AuthorPage() {
       return {
         title,
         description,
-        canonicalPath: `/authors/${author.slug}`,
+        canonicalPath: canonicalProfilePath,
         ogImage: author.avatar_url || '/images/zentaro-mark.webp',
         noindex: false,
         jsonLd: [
@@ -117,26 +123,36 @@ export default function AuthorPage() {
             image: author.avatar_url || '/images/zentaro-mark.webp',
             expertise: expertiseList,
             sameAs: externalLinks,
+            isLeadership: isLeader,
           }),
           buildBreadcrumbJsonLd([
             { name: siteConfig.companyName, path: localizePath('/') },
-            { name: 'Authors', path: localizePath('/authors') },
-            { name: author.name, path: localizePath(`/authors/${author.slug}`) },
+            {
+              name: isLeader ? 'Leadership' : 'Authors',
+              path: localizePath(isLeader ? '/leadership' : '/authors'),
+            },
+            { name: author.name, path: localizePath(canonicalProfilePath) },
           ]),
         ],
       }
     }
 
     return {
-      title: 'Author Profile | Zentaro Technologies',
-      description: 'Verified contributor profile at Zentaro Technologies.',
-      canonicalPath: slug ? `/authors/${slug}` : '/authors',
+      title: isLeadershipRoute ? 'Leadership | Zentaro Technologies' : 'Author Profile | Zentaro Technologies',
+      description: 'Verified leadership and contributor profile at Zentaro Technologies.',
+      canonicalPath: slug ? getAuthorBasePath(slug, isLeadershipRoute) : isLeadershipRoute ? '/leadership' : '/authors',
       noindex: Boolean(error),
       jsonLd: undefined,
     }
-  }, [isDirectory, author, slug, error, localizePath, locale, expertiseList, externalLinks])
+  }, [isDirectory, isLeadershipRoute, author, slug, error, localizePath, locale, expertiseList, externalLinks])
 
   useSeoMeta(seoMeta)
+
+  useEffect(() => {
+    if (!isLeadershipRoute && author && (Boolean(author.is_leadership) || isLeadershipSlugOrName(author.slug))) {
+      navigate(localizePath(`/leadership/${author.slug}`), { replace: true })
+    }
+  }, [isLeadershipRoute, author, localizePath, navigate])
 
   useEffect(() => {
     if (loading) return
