@@ -541,6 +541,7 @@ export interface ConsentConfigResponse {
 
 export interface AdminEnquiryRow {
   id: number
+  reference_code?: string
   name: string
   email: string
   company: string
@@ -552,7 +553,67 @@ export interface AdminEnquiryRow {
   preferred_contact: string
   contact_number: string
   description: string
+  source_page?: string
+  source_context?: string
+  email_delivery_status?: string
+  delivered_at?: string | null
   created_at: string
+}
+
+export interface CareerOpportunity {
+  id: number
+  title: string
+  slug: string
+  department: string
+  employmentType: string
+  location: string
+  experienceLevel: string
+  summary: string
+  responsibilities: string[]
+  requirements: string[]
+  status?: 'draft' | 'open' | 'closed'
+  displayOrder?: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface CareerApplicationRow {
+  id: number
+  reference_code: string
+  opportunity_id: number | null
+  full_name: string
+  email: string
+  phone: string
+  area_of_interest: string
+  experience_level: string
+  linkedin_url: string
+  cv_original_name: string
+  cv_mime_type: string
+  cv_size_bytes: number
+  cover_letter: string
+  status: 'new' | 'reviewing' | 'shortlisted' | 'archived' | 'rejected'
+  internal_notes: string
+  email_delivery_status: string
+  source_page: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CollaborationEnquiryRow {
+  id: number
+  reference_code: string
+  contact_name: string
+  organisation: string
+  business_email: string
+  category: string
+  website_or_profile: string
+  proposal: string
+  status: 'new' | 'reviewing' | 'active' | 'archived'
+  internal_notes: string
+  email_delivery_status: string
+  source_page: string
+  created_at: string
+  updated_at: string
 }
 
 export interface AdminPrivacyRequestRow {
@@ -982,5 +1043,129 @@ export const cmsApi = {
     return requestJson<{ ok: boolean }>(`/api/admin/cookie-inventory/${id}`, {
       method: 'DELETE',
     })
+  },
+
+  getPublicOpportunities() {
+    return requestJson<{ opportunities: CareerOpportunity[] }>('/api/careers/opportunities')
+  },
+
+  submitCareerApplication(formData: FormData) {
+    return requestJson<{
+      id: number
+      referenceCode: string
+      emailDelivered: boolean
+      acknowledgementSent: boolean
+      message: string
+    }>('/api/careers/apply', {
+      method: 'POST',
+      body: formData,
+    })
+  },
+
+  submitCollaborationEnquiry(payload: {
+    contactName: string
+    organisation: string
+    businessEmail: string
+    category: string
+    websiteOrProfile?: string
+    proposal: string
+    consentAccepted: boolean
+    sourcePage?: string
+    hp_company_ref?: string
+    submittedAfterMs: number
+  }) {
+    return requestJson<{
+      id: number
+      referenceCode: string
+      emailDelivered: boolean
+      acknowledgementSent: boolean
+      message: string
+    }>('/api/collaborations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminGetOpportunities() {
+    return requestJson<{ opportunities: CareerOpportunity[] }>('/api/admin/careers/opportunities')
+  },
+
+  adminCreateOpportunity(payload: {
+    title: string
+    department: string
+    employmentType: string
+    location: string
+    experienceLevel: string
+    summary: string
+    responsibilities: string[]
+    requirements: string[]
+    status: 'draft' | 'open' | 'closed'
+    displayOrder: number
+  }) {
+    return requestJson<{ id: number; slug: string }>('/api/admin/careers/opportunities', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminUpdateOpportunity(
+    id: number,
+    payload: {
+      title: string
+      department: string
+      employmentType: string
+      location: string
+      experienceLevel: string
+      summary: string
+      responsibilities: string[]
+      requirements: string[]
+      status: 'draft' | 'open' | 'closed'
+      displayOrder: number
+    },
+  ) {
+    return requestJson<{ ok: boolean }>(`/api/admin/careers/opportunities/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminDeleteOpportunity(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/careers/opportunities/${id}`, { method: 'DELETE' })
+  },
+
+  adminGetCareerApplications() {
+    return requestJson<{ applications: CareerApplicationRow[] }>('/api/admin/careers/applications')
+  },
+
+  adminUpdateCareerApplication(
+    id: number,
+    payload: { status: CareerApplicationRow['status']; internalNotes: string },
+  ) {
+    return requestJson<{ ok: boolean }>(`/api/admin/careers/applications/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminDeleteCareerApplication(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/careers/applications/${id}`, { method: 'DELETE' })
+  },
+
+  adminGetCollaborations() {
+    return requestJson<{ collaborations: CollaborationEnquiryRow[] }>('/api/admin/careers/collaborations')
+  },
+
+  adminUpdateCollaboration(
+    id: number,
+    payload: { status: CollaborationEnquiryRow['status']; internalNotes: string },
+  ) {
+    return requestJson<{ ok: boolean }>(`/api/admin/careers/collaborations/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminDeleteCollaboration(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/careers/collaborations/${id}`, { method: 'DELETE' })
   },
 }
