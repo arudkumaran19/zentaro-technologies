@@ -848,17 +848,39 @@ export default function HeroScene({
         ys: 0,
       }
 
+      const triggerHoverRender = () => {
+        renderCard(rootEl.clientWidth || window.innerWidth, rootEl.clientHeight || 420)
+      }
+
       el.addEventListener('pointerenter', () => {
-        if (slot.node) labelHoveredNode = slot.node
+        if (slot.node) {
+          labelHoveredNode = slot.node
+          triggerHoverRender()
+        }
       })
       el.addEventListener('pointerleave', () => {
-        if (slot.node && labelHoveredNode === slot.node) labelHoveredNode = null
+        if (slot.node && labelHoveredNode === slot.node) {
+          labelHoveredNode = null
+          triggerHoverRender()
+        }
+      })
+      el.addEventListener('focus', () => {
+        if (slot.node) {
+          labelHoveredNode = slot.node
+          triggerHoverRender()
+        }
+      })
+      el.addEventListener('blur', () => {
+        if (slot.node && labelHoveredNode === slot.node) {
+          labelHoveredNode = null
+          triggerHoverRender()
+        }
       })
       el.addEventListener('click', (event) => {
         event.stopPropagation()
         if (!slot.node) return
         pinned = pinned === slot.node ? null : slot.node
-        renderCard(rootEl.clientWidth || window.innerWidth, rootEl.clientHeight || 420)
+        triggerHoverRender()
       })
       return slot
     }
@@ -1163,7 +1185,8 @@ export default function HeroScene({
     const renderCard = (w: number, h: number) => {
       const mobileDock = w < 560
       const active = mobileDock ? pinned : pinned || labelHoveredNode || hov
-      if (!active || (!mobileDock && active.f < 0.06)) {
+      const isDirectLabelOrPin = Boolean(active && (active === pinned || active === labelHoveredNode))
+      if (!active || (!mobileDock && !isDirectLabelOrPin && active.f < 0.06)) {
         if (lastCardKey !== '') {
           lastCardKey = ''
           setCardSnapshot(null)
@@ -1172,9 +1195,21 @@ export default function HeroScene({
       }
       const cw = Math.min(284, w - 16)
       const ch = cardElRef.current?.offsetHeight || 205
-      const side = active.vx >= 0 ? 1 : -1
-      let x = mobileDock ? 0 : side > 0 ? active.ax + 20 : active.ax - 20 - cw
+      const activeSlot = isDirectLabelOrPin
+        ? SLOTS.concat(PSLOTS).find((sl) => sl.node === active) ?? null
+        : null
+      let x = mobileDock ? 0 : active.ax > w * 0.5 ? active.ax - 24 - cw : active.ax + 24
       let y = mobileDock ? 0 : active.ay - ch / 2
+      if (!mobileDock && activeSlot) {
+        const rootRect = rootEl.getBoundingClientRect()
+        const slotRect = activeSlot.el.getBoundingClientRect()
+        const slotLeft = slotRect.left - rootRect.left
+        const slotTop = slotRect.top - rootRect.top
+        const slotWidth = slotRect.width || activeSlot.w
+        const slotHeight = slotRect.height || activeSlot.h
+        x = activeSlot.side < 0 ? slotLeft + slotWidth + 14 : slotLeft - cw - 14
+        y = slotTop + slotHeight / 2 - ch / 2
+      }
       if (!mobileDock) {
         x = Math.min(w - 10 - cw, Math.max(10, x))
         y = Math.min(h - 42 - ch, Math.max(10, y))
