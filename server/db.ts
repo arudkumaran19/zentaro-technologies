@@ -139,6 +139,12 @@ CREATE TABLE IF NOT EXISTS enquiries (
   contact_number TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL,
   submission_hash TEXT NOT NULL DEFAULT '',
+  reference_code TEXT NOT NULL DEFAULT '',
+  source_page TEXT NOT NULL DEFAULT '/',
+  source_context TEXT NOT NULL DEFAULT '',
+  email_delivery_status TEXT NOT NULL DEFAULT 'pending',
+  email_error TEXT NOT NULL DEFAULT '',
+  delivered_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -361,6 +367,80 @@ CREATE TABLE IF NOT EXISTS legal_cookie_items (
   updated_by TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS career_opportunities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  department TEXT NOT NULL,
+  employment_type TEXT NOT NULL DEFAULT 'Full-time',
+  location TEXT NOT NULL DEFAULT 'Remote · Sri Lanka / Global',
+  experience_level TEXT NOT NULL DEFAULT 'Mid to Senior',
+  summary TEXT NOT NULL,
+  responsibilities_json TEXT NOT NULL DEFAULT '[]',
+  requirements_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'open', 'closed')),
+  display_order INTEGER NOT NULL DEFAULT 100,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS career_applications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reference_code TEXT NOT NULL UNIQUE,
+  opportunity_id INTEGER REFERENCES career_opportunities(id) ON DELETE SET NULL,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  area_of_interest TEXT NOT NULL,
+  experience_level TEXT NOT NULL,
+  linkedin_url TEXT NOT NULL DEFAULT '',
+  cv_file_path TEXT NOT NULL DEFAULT '',
+  cv_original_name TEXT NOT NULL DEFAULT '',
+  cv_mime_type TEXT NOT NULL DEFAULT '',
+  cv_size_bytes INTEGER NOT NULL DEFAULT 0,
+  cover_letter TEXT NOT NULL,
+  consent_accepted INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewing', 'shortlisted', 'archived', 'rejected')),
+  internal_notes TEXT NOT NULL DEFAULT '',
+  email_delivery_status TEXT NOT NULL DEFAULT 'pending',
+  submission_hash TEXT NOT NULL DEFAULT '',
+  source_page TEXT NOT NULL DEFAULT '/careers',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS collaboration_enquiries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reference_code TEXT NOT NULL UNIQUE,
+  contact_name TEXT NOT NULL,
+  organisation TEXT NOT NULL,
+  business_email TEXT NOT NULL,
+  category TEXT NOT NULL,
+  website_or_profile TEXT NOT NULL DEFAULT '',
+  proposal TEXT NOT NULL,
+  consent_accepted INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewing', 'active', 'archived')),
+  internal_notes TEXT NOT NULL DEFAULT '',
+  email_delivery_status TEXT NOT NULL DEFAULT 'pending',
+  submission_hash TEXT NOT NULL DEFAULT '',
+  source_page TEXT NOT NULL DEFAULT '/careers',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS email_delivery_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  submission_type TEXT NOT NULL,
+  submission_id INTEGER NOT NULL,
+  recipient_type TEXT NOT NULL CHECK (recipient_type IN ('company', 'acknowledgement')),
+  subject TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('sent', 'failed')),
+  message_id TEXT NOT NULL DEFAULT '',
+  error_message TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `)
 
 for (const alterSql of [
@@ -369,6 +449,12 @@ for (const alterSql of [
   `ALTER TABLE enquiries ADD COLUMN industry TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE enquiries ADD COLUMN preferred_contact TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE enquiries ADD COLUMN contact_number TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN reference_code TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN source_page TEXT NOT NULL DEFAULT '/'`,
+  `ALTER TABLE enquiries ADD COLUMN source_context TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN email_delivery_status TEXT NOT NULL DEFAULT 'pending'`,
+  `ALTER TABLE enquiries ADD COLUMN email_error TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE enquiries ADD COLUMN delivered_at TEXT`,
   `ALTER TABLE crawler_activity_logs ADD COLUMN bot_role TEXT NOT NULL DEFAULT 'search_index'`,
   `ALTER TABLE crawler_activity_logs ADD COLUMN representation TEXT NOT NULL DEFAULT 'html'`,
   `ALTER TABLE crawler_activity_logs ADD COLUMN verification_method TEXT NOT NULL DEFAULT 'ua_claimed'`,
