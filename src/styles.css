@@ -1804,6 +1804,14 @@ blockquote {
   color: var(--color-cobalt-hover);
   border: 1px solid rgba(52, 87, 213, 0.22);
   flex-shrink: 0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.ent-serve-card:hover .ent-serve-icon {
+  transform: scale(1.06);
+  background: var(--color-cobalt);
+  color: #ffffff;
+  border-color: var(--color-cobalt);
 }
 
 .ent-serve-card h3 {
@@ -2466,11 +2474,13 @@ blockquote {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: border-color var(--duration-ui) var(--ease-ui);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.26s ease;
 }
 
 .ent-pillar-card:hover {
-  border-color: rgba(184, 155, 114, 0.55);
+  transform: translateY(-3px);
+  border-color: rgba(184, 155, 114, 0.62);
+  box-shadow: 0 16px 34px rgba(11, 13, 27, 0.08);
 }
 
 .ent-pillar-body {
@@ -6533,8 +6543,105 @@ blockquote {
   width: 112px;
   height: 112px;
   z-index: 0;
-  opacity: 0.42;
+  opacity: 0.48;
   pointer-events: none;
+  transition: opacity 0.32s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.philosophy-symbol-svg circle,
+.philosophy-symbol-svg rect,
+.philosophy-symbol-svg path,
+.philosophy-symbol-svg line {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.28s ease, fill 0.28s ease;
+}
+
+.ent-pillar-card:hover .philosophy-symbol-svg {
+  opacity: 0.85;
+  transform: translate(-3px, -3px);
+}
+
+/* Kaizen: continuous rotation & inner focus */
+.ent-pillar-card:hover .sym-kaizen-outer {
+  transform: rotate(36deg);
+}
+
+.ent-pillar-card:hover .sym-kaizen-mid {
+  transform: scale(1.06);
+  stroke: rgba(52, 87, 213, 0.55);
+}
+
+.ent-pillar-card:hover .sym-kaizen-inner {
+  transform: scale(0.92);
+}
+
+.ent-pillar-card:hover .sym-kaizen-ticks {
+  transform: rotate(-18deg);
+  stroke: rgba(184, 155, 114, 0.72);
+}
+
+/* Kodawari: precision counter-rotation */
+.ent-pillar-card:hover .sym-kodawari-outer {
+  transform: rotate(6deg);
+}
+
+.ent-pillar-card:hover .sym-kodawari-mid {
+  transform: rotate(-6deg) scale(1.04);
+  stroke: rgba(52, 87, 213, 0.52);
+}
+
+.ent-pillar-card:hover .sym-kodawari-inner {
+  transform: rotate(12deg) scale(1.1);
+  stroke: rgba(236, 138, 44, 0.75);
+}
+
+/* Kizuna: enduring alignment & convergence */
+.ent-pillar-card:hover .sym-kizuna-left {
+  transform: translateX(4px);
+  stroke: rgba(52, 87, 213, 0.55);
+}
+
+.ent-pillar-card:hover .sym-kizuna-right {
+  transform: translateX(-4px);
+  stroke: rgba(81, 74, 133, 0.62);
+}
+
+.ent-pillar-card:hover .sym-kizuna-axis {
+  transform: scaleX(1.08);
+  stroke: rgba(184, 155, 114, 0.72);
+}
+
+/* Gaman: steady ascent & summit glow */
+.ent-pillar-card:hover .sym-gaman-path {
+  transform: translateY(-3px);
+  stroke: rgba(52, 87, 213, 0.6);
+}
+
+.ent-pillar-card:hover .sym-gaman-node {
+  transform: translateY(-3px) scale(1.25);
+  fill: rgba(236, 138, 44, 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ent-serve-card,
+  .ent-serve-icon,
+  .ent-pillar-card,
+  .philosophy-symbol-svg,
+  .philosophy-symbol-svg circle,
+  .philosophy-symbol-svg rect,
+  .philosophy-symbol-svg path,
+  .philosophy-symbol-svg line {
+    transition: none;
+  }
+
+  .ent-serve-card:hover,
+  .ent-serve-card:hover .ent-serve-icon,
+  .ent-pillar-card:hover,
+  .ent-pillar-card:hover .philosophy-symbol-svg,
+  .ent-pillar-card:hover .philosophy-symbol-svg * {
+    transform: none;
+  }
 }
 
 .ent-pillar-craft {
