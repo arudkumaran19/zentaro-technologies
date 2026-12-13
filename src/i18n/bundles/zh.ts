@@ -523,9 +523,9 @@ export const zhBundle: TranslationBundle = {
       { category: '产品咨询、UX 与数字增长', tools: ['AI 可行性评估', 'UI/UX 体验设计', '技术 SEO 策略', '转化归因分析'] },
     ],
     leadership: [
-      { role: '联合创始人兼首席执行官 · CEO', focus: '商业战略、企业愿景、合作生态及业务拓展。', intro: '把握 Zentaro 整体发展航向，将商业愿景与稳健技术路径高效对接。' },
-      { role: '联合创始人兼首席技术官 · CTO', focus: '技术战略、AI 工程、系统架构与产品技术创新。', intro: '统筹全栈研发标准与 AI 落地，打造精良智能的数字系统。' },
-      { role: '联合创始人兼首席信息安全官 · CISO', focus: '信息安全治理、数据隐私、风险管控与安全开发体系。', intro: '引领安全优先的工程文化与负责任的技术实践落地。' },
+      { role: '创始人兼 CEO', focus: '商业战略、企业愿景、合作生态及业务拓展。', intro: '把握 Zentaro 整体发展航向，将商业愿景与稳健技术路径高效对接。' },
+      { role: '联合创始人兼 CTO', focus: '技术战略、AI 工程、系统架构与产品技术创新。', intro: '统筹全栈研发标准与 AI 落地，打造精良智能的数字系统。' },
+      { role: '联合创始人兼 CISO', focus: '信息安全治理、数据隐私、风险管控与安全开发体系。', intro: '引领安全优先的工程文化与负责任的技术实践落地。' },
     ],
     fallbackInsights: [
       { id: 'ai-friction', category: 'AI 与自动化', title: 'AI 何处消除运营摩擦，何处必须由人类掌握控制权', desc: '深入解析 AI 智能体、LLM、RAG 与企业流程边界。', status: '专栏主题 · 经编辑审校后陆续发布正文' },
