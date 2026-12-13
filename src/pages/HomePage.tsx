@@ -1400,7 +1400,7 @@ export default function HomePage({
                       return {
                         name: au.name,
                         slug: au.slug,
-                        role: au.designation || staticMatch?.role || '',
+                        role: locale !== 'en' ? staticMatch?.role || au.designation || '' : au.designation || staticMatch?.role || '',
                         portrait: au.avatar_url || staticMatch?.portrait || '/images/zentaro-mark.webp',
                         portraitWidth: staticMatch?.portraitWidth ?? 600,
                         portraitHeight: staticMatch?.portraitHeight ?? 600,
