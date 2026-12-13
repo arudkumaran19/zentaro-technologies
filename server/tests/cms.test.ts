@@ -1631,6 +1631,33 @@ test('Careers & Collaboration workflows: CV upload validation, emails, and prote
   assert.equal(cvRes.status, 200)
   assert.ok(cvRes.headers.get('content-disposition')?.includes('kavin-cv.pdf'))
 
+  // Verify unsafe javascript: URLs are stripped before storage
+  const unsafeCollabRes = await fetch(`${baseUrl}/api/collaborations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contactName: 'XSS Probe',
+      organisation: 'Probe Org',
+      businessEmail: 'probe@example.com',
+      category: 'Strategic technology alliances',
+      websiteOrProfile: 'javascript:alert(document.cookie)',
+      proposal: 'Testing URL scheme sanitization for collaboration profile URLs.',
+      consentAccepted: true,
+      submittedAfterMs: 3000,
+    }),
+  })
+  assert.equal(unsafeCollabRes.status, 201)
+  const unsafeCollab = (await unsafeCollabRes.json()) as { id: number }
+  const collabList = (await (
+    await fetch(`${baseUrl}/api/admin/careers/collaborations`, { headers: { Cookie: adminSess } })
+  ).json()) as { collaborations: Array<{ id: number; website_or_profile: string }> }
+  const storedUnsafe = collabList.collaborations.find((c) => c.id === unsafeCollab.id)
+  assert.equal(storedUnsafe?.website_or_profile, '')
+  await fetch(`${baseUrl}/api/admin/careers/collaborations/${unsafeCollab.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: adminSess },
+  })
+
   const oppCreate = await fetch(`${baseUrl}/api/admin/careers/opportunities`, {
     method: 'POST',
     headers: { Cookie: adminSess, 'Content-Type': 'application/json' },
