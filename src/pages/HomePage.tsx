@@ -68,8 +68,8 @@ type LeadershipPerson = {
 }
 
 /**
- * Builds the custom SVG bay-cutout card path that cradles the elevated
- * upper-right circular portrait while adapting cleanly to any card size.
+ * Builds the custom SVG bay-cutout card path using a true concentric circular
+ * arc around the upper-right portrait with smooth tangential entry/exit curves.
  */
 function buildZentaroCardPath(w: number, h: number, compact: boolean): string {
   const safeW = Math.max(w, 260)
@@ -80,24 +80,26 @@ function buildZentaroCardPath(w: number, h: number, compact: boolean): string {
   const avatarTop = compact ? -24 : -28
   const cx = safeW - rightInset - avatarR
   const cy = avatarTop + avatarR
-  const rc = avatarR + (compact ? 9 : 10)
+  const rc = avatarR + (compact ? 10 : 11)
 
-  const bayStart = Math.max(r + 12, cx - rc - (compact ? 32 : 40))
-  const leftDipX = cx - rc - 2
-  const leftDipY = cy + (compact ? 13 : 15)
-  const bottomY = cy + rc
-  const rightShoulderX = safeW - rightInset
-  const rightShoulderY = cy + (compact ? 32 : 38)
-  const rightCurveEndY = rightShoulderY + (compact ? 16 : 20)
+  // Exact concentric arc start (~174 deg, left side) & end (~48 deg, lower-right)
+  const startRad = (174 * Math.PI) / 180
+  const endRad = (48 * Math.PI) / 180
+  const ax1 = +(cx + rc * Math.cos(startRad)).toFixed(2)
+  const ay1 = +(cy + rc * Math.sin(startRad)).toFixed(2)
+  const ax2 = +(cx + rc * Math.cos(endRad)).toFixed(2)
+  const ay2 = +(cy + rc * Math.sin(endRad)).toFixed(2)
+
+  const bayStart = Math.max(r + 12, +(ax1 - (compact ? 26 : 32)).toFixed(2))
+  const rightEndY = +(ay2 + (compact ? 18 : 22)).toFixed(2)
 
   return [
     `M 0,${r}`,
     `Q 0,0 ${r},0`,
     `L ${bayStart},0`,
-    `C ${bayStart + (compact ? 18 : 24)},0 ${leftDipX - 8},${compact ? 8 : 10} ${leftDipX},${leftDipY}`,
-    `C ${leftDipX},${bottomY - (compact ? 14 : 18)} ${cx - rc * 0.45},${bottomY} ${cx},${bottomY}`,
-    `C ${cx + rc * 0.45},${bottomY} ${rightShoulderX - 10},${rightShoulderY} ${rightShoulderX},${rightShoulderY}`,
-    `Q ${safeW},${rightShoulderY} ${safeW},${rightCurveEndY}`,
+    `C ${+(bayStart + (compact ? 16 : 20)).toFixed(2)},0 ${+(ax1 + 1).toFixed(2)},${Math.max(4, +(ay1 - 18).toFixed(2))} ${ax1},${ay1}`,
+    `A ${rc},${rc} 0 0,0 ${ax2},${ay2}`,
+    `C ${+(ax2 + (safeW - ax2) * 0.45).toFixed(2)},${+(ay2 - 4).toFixed(2)} ${safeW},${+(ay2 + 4).toFixed(2)} ${safeW},${rightEndY}`,
     `L ${safeW},${safeH - r}`,
     `Q ${safeW},${safeH} ${safeW - r},${safeH}`,
     `L ${r},${safeH}`,
