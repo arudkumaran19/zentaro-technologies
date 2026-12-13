@@ -522,9 +522,9 @@ export const esBundle: TranslationBundle = {
       { category: 'Estrategia, UX y Crecimiento', tools: ['Factibilidad IA', 'Diseño UI/UX', 'SEO técnico', 'Analítica web'] },
     ],
     leadership: [
-      { role: 'Cofundador y Director Ejecutivo · CEO', focus: 'Estrategia empresarial, visión, liderazgo y alianzas.', intro: 'Guía la dirección estratégica de Zentaro conectando metas de negocio y decisiones tecnológicas.' },
-      { role: 'Cofundador y Director de Tecnología · CTO', focus: 'Estrategia tecnológica, ingeniería IA y arquitectura software.', intro: 'Lidera la arquitectura técnica y el desarrollo de productos inteligentes.' },
-      { role: 'Cofundador y Director de Seguridad · CISO', focus: 'Seguridad de la información, estrategia cyber y gestión de riesgos.', intro: 'Impulsa la ingeniería consciente de la seguridad y protección responsable de datos.' },
+      { role: 'Fundador & CEO', focus: 'Estrategia empresarial, visión, liderazgo y alianzas.', intro: 'Guía la dirección estratégica de Zentaro conectando metas de negocio y decisiones tecnológicas.' },
+      { role: 'Cofundadora & CTO', focus: 'Estrategia tecnológica, ingeniería IA y arquitectura software.', intro: 'Lidera la arquitectura técnica y el desarrollo de productos inteligentes.' },
+      { role: 'Cofundadora & CISO', focus: 'Seguridad de la información, estrategia cyber y gestión de riesgos.', intro: 'Impulsa la ingeniería consciente de la seguridad y protección responsable de datos.' },
     ],
     fallbackInsights: [
       { id: 'ai-friction', category: 'IA Y AUTOMATIZACIÓN', title: 'Dónde la IA elimina fricción operativa y dónde deben mandar las personas', desc: 'Agentes IA, LLMs, RAG y automatización controlada.', status: 'Tema editorial · Artículos agregados tras revisión' },
