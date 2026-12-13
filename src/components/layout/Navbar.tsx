@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Check, ChevronDown, Globe, Menu, Search, X } from 'lucide-react'
+import { getAuthorBasePath } from '../../config/site'
 import { extractLocaleFromPath } from '../../i18n/config'
 import { useI18n } from '../../i18n/I18nContext'
 import { useLocalizedData } from '../../i18n/useLocalizedData'
@@ -109,9 +110,9 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
 
     const authorEntries: SearchCatalogEntry[] = liveAuthors.map((au) => ({
       title: au.name,
-      group: 'Author',
+      group: au.is_leadership ? 'Leadership' : 'Author',
       detail: `${au.designation || 'Contributor'}${au.expertise ? ` · ${au.expertise}` : ''}`,
-      href: `/authors/${au.slug}`,
+      href: getAuthorBasePath(au.slug, au.is_leadership),
       priorityBoost: 20,
       searchText: [
         au.name,
