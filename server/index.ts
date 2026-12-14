@@ -92,6 +92,11 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
     description:
       'Verified co-founders and engineering authors contributing technical perspectives and architectural guides at Zentaro Technologies.',
   },
+  '/leadership': {
+    title: 'Leadership & Founding Team | Zentaro Technologies',
+    description:
+      'Meet the founder-led executive and engineering leadership team guiding Zentaro Technologies across AI, software engineering, and cybersecurity.',
+  },
   '/privacy-policy': {
     title: 'Privacy Policy | Zentaro Technologies',
     description:
@@ -1056,10 +1061,11 @@ export function createApp() {
     const baseUrl = getBaseUrl(req)
     recordCrawlerHit(req, 200, 'markdown')
     const nowIso = new Date().toISOString()
-    const authors = db.prepare('SELECT name, slug, designation FROM authors ORDER BY id ASC').all() as Array<{
+    const authors = db.prepare('SELECT name, slug, designation, is_leadership FROM authors ORDER BY id ASC').all() as Array<{
       name: string
       slug: string
       designation: string
+      is_leadership: number
     }>
     const articles = db
       .prepare(
@@ -1080,7 +1086,10 @@ export function createApp() {
       ...SERVICE_META.map((s) => `- [${s.title.split('|')[0].trim()}](${baseUrl}/services/${s.slug}): ${s.description}`),
       '',
       '## Verified Leadership & Author Profiles',
-      ...authors.map((a) => `- [${a.name}](${baseUrl}/authors/${a.slug})${a.designation ? ` - ${a.designation}` : ''}`),
+      ...authors.map(
+        (a) =>
+          `- [${a.name}](${baseUrl}/${a.is_leadership ? 'leadership' : 'authors'}/${encodeURIComponent(a.slug)})${a.designation ? ` - ${a.designation}` : ''}`,
+      ),
       '',
       '## Insights & Engineering Guides',
       `- [Insights Hub](${baseUrl}/insights)`,
@@ -1088,6 +1097,7 @@ export function createApp() {
       '',
       '## Key URLs & Governance',
       `- [Home](${baseUrl}/)`,
+      `- [Leadership Team](${baseUrl}/leadership)`,
       `- [Authors Directory](${baseUrl}/authors)`,
       `- [Careers & Partnerships](${baseUrl}/careers)`,
       `- [Privacy Policy](${baseUrl}/privacy-policy)`,
@@ -1112,30 +1122,38 @@ export function createApp() {
       is_leadership: number
     }>
 
-    const staticUrls: Array<{ loc: string; changefreq: string; priority: string; lastmod?: string }> = [
-      { loc: `${baseUrl}/`, changefreq: 'weekly', priority: '1.0' },
-      ...(['si', 'ta'] as const).map((loc) => ({
+    const staticUrls: Array<{ loc: string; basePath: string; changefreq: string; priority: string; lastmod?: string }> = [
+      { loc: `${baseUrl}/`, basePath: '/', changefreq: 'weekly', priority: '1.0' },
+      ...LOCALE_PREFIXES.filter((loc) => loc !== 'en').map((loc) => ({
         loc: `${baseUrl}/${loc}/`,
+        basePath: '/',
         changefreq: 'weekly',
         priority: '0.9',
       })),
-      { loc: `${baseUrl}/insights`, changefreq: 'weekly', priority: '0.9' },
-      { loc: `${baseUrl}/authors`, changefreq: 'monthly', priority: '0.8' },
-      ...authorRows.map((a) => ({
-        loc: `${baseUrl}/${a.is_leadership ? 'leadership' : 'authors'}/${encodeURIComponent(a.slug)}`,
-        changefreq: 'monthly',
-        priority: a.is_leadership ? '0.85' : '0.7',
-        lastmod: a.updated_at ? new Date(a.updated_at).toISOString().split('T')[0] : undefined,
-      })),
+      { loc: `${baseUrl}/insights`, basePath: '/insights', changefreq: 'weekly', priority: '0.9' },
+      { loc: `${baseUrl}/leadership`, basePath: '/leadership', changefreq: 'monthly', priority: '0.85' },
+      { loc: `${baseUrl}/authors`, basePath: '/authors', changefreq: 'monthly', priority: '0.8' },
+      ...authorRows.map((a) => {
+        const segment = a.is_leadership ? 'leadership' : 'authors'
+        const bp = `/${segment}/${encodeURIComponent(a.slug)}`
+        return {
+          loc: `${baseUrl}${bp}`,
+          basePath: bp,
+          changefreq: 'monthly',
+          priority: a.is_leadership ? '0.85' : '0.7',
+          lastmod: a.updated_at ? new Date(a.updated_at).toISOString().split('T')[0] : undefined,
+        }
+      }),
       ...SERVICE_META.map((s) => ({
         loc: `${baseUrl}/services/${s.slug}`,
+        basePath: `/services/${s.slug}`,
         changefreq: 'monthly',
         priority: '0.9',
       })),
-      { loc: `${baseUrl}/careers`, changefreq: 'monthly', priority: '0.6' },
-      { loc: `${baseUrl}/privacy-policy`, changefreq: 'yearly', priority: '0.4' },
-      { loc: `${baseUrl}/cookie-policy`, changefreq: 'yearly', priority: '0.4' },
-      { loc: `${baseUrl}/terms-and-conditions`, changefreq: 'yearly', priority: '0.4' },
+      { loc: `${baseUrl}/careers`, basePath: '/careers', changefreq: 'monthly', priority: '0.6' },
+      { loc: `${baseUrl}/privacy-policy`, basePath: '/privacy-policy', changefreq: 'yearly', priority: '0.4' },
+      { loc: `${baseUrl}/cookie-policy`, basePath: '/cookie-policy', changefreq: 'yearly', priority: '0.4' },
+      { loc: `${baseUrl}/terms-and-conditions`, basePath: '/terms-and-conditions', changefreq: 'yearly', priority: '0.4' },
     ]
 
     const publishedArticles = db
@@ -1148,21 +1166,37 @@ export function createApp() {
       )
       .all(nowIso) as Array<{ slug: string; lastmod: string }>
 
-    const articleUrls = publishedArticles.map((a) => ({
-      loc: `${baseUrl}/insights/${encodeURIComponent(a.slug)}`,
-      changefreq: 'monthly',
-      priority: '0.7',
-      lastmod: new Date(a.lastmod).toISOString().split('T')[0],
-    }))
+    const articleUrls = publishedArticles.map((a) => {
+      const bp = `/insights/${encodeURIComponent(a.slug)}`
+      return {
+        loc: `${baseUrl}${bp}`,
+        basePath: bp,
+        changefreq: 'monthly',
+        priority: '0.7',
+        lastmod: new Date(a.lastmod).toISOString().split('T')[0],
+      }
+    })
+
+    const buildHreflangXml = (bp: string) => {
+      const suffix = bp === '/' ? '/' : bp
+      const links = [
+        ...LOCALE_PREFIXES.map((loc) => {
+          const href = loc === 'en' ? `${baseUrl}${suffix}` : `${baseUrl}/${loc}${suffix}`
+          return `    <xhtml:link rel="alternate" hreflang="${loc}" href="${escapeXml(href)}" />`
+        }),
+        `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(`${baseUrl}${suffix}`)}" />`,
+      ]
+      return links.join('\n')
+    }
 
     const xmlRows = [...staticUrls, ...articleUrls]
       .map(
         (u) =>
-          `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n${u.lastmod ? `    <lastmod>${escapeXml(u.lastmod)}</lastmod>\n` : ''}    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
+          `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n${u.lastmod ? `    <lastmod>${escapeXml(u.lastmod)}</lastmod>\n` : ''}    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n${buildHreflangXml(u.basePath)}\n  </url>`,
       )
       .join('\n')
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlRows}\n</urlset>\n`
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${xmlRows}\n</urlset>\n`
     res.setHeader('Content-Type', 'application/xml; charset=utf-8')
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.send(xml)
