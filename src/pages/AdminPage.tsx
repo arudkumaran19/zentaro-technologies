@@ -13,6 +13,7 @@ import {
   Eye,
   FileText,
   FolderPlus,
+  GraduationCap,
   Image as ImageIcon,
   LogOut,
   Plus,
@@ -46,6 +47,7 @@ import AiVisibilityWorkspace from '../components/cms/AiVisibilityWorkspace'
 import ArticleSeoPanel from '../components/cms/ArticleSeoPanel'
 import PoliciesWorkspace from '../components/cms/PoliciesWorkspace'
 import CareersWorkspace from '../components/cms/CareersWorkspace'
+import AcademyWorkspace from '../components/cms/AcademyWorkspace'
 
 type AdminTab =
   | 'articles'
@@ -56,6 +58,7 @@ type AdminTab =
   | 'ai-visibility'
   | 'policies'
   | 'careers'
+  | 'academy'
 
 const FOCAL_PRESETS = [
   { label: 'Center', value: 'center center' },
@@ -575,6 +578,7 @@ export default function AdminPage() {
                   ['analytics', 'Analytics', BarChart3],
                   ['ai-visibility', 'AI Visibility', Compass],
                   ['careers', 'Careers & Collab', Briefcase],
+                  ['academy', 'Academy', GraduationCap],
                   ['policies', 'Policies & Privacy', Shield],
                 ] as const
               ).map(([key, label, Icon]) => {
@@ -1435,6 +1439,9 @@ export default function AdminPage() {
 
             {/* CAREERS & COLLABORATIONS */}
             {activeTab === 'careers' && <CareersWorkspace isAdmin={user.role === 'admin'} />}
+
+            {/* ZENTARO ACADEMY */}
+            {activeTab === 'academy' && <AcademyWorkspace isAdmin={user.role === 'admin'} />}
 
             {/* POLICIES & PRIVACY GOVERNANCE */}
             {activeTab === 'policies' && <PoliciesWorkspace userRole={user.role} />}
