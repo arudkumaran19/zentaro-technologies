@@ -579,6 +579,7 @@ export default function CareersPage() {
                   role="tab"
                   aria-selected={activeFormTab === 'careers'}
                   className={`careers-tab-btn${activeFormTab === 'careers' ? ' is-active' : ''}`}
+                  data-tooltip="Submit an employment or internship application"
                   onClick={() => setActiveFormTab('careers')}
                 >
                   {activeFormTab === 'careers' && (
@@ -598,6 +599,7 @@ export default function CareersPage() {
                   role="tab"
                   aria-selected={activeFormTab === 'collaboration'}
                   className={`careers-tab-btn${activeFormTab === 'collaboration' ? ' is-active' : ''}`}
+                  data-tooltip="Propose a technology, research, or delivery partnership"
                   onClick={() => setActiveFormTab('collaboration')}
                 >
                   {activeFormTab === 'collaboration' && (
