@@ -421,6 +421,115 @@ export function renderMarkdownForRoute(
     return { status: 200, canonicalUrl, markdown: md, tokenEstimate: estimateMarkdownTokens(md) }
   }
 
+  if (basePath === '/academy') {
+    const canonicalUrl = `${baseUrl}${localePrefix}/academy`
+    const categories = db
+      .prepare('SELECT id, name, description FROM academy_categories WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC')
+      .all() as Array<{ id: number; name: string; description: string }>
+    const courses = db
+      .prepare(
+        `SELECT category_id, slug, title, short_description, skill_level
+         FROM academy_courses
+         WHERE is_visible = 1 AND status = 'coming_soon'
+         ORDER BY sort_order ASC, id ASC`,
+      )
+      .all() as Array<{
+      category_id: number
+      slug: string
+      title: string
+      short_description: string
+      skill_level: string
+    }>
+
+    const categoryBlocks = categories.flatMap((cat) => {
+      const catCourses = courses.filter((c) => c.category_id === cat.id)
+      if (catCourses.length === 0) return []
+      return [
+        `### ${cat.name}`,
+        cat.description,
+        ...catCourses.map(
+          (c) => `- [${c.title}](${baseUrl}${localePrefix}/academy/${c.slug}) (${c.skill_level} · Coming Soon): ${c.short_description}`,
+        ),
+        '',
+      ]
+    })
+
+    const md = [
+      `# Zentaro Academy — Learn. Build. Become Future-Ready. | ${COMPANY_KNOWLEDGE.name}`,
+      '',
+      `> Canonical URL: ${canonicalUrl}`,
+      '> Status: ZENTARO ACADEMY IS COMING SOON (Pre-Launch Stage)',
+      '',
+      'Zentaro Academy is preparing practical, industry-oriented technology education designed to help students, professionals and organisations develop relevant technical capabilities through structured learning and real-world application.',
+      '',
+      '## Pre-Launch Notice',
+      '- All programmes are currently marked **Coming Soon**.',
+      '- Course pricing, paid enrolments, active registration, and certificate issuance are not yet active.',
+      '',
+      '## Planned Course Portfolio',
+      ...categoryBlocks,
+      '## Planned Learning Delivery Models',
+      '- **Self-Paced Learning (Planned):** Independent online learning, recorded lessons, practical exercises, learning resources, and progress tracking.',
+      '- **Instructor-Paced Learning (Planned):** Structured online programmes, planned learning schedules, instructor guidance, assignments and feedback, and practical projects.',
+      '',
+      '## Planned Credential Architecture — Learn. Achieve. Get Verified.',
+      '- Future eligible learners will receive Zentaro-issued digital certificates featuring unique certificate identification, official verification URLs, QR-code-based verification, and public credential status checks.',
+      '- No certificates are issued or verifiable during the pre-launch stage.',
+    ].join('\n')
+    return { status: 200, canonicalUrl, markdown: md, tokenEstimate: estimateMarkdownTokens(md) }
+  }
+
+  if (basePath.startsWith('/academy/')) {
+    const slug = decodeURIComponent(basePath.slice('/academy/'.length))
+    const course = db
+      .prepare(
+        `SELECT c.slug, c.title, c.short_description, c.skill_level, c.intended_audience, c.learning_topics_json, c.syllabus_note, cat.name as category_name
+         FROM academy_courses c
+         JOIN academy_categories cat ON cat.id = c.category_id
+         WHERE c.slug = ? AND c.is_visible = 1 AND cat.is_visible = 1 AND c.status = 'coming_soon'
+         LIMIT 1`,
+      )
+      .get(slug) as
+      | {
+          slug: string
+          title: string
+          short_description: string
+          skill_level: string
+          intended_audience: string
+          learning_topics_json: string
+          syllabus_note: string
+          category_name: string
+        }
+      | undefined
+
+    if (course) {
+      const canonicalUrl = `${baseUrl}${localePrefix}/academy/${encodeURIComponent(course.slug)}`
+      let topics: string[] = []
+      try {
+        const parsed = JSON.parse(course.learning_topics_json)
+        if (Array.isArray(parsed)) topics = parsed.map(String)
+      } catch {
+        topics = []
+      }
+      const md = [
+        `# ${course.title} (Coming Soon) | Zentaro Academy`,
+        '',
+        `> Canonical URL: ${canonicalUrl}`,
+        `> Category: ${course.category_name} · Skill Level: ${course.skill_level} · Status: Coming Soon`,
+        '',
+        course.short_description,
+        '',
+        course.intended_audience ? `**Intended Audience:** ${course.intended_audience}` : '',
+        topics.length ? `**Planned Key Topics:** ${topics.join(', ')}` : '',
+        '',
+        course.syllabus_note,
+      ]
+        .filter(Boolean)
+        .join('\n')
+      return { status: 200, canonicalUrl, markdown: md, tokenEstimate: estimateMarkdownTokens(md) }
+    }
+  }
+
   if (basePath === '/privacy-policy' || basePath === '/cookie-policy' || basePath === '/terms-and-conditions') {
     const slug = basePath.slice(1)
     const row = db
