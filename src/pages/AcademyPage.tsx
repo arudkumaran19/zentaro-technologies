@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
@@ -42,8 +42,6 @@ import { trackEvent } from '../lib/analytics'
 import { scrollToTop, setupScrollReveal, SPRING_PILL } from '../lib/motion'
 import { buildBreadcrumbJsonLd, buildWebPageJsonLd, useSeoMeta } from '../lib/seo'
 import { siteConfig } from '../config/site'
-
-const AcademyOrbitScene = lazy(() => import('../components/three/AcademyOrbitScene'))
 
 const CATEGORY_ICON_MAP: Record<string, typeof Cpu> = {
   Cpu,
@@ -135,7 +133,7 @@ export default function AcademyPage() {
   useSeoMeta({
     title: selectedCourse
       ? `${selectedCourse.title} (Coming Soon) | Zentaro Academy`
-      : 'Zentaro Academy | Coming Soon — Technology & AI Education',
+      : 'Zentaro Academy | Coming Soon · Technology & AI Education',
     description: selectedCourse
       ? `${selectedCourse.shortDescription} Planned programme at Zentaro Academy (Coming Soon).`
       : 'Zentaro Academy is preparing practical, industry-oriented technology education across AI & ML, software engineering, data, cybersecurity, cloud, design, and business technology.',
@@ -225,12 +223,6 @@ export default function AcademyPage() {
     return Array.from(map.values()).filter((g) => g.items.length > 0)
   }, [categories, filteredCourses])
 
-  const activeCategoryIndex = useMemo(() => {
-    if (activeCategory === 'all') return 0
-    const idx = categories.findIndex((c) => c.slug === activeCategory)
-    return idx >= 0 ? idx : 0
-  }, [activeCategory, categories])
-
   const scrollToSection = (el: HTMLElement | null) => {
     if (!el) return
     el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
@@ -298,55 +290,54 @@ export default function AcademyPage() {
       <main className="academy-main">
         {/* HERO SECTION */}
         <section className="ent-section surface-pearl has-atmosphere academy-hero-section">
+          <div className="academy-hero-backdrop" aria-hidden="true">
+            <img
+              src="/images/academy/academy-hero-backdrop.webp"
+              alt=""
+              width={1376}
+              height={768}
+              loading="eager"
+              decoding="async"
+            />
+            <div className="academy-hero-scrim" />
+          </div>
           <SectionAtmosphere variant="pearl-grid" />
           <div className="ent-container academy-container">
-            <div className="academy-hero-grid">
-              <div className="academy-hero-inner">
-                <div className="academy-coming-soon-pill" role="status">
-                  <Clock size={14} aria-hidden="true" />
-                  <span>{acUi?.comingSoonBadge ?? 'ZENTARO ACADEMY IS COMING SOON'}</span>
-                </div>
-
-                <h1 className="academy-hero-title">{acUi?.heroTitle ?? 'Learn. Build. Become Future-Ready.'}</h1>
-
-                <p className="academy-hero-desc">
-                  {acUi?.heroDescription ??
-                    'Zentaro Academy is preparing practical, industry-oriented technology education designed to help students, professionals and organisations develop relevant technical capabilities through structured learning and real-world application.'}
-                </p>
-
-                <div className="academy-hero-actions">
-                  <button
-                    type="button"
-                    className="ent-pill-primary"
-                    onClick={() => scrollToSection(launchFormRef.current)}
-                  >
-                    <span>{acUi?.ctaUpdates ?? 'Get Launch Updates'}</span>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="ent-pill-outline-dark"
-                    onClick={() => scrollToSection(coursesRef.current)}
-                  >
-                    <span>{acUi?.ctaCourses ?? 'Explore Planned Courses'}</span>
-                  </button>
-                </div>
-
-                <p className="academy-prelaunch-note">
-                  {acUi?.preLaunchNote ??
-                    'Pre-launch preview: Courses listed below are planned programmes currently under curriculum preparation. Enrolment, pricing, and certificate issuance are not yet open.'}
-                </p>
+            <div className="academy-hero-inner">
+              <div className="academy-coming-soon-pill" role="status">
+                <Clock size={14} aria-hidden="true" />
+                <span>{acUi?.comingSoonBadge ?? 'ZENTARO ACADEMY IS COMING SOON'}</span>
               </div>
 
-              <div className="academy-hero-visual">
-                <Suspense fallback={<div className="academy-3d-fallback" aria-hidden="true" />}>
-                  <AcademyOrbitScene reducedMotion={reducedMotion} activeCategoryIndex={activeCategoryIndex} />
-                </Suspense>
-                <div className="academy-3d-caption">
-                  <span>Interactive 3D Discipline Lattice</span>
-                  <span>7 Planned Core Tracks</span>
-                </div>
+              <h1 className="academy-hero-title">{acUi?.heroTitle ?? 'Learn. Build. Become Future-Ready.'}</h1>
+
+              <p className="academy-hero-desc">
+                {acUi?.heroDescription ??
+                  'Zentaro Academy is preparing practical, industry-oriented technology education designed to help students, professionals and organisations develop relevant technical capabilities through structured learning and real-world application.'}
+              </p>
+
+              <div className="academy-hero-actions">
+                <button
+                  type="button"
+                  className="ent-pill-primary"
+                  onClick={() => scrollToSection(launchFormRef.current)}
+                >
+                  <span>{acUi?.ctaUpdates ?? 'Get Launch Updates'}</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="ent-pill-outline-dark"
+                  onClick={() => scrollToSection(coursesRef.current)}
+                >
+                  <span>{acUi?.ctaCourses ?? 'Explore Planned Courses'}</span>
+                </button>
               </div>
+
+              <p className="academy-prelaunch-note">
+                {acUi?.preLaunchNote ??
+                  'Pre-launch preview: Courses listed below are planned programmes currently under curriculum preparation. Enrolment, pricing, and certificate issuance are not yet open.'}
+              </p>
             </div>
           </div>
         </section>
@@ -500,7 +491,7 @@ export default function AcademyPage() {
 
                             {course.learningTopics.length > 0 && (
                               <ul className="academy-topic-chips" aria-label="Planned learning topics">
-                                {course.learningTopics.slice(0, 4).map((topic) => (
+                                {course.learningTopics.slice(0, 2).map((topic) => (
                                   <li key={topic}>{topic}</li>
                                 ))}
                               </ul>
@@ -608,23 +599,6 @@ export default function AcademyPage() {
                   Pre-launch notice: Certificate issuance and public credential verification are not active during the
                   Coming Soon phase. No certificates have been issued yet.
                 </p>
-
-                <div className="academy-credential-specimen" aria-label="Pre-launch credential verification architecture preview">
-                  <div className="academy-specimen-head">
-                    <span className="academy-specimen-brand">ZENTARO ACADEMY</span>
-                    <span className="academy-status-badge">Architecture Preview</span>
-                  </div>
-                  <div className="academy-specimen-body">
-                    <div>
-                      <div className="academy-specimen-label">Planned Credential Format</div>
-                      <div className="academy-specimen-title">Digital Certificate &amp; Public Verification</div>
-                      <div className="academy-specimen-url">zentarotechs.com/verify/[certificate-id]</div>
-                    </div>
-                    <div className="academy-specimen-qr" aria-hidden="true">
-                      <QrCode size={42} strokeWidth={1.6} />
-                    </div>
-                  </div>
-                </div>
               </div>
 
               <div className="academy-verification-grid">
