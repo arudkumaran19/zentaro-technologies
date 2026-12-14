@@ -1834,3 +1834,90 @@ test('Zentaro Academy pre-launch catalog, launch-interest emails, sitemap, and C
   assert.ok(mdText.includes('ZENTARO ACADEMY IS COMING SOON'))
   assert.ok(mdText.includes('Python for AI and Machine Learning'))
 })
+
+test('Admin Remember Me, 30-minute idle auto-logout, heartbeat, and session revocation', async () => {
+  // 1. Standard login (rememberMe = false) issues session cookie (no Max-Age) with 30m idle timeout
+  const stdLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'testadmin@zentaro.local',
+      password: 'TestPassword!2026',
+      rememberMe: false,
+    }),
+  })
+  assert.equal(stdLogin.status, 200)
+  const stdSetCookie = stdLogin.headers.get('set-cookie') ?? ''
+  assert.ok(!/max-age=/i.test(stdSetCookie), 'Standard login should not set persistent Max-Age')
+  const stdCookie = stdSetCookie.split(';')[0]
+  const stdBody = (await stdLogin.json()) as {
+    session: { id: number; rememberMe: boolean; idleTimeoutMs: number }
+  }
+  assert.equal(stdBody.session.rememberMe, false)
+  assert.equal(stdBody.session.idleTimeoutMs, 30 * 60 * 1000)
+
+  // Heartbeat refreshes active session
+  const hbRes = await fetch(`${baseUrl}/api/auth/heartbeat`, {
+    method: 'POST',
+    headers: { Cookie: stdCookie },
+  })
+  assert.equal(hbRes.status, 200)
+
+  // Simulate 35 minutes of inactivity on standard session -> auto-logged out (401)
+  db.prepare(`UPDATE sessions SET last_active_at = datetime('now', '-35 minutes') WHERE id = ?`).run(stdBody.session.id)
+  const stdExpired = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: stdCookie } })
+  assert.equal(stdExpired.status, 401)
+
+  // 2. Remember Me login (rememberMe = true) issues persistent Max-Age cookie with 12h idle timeout
+  const remLogin1 = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'testadmin@zentaro.local',
+      password: 'TestPassword!2026',
+      rememberMe: true,
+    }),
+  })
+  assert.equal(remLogin1.status, 200)
+  const remSetCookie = remLogin1.headers.get('set-cookie') ?? ''
+  assert.ok(/max-age=/i.test(remSetCookie), 'Remember Me login should set persistent Max-Age')
+  const remCookie1 = remSetCookie.split(';')[0]
+  const remBody1 = (await remLogin1.json()) as {
+    session: { id: number; rememberMe: boolean; idleTimeoutMs: number }
+  }
+  assert.equal(remBody1.session.rememberMe, true)
+  assert.equal(remBody1.session.idleTimeoutMs, 12 * 60 * 60 * 1000)
+
+  // Still valid after 45 minutes idle because Remember Me uses 12h idle limit
+  db.prepare(`UPDATE sessions SET last_active_at = datetime('now', '-45 minutes') WHERE id = ?`).run(remBody1.session.id)
+  const remStillValid = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: remCookie1 } })
+  assert.equal(remStillValid.status, 200)
+
+  // 3. Second concurrent session -> list sessions, revoke one, and logout-others
+  const remLogin2 = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'testadmin@zentaro.local',
+      password: 'TestPassword!2026',
+      rememberMe: true,
+    }),
+  })
+  const remCookie2 = (remLogin2.headers.get('set-cookie') ?? '').split(';')[0]
+  const listRes = await fetch(`${baseUrl}/api/auth/sessions`, { headers: { Cookie: remCookie2 } })
+  assert.equal(listRes.status, 200)
+  const listBody = (await listRes.json()) as { sessions: Array<{ id: number; isCurrent: boolean }> }
+  assert.ok(listBody.sessions.length >= 2)
+  assert.ok(listBody.sessions.some((s) => s.isCurrent))
+
+  const otherSession = listBody.sessions.find((s) => !s.isCurrent)
+  assert.ok(otherSession)
+  const revokeRes = await fetch(`${baseUrl}/api/auth/sessions/${otherSession!.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: remCookie2 },
+  })
+  assert.equal(revokeRes.status, 200)
+
+  const revokedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: remCookie1 } })
+  assert.equal(revokedCheck.status, 401)
+})
