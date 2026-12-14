@@ -1737,3 +1737,100 @@ test('Social link previews (WhatsApp/Facebook/Instagram) serve Zentaro OG card &
     }
   }
 })
+
+
+test('Zentaro Academy pre-launch catalog, launch-interest emails, sitemap, and CMS protection', async () => {
+  const catRes = await fetch(`${baseUrl}/api/academy/catalog`)
+  assert.equal(catRes.status, 200)
+  const catBody = (await catRes.json()) as {
+    preLaunch: boolean
+    categories: Array<{ id: number; slug: string; name: string }>
+    courses: Array<{ id: number; status: string; title: string }>
+  }
+  assert.equal(catBody.preLaunch, true)
+  assert.equal(catBody.categories.length, 7)
+  assert.equal(catBody.courses.length, 42)
+  assert.ok(catBody.courses.every((c) => c.status === 'coming_soon'))
+
+  // Reject without consent
+  const noConsent = await fetch(`${baseUrl}/api/academy/launch-interest`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Nimali Perera',
+      email: 'nimali@example.com',
+      areaOfInterest: 'Artificial Intelligence & Machine Learning',
+      learnerCategory: 'student',
+      consentLaunchUpdates: false,
+    }),
+  })
+  assert.equal(noConsent.status, 400)
+
+  clearMemoryMailbox()
+  const okRes = await fetch(`${baseUrl}/api/academy/launch-interest`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Nimali Perera',
+      email: 'nimali@example.com',
+      areaOfInterest: 'Artificial Intelligence & Machine Learning',
+      learnerCategory: 'student',
+      consentLaunchUpdates: true,
+    }),
+  })
+  assert.equal(okRes.status, 201)
+  const okBody = (await okRes.json()) as { ok: boolean; referenceCode: string; emailSent: boolean }
+  assert.equal(okBody.ok, true)
+  assert.equal(okBody.emailSent, true)
+  assert.ok(okBody.referenceCode.startsWith('ZNT-ACAD-'))
+
+  const sent = getMemoryMailbox()
+  assert.equal(sent.length, 2)
+  assert.ok(sent.some((m) => m.subject.includes('[Zentaro Academy] Launch Interest:')))
+  assert.ok(sent.some((m) => m.to === 'nimali@example.com' && m.subject.includes('Launch Updates Confirmed')))
+
+  // Duplicate check
+  const dupRes = await fetch(`${baseUrl}/api/academy/launch-interest`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Nimali Perera',
+      email: 'nimali@example.com',
+      areaOfInterest: 'Artificial Intelligence & Machine Learning',
+      learnerCategory: 'student',
+      consentLaunchUpdates: true,
+    }),
+  })
+  assert.equal(dupRes.status, 409)
+
+  // Protected admin overview
+  const unauthAdmin = await fetch(`${baseUrl}/api/admin/academy/overview`)
+  assert.equal(unauthAdmin.status, 401)
+
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testadmin@zentaro.local', password: 'TestPassword!2026' }),
+  })
+  const adminSess = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]
+
+  const authAdmin = await fetch(`${baseUrl}/api/admin/academy/overview`, {
+    headers: { Cookie: adminSess },
+  })
+  assert.equal(authAdmin.status, 200)
+  const adminBody = (await authAdmin.json()) as {
+    launchInterest: Array<{ email: string; reference_code: string }>
+  }
+  assert.ok(adminBody.launchInterest.some((r) => r.reference_code === okBody.referenceCode))
+
+  // Sitemap, llms.txt, and AI Markdown negotiation include /academy
+  const smRes = await fetch(`${baseUrl}/sitemap.xml`)
+  assert.ok((await smRes.text()).includes('https://zentarotechs.com/academy'))
+  const llmsRes = await fetch(`${baseUrl}/llms.txt`)
+  assert.ok((await llmsRes.text()).includes('/academy'))
+  const mdRes = await fetch(`${baseUrl}/academy`, { headers: { Accept: 'text/markdown' } })
+  assert.equal(mdRes.status, 200)
+  const mdText = await mdRes.text()
+  assert.ok(mdText.includes('ZENTARO ACADEMY IS COMING SOON'))
+  assert.ok(mdText.includes('Python for AI and Machine Learning'))
+})
