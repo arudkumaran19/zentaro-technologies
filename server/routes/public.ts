@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { serverConfig } from '../config.ts'
 import { db, getAnalyticsSettings } from '../db.ts'
 import {
+  sendAcademyLaunchInterestEmails,
   sendCareerApplicationEmails,
   sendCollaborationEmails,
   sendProjectEnquiryEmails,
@@ -25,6 +26,7 @@ import { createRateLimiter, isPrivilegedCmsRole, resolveSessionUser } from '../m
 
 const router = Router()
 const enquiryLimiter = createRateLimiter(12, 15 * 60 * 1000)
+const academyInterestLimiter = createRateLimiter(12, 15 * 60 * 1000)
 const privacyRequestLimiter = createRateLimiter(12, 15 * 60 * 1000)
 const analyticsLimiter = createRateLimiter(240, 60 * 1000)
 
@@ -1664,6 +1666,201 @@ router.get('/consent-config', (_req, res) => {
     lastUpdatedDate: cookiePolicy?.last_updated_date || '2026-12-10',
     consentRenewalDays: 180,
     cookieInventory,
+  })
+})
+
+router.get('/academy/catalog', (_req, res) => {
+  const categories = db
+    .prepare(
+      `SELECT id, slug, name, description, icon_name, sort_order
+       FROM academy_categories
+       WHERE is_visible = 1
+       ORDER BY sort_order ASC, id ASC`,
+    )
+    .all() as Array<{
+    id: number
+    slug: string
+    name: string
+    description: string
+    icon_name: string
+    sort_order: number
+  }>
+
+  const coursesRaw = db
+    .prepare(
+      `SELECT c.id, c.category_id, cat.slug as category_slug, cat.name as category_name,
+              c.slug, c.title, c.short_description, c.skill_level, c.intended_audience,
+              c.learning_topics_json, c.delivery_modes_json, c.syllabus_note, c.status, c.sort_order
+       FROM academy_courses c
+       JOIN academy_categories cat ON cat.id = c.category_id
+       WHERE c.is_visible = 1 AND cat.is_visible = 1 AND c.status = 'coming_soon'
+       ORDER BY cat.sort_order ASC, c.sort_order ASC, c.id ASC`,
+    )
+    .all() as Array<{
+    id: number
+    category_id: number
+    category_slug: string
+    category_name: string
+    slug: string
+    title: string
+    short_description: string
+    skill_level: string
+    intended_audience: string
+    learning_topics_json: string
+    delivery_modes_json: string
+    syllabus_note: string
+    status: string
+    sort_order: number
+  }>
+
+  const courses = coursesRaw.map((c) => {
+    let learningTopics: string[] = []
+    let deliveryModes: string[] = ['self_paced', 'instructor_paced']
+    try {
+      const parsed = JSON.parse(c.learning_topics_json)
+      if (Array.isArray(parsed)) learningTopics = parsed.map(String)
+    } catch {
+      learningTopics = []
+    }
+    try {
+      const parsed = JSON.parse(c.delivery_modes_json)
+      if (Array.isArray(parsed) && parsed.length > 0) deliveryModes = parsed.map(String)
+    } catch {
+      deliveryModes = ['self_paced', 'instructor_paced']
+    }
+    return {
+      id: c.id,
+      categoryId: c.category_id,
+      categorySlug: c.category_slug,
+      categoryName: c.category_name,
+      slug: c.slug,
+      title: c.title,
+      shortDescription: c.short_description,
+      skillLevel: c.skill_level,
+      intendedAudience: c.intended_audience,
+      learningTopics,
+      deliveryModes,
+      syllabusNote: c.syllabus_note,
+      status: 'coming_soon' as const,
+      sortOrder: c.sort_order,
+    }
+  })
+
+  const announcements = db
+    .prepare(
+      `SELECT id, title, body, badge_label, published_at
+       FROM academy_announcements
+       WHERE is_published = 1
+       ORDER BY COALESCE(published_at, created_at) DESC, id DESC
+       LIMIT 5`,
+    )
+    .all()
+
+  res.json({
+    preLaunch: true,
+    categories,
+    courses,
+    announcements,
+  })
+})
+
+const academyLaunchInterestSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your full name.').max(120),
+  email: z.string().trim().email('Enter a valid email address.').max(160),
+  areaOfInterest: z.string().trim().min(2, 'Select an area of interest.').max(140),
+  learnerCategory: z.enum(['student', 'professional', 'organisation']),
+  consentLaunchUpdates: z.literal(true, {
+    message: 'Please confirm consent to receive Zentaro Academy launch updates.',
+  }),
+  website: z.string().max(120).optional().default(''),
+  sourcePage: z.string().trim().max(180).optional().default('/academy'),
+})
+
+router.post('/academy/launch-interest', academyInterestLimiter, async (req, res) => {
+  const parsed = academyLaunchInterestSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({
+      error: parsed.error.issues[0]?.message || 'Please complete all required launch update fields.',
+    })
+    return
+  }
+
+  const d = parsed.data
+  if (d.website.trim().length > 0) {
+    res.status(400).json({ error: 'Submission rejected.' })
+    return
+  }
+
+  const cleanFullName = d.fullName.trim()
+  const cleanEmail = d.email.trim().toLowerCase()
+  const cleanArea = d.areaOfInterest.trim()
+  const cleanSourcePage = d.sourcePage.trim() || '/academy'
+
+  const submissionHash = crypto
+    .createHash('sha256')
+    .update(`${cleanEmail}::${cleanArea}::${d.learnerCategory}`)
+    .digest('hex')
+
+  const recentDuplicate = db
+    .prepare(
+      `SELECT id, reference_code FROM academy_launch_interest
+       WHERE submission_hash = ? AND created_at >= datetime('now', '-15 minutes')
+       LIMIT 1`,
+    )
+    .get(submissionHash) as { id: number; reference_code: string } | undefined
+
+  if (recentDuplicate) {
+    res.status(409).json({
+      error: 'You have already registered launch interest for this area recently.',
+      referenceCode: recentDuplicate.reference_code,
+    })
+    return
+  }
+
+  const referenceCode = `ZNT-ACAD-${Date.now().toString(36).toUpperCase().slice(-5)}-${crypto
+    .randomBytes(2)
+    .toString('hex')
+    .toUpperCase()}`
+  const submittedAt = new Date().toISOString()
+
+  const insertResult = db
+    .prepare(
+      `INSERT INTO academy_launch_interest (
+        full_name, email, area_of_interest, learner_category, consent_launch_updates,
+        consent_version, submission_hash, reference_code, source_page, email_delivery_status
+      ) VALUES (?, ?, ?, ?, 1, 'v1', ?, ?, ?, 'pending')`,
+    )
+    .run(cleanFullName, cleanEmail, cleanArea, d.learnerCategory, submissionHash, referenceCode, cleanSourcePage)
+
+  const interestId = Number(insertResult.lastInsertRowid)
+  const mailResult = await sendAcademyLaunchInterestEmails({
+    interestId,
+    referenceCode,
+    fullName: cleanFullName,
+    email: cleanEmail,
+    areaOfInterest: cleanArea,
+    learnerCategory: d.learnerCategory,
+    consentLaunchUpdates: true,
+    sourcePage: cleanSourcePage,
+    submittedAt,
+  })
+
+  if (mailResult.ok) {
+    db.prepare(`UPDATE academy_launch_interest SET email_delivery_status = 'sent' WHERE id = ?`).run(interestId)
+  } else {
+    db.prepare(`UPDATE academy_launch_interest SET email_delivery_status = 'failed', email_error = ? WHERE id = ?`).run(
+      (mailResult.error ?? 'Delivery failed').slice(0, 300),
+      interestId,
+    )
+  }
+
+  res.status(201).json({
+    ok: true,
+    referenceCode,
+    emailSent: mailResult.ok,
+    message: mailResult.ok
+      ? 'Launch interest registered. A confirmation has been sent to your email address.'
+      : 'Launch interest saved, though confirmation email delivery could not be verified right now.',
   })
 })
 
