@@ -741,7 +741,7 @@ export function seedDatabase() {
     ) VALUES (?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const insertArticleTag = db.prepare('INSERT OR IGNORE INTO article_tags (article_id, tag_id) VALUES (?, ?)')
-  const findBySlug = db.prepare('SELECT id, content_html, word_count FROM articles WHERE slug = ?')
+  const findBySlug = db.prepare('SELECT id, content_html, word_count, focus_keyword FROM articles WHERE slug = ?')
   const upgradeSeeded = db.prepare(`
     UPDATE articles SET
       title = ?, excerpt = ?, content_html = ?, category_id = ?, author_id = ?,
@@ -761,7 +761,7 @@ export function seedDatabase() {
     const categoryId = catBySlug[item.categorySlug] ?? null
 
     const existing = findBySlug.get(item.slug) as
-      | { id: number; content_html: string; word_count: number }
+      | { id: number; content_html: string; word_count: number; focus_keyword: string }
       | undefined
 
     if (!existing) {
@@ -795,7 +795,7 @@ export function seedDatabase() {
         const tId = tagBySlug[tSlug]
         if (tId) insertArticleTag.run(articleId, tId)
       }
-    } else if (countWords(existing.content_html) < 980) {
+    } else if (countWords(existing.content_html) < 980 || (!existing.focus_keyword && item.focusKeyword)) {
       // Upgrade short legacy seeded stub to full long-form publication without touching edited custom articles
       upgradeSeeded.run(
         item.title,
