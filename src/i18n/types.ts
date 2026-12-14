@@ -16,6 +16,7 @@ export interface TranslationBundle {
       industries: string
       company: string
       insights: string
+      academy?: string
       letsTalk: string
       languageAria: string
       searchPlaceholder: string
@@ -63,6 +64,7 @@ export interface TranslationBundle {
           whyZentaro: string
           leadership: string
           careers: string
+          academy?: string
           approach: string
           expertise: string
           faq: string
@@ -282,6 +284,7 @@ export interface TranslationBundle {
       careers: string
       contact: string
       insights: string
+      academy?: string
       articles: string
       techPerspectives: string
       editorialCms: string
@@ -391,6 +394,25 @@ export interface TranslationBundle {
       partnersHeading: string
       partnersIntro: string
       cta: string
+    }
+    academyPage?: {
+      comingSoonBadge: string
+      heroTitle: string
+      heroDescription: string
+      ctaUpdates: string
+      ctaCourses: string
+      preLaunchNote: string
+      catalogTitle: string
+      catalogSubtitle: string
+      deliveryTitle: string
+      deliverySubtitle: string
+      selfPacedTitle: string
+      instructorPacedTitle: string
+      verificationTitle: string
+      verificationBody: string
+      formTitle: string
+      formBody: string
+      submitCta: string
     }
     notFound: {
       badge: string
