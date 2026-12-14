@@ -118,7 +118,7 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
       'Founder-led engineering practice in applied AI, software engineering, cybersecurity, and cloud delivery.',
   },
   '/academy': {
-    title: 'Zentaro Academy | Coming Soon — Technology & AI Education',
+    title: 'Zentaro Academy | Coming Soon · Technology & AI Education',
     description:
       'Zentaro Academy is preparing practical, industry-oriented technology education across AI & ML, software engineering, data, cybersecurity, cloud, design, and business technology.',
   },
