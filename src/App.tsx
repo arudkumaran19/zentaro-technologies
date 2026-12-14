@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage'
 import CareersPage from './pages/CareersPage'
 import { CookiePolicyPage, PrivacyPage, TermsPage } from './pages/LegalAndCareersPages'
 import CookieConsentBanner from './components/legal/CookieConsentBanner'
+import GlobalTooltipLayer from './components/ui/GlobalTooltipLayer'
 import { I18nProvider } from './i18n/I18nContext'
 import { isSupportedLocale } from './i18n/config'
 import { initConsentAwareAnalytics, trackRouteTransition } from './lib/analytics'
@@ -139,6 +140,7 @@ function App() {
           </Routes>
         </Suspense>
         <CookieConsentBanner />
+        <GlobalTooltipLayer />
       </I18nProvider>
     </BrowserRouter>
   )
