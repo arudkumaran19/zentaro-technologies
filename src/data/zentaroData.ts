@@ -1,9 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  BrainCircuit,
   Building2,
   Code2,
   Compass,
+  Cpu,
   Database,
   Factory,
   Globe2,
@@ -14,7 +14,6 @@ import {
   Rocket,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Sprout,
 } from 'lucide-react'
 
@@ -165,7 +164,7 @@ export const services: ServiceCapability[] = [
   {
     id: 'ai-systems',
     n: '01',
-    icon: BrainCircuit,
+    icon: Cpu,
     title: 'AI & ML Intelligent Systems',
     shortTitle: 'AI & ML',
     line: 'Automate work, extract insights and improve decision-making',
@@ -875,7 +874,7 @@ export const services: ServiceCapability[] = [
   {
     id: 'design-consulting',
     n: '07',
-    icon: Sparkles,
+    icon: Compass,
     title: 'Design & Consulting',
     shortTitle: 'Consulting',
     line: 'Connect business understanding, strategy and user-centred design',
