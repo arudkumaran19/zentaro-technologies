@@ -1020,6 +1020,7 @@ export default function HomePage({
                       role="tab"
                       aria-selected={isSelected}
                       className={isSelected ? 'ent-cap-tab active' : 'ent-cap-tab'}
+                      data-tooltip={`Explore ${service.title}`}
                       onClick={() => {
                         setCapabilityPaused(true)
                         setActiveCapability(idx)
