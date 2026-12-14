@@ -18,6 +18,7 @@ export const enBundle: TranslationBundle = {
       industries: 'Industries',
       company: 'Company',
       insights: 'Insights',
+      academy: 'Academy',
       letsTalk: "Let's Talk",
       languageAria: 'Select website language',
       searchPlaceholder: 'Search capabilities & insights...',
@@ -65,6 +66,7 @@ export const enBundle: TranslationBundle = {
           whyZentaro: 'Why Zentaro & Objectives',
           leadership: 'Founding Leadership',
           careers: 'Careers & Partnerships',
+          academy: 'Zentaro Academy (Coming Soon)',
           approach: 'Our Engineering Approach',
           expertise: 'Technical Expertise',
           faq: 'FAQs & Engagement Models',
@@ -305,6 +307,7 @@ export const enBundle: TranslationBundle = {
       careers: 'Careers',
       contact: 'Contact',
       insights: 'Insights',
+      academy: 'Zentaro Academy (Coming Soon)',
       articles: 'Articles',
       techPerspectives: 'Technology Perspectives',
       editorialCms: 'Editorial CMS',
@@ -531,6 +534,31 @@ export const enBundle: TranslationBundle = {
       partnersIntro:
         'Zentaro welcomes structured collaboration with complementary organisations, listing named partner entities only with explicit authorisation:',
       cta: 'Introduce Yourself',
+    },
+    academyPage: {
+      comingSoonBadge: 'ZENTARO ACADEMY IS COMING SOON',
+      heroTitle: 'Learn. Build. Become Future-Ready.',
+      heroDescription:
+        'Zentaro Academy is preparing practical, industry-oriented technology education designed to help students, professionals and organisations develop relevant technical capabilities through structured learning and real-world application.',
+      ctaUpdates: 'Get Launch Updates',
+      ctaCourses: 'Explore Planned Courses',
+      preLaunchNote:
+        'Pre-launch preview: Courses listed below are planned programmes currently under curriculum preparation. Enrolment, pricing, and certificate issuance are not yet open.',
+      catalogTitle: 'Planned Course Portfolio',
+      catalogSubtitle:
+        'Structured across seven core technology disciplines. Every programme below carries a Coming Soon status while full syllabuses, instructors, and schedules are finalised.',
+      deliveryTitle: 'Planned Learning Delivery Model',
+      deliverySubtitle:
+        'Zentaro Academy is being engineered to support two complementary learning formats once programmes open. Both models are currently in preparation.',
+      selfPacedTitle: 'Self-Paced Learning',
+      instructorPacedTitle: 'Instructor-Paced Learning',
+      verificationTitle: 'Learn. Achieve. Get Verified.',
+      verificationBody:
+        'Future eligible learners who complete assessed Zentaro Academy programmes will receive Zentaro-issued digital certificates designed for transparent verification by employers, universities, and clients.',
+      formTitle: 'Stay Informed About Zentaro Academy',
+      formBody:
+        'Register your interest to be notified when official course syllabuses, launch timelines, and cohort schedules are published. Submitting this form does not enrol you in a course or subscribe you to unrelated marketing.',
+      submitCta: 'Notify Me at Launch',
     },
     notFound: {
       badge: 'HTTP 404 · ROUTE NOT FOUND',
