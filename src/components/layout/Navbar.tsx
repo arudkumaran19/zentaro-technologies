@@ -442,6 +442,8 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   className={openMenu === 'capabilities' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
                   aria-expanded={openMenu === 'capabilities'}
                   aria-controls="ent-megamenu-panel"
+                  data-tooltip="Explore core engineering and AI capabilities"
+                  data-tooltip-placement="bottom"
                   onMouseEnter={() => setHoveredNav('capabilities')}
                   onFocus={() => setHoveredNav('capabilities')}
                   onClick={(e) => toggleMenu('capabilities', e.currentTarget)}
@@ -463,6 +465,8 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   className={openMenu === 'industries' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
                   aria-expanded={openMenu === 'industries'}
                   aria-controls="ent-megamenu-panel"
+                  data-tooltip="Browse industries and sector solutions"
+                  data-tooltip-placement="bottom"
                   onMouseEnter={() => setHoveredNav('industries')}
                   onFocus={() => setHoveredNav('industries')}
                   onClick={(e) => toggleMenu('industries', e.currentTarget)}
@@ -484,6 +488,8 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   className={openMenu === 'company' ? 'ent-nav-trigger active' : 'ent-nav-trigger'}
                   aria-expanded={openMenu === 'company'}
                   aria-controls="ent-megamenu-panel"
+                  data-tooltip="About Zentaro, leadership, careers, and approach"
+                  data-tooltip-placement="bottom"
                   onMouseEnter={() => setHoveredNav('company')}
                   onFocus={() => setHoveredNav('company')}
                   onClick={(e) => toggleMenu('company', e.currentTarget)}
@@ -503,6 +509,8 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                 <Link
                   className={basePath.startsWith('/insights') ? 'ent-nav-link active' : 'ent-nav-link'}
                   to={localizePath('/insights')}
+                  data-tooltip="Read technical articles and engineering insights"
+                  data-tooltip-placement="bottom"
                   onMouseEnter={() => setHoveredNav('insights')}
                   onFocus={() => setHoveredNav('insights')}
                   onClick={() => setOpenMenu(null)}
@@ -520,6 +528,8 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                 <Link
                   className={basePath.startsWith('/academy') ? 'ent-nav-link active' : 'ent-nav-link'}
                   to={localizePath('/academy')}
+                  data-tooltip="Explore Zentaro Academy (Coming Soon)"
+                  data-tooltip-placement="bottom"
                   onMouseEnter={() => setHoveredNav('academy')}
                   onFocus={() => setHoveredNav('academy')}
                   onClick={() => setOpenMenu(null)}
@@ -546,6 +556,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
             aria-expanded={openMenu === 'language'}
             aria-controls="ent-megamenu-panel"
             aria-label={`${ui.nav.languageAria}: ${localeMeta.nativeName} (${localeMeta.shortCode})`}
+            data-tooltip-placement="bottom"
             onClick={(e) => toggleMenu('language', e.currentTarget)}
           >
             <Globe size={14} className="ent-lang-globe" aria-hidden="true" />
@@ -553,7 +564,13 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
             <ChevronDown size={13} className="ent-chevron" aria-hidden="true" />
           </button>
 
-          <button type="button" className="ent-cta-pill" onClick={() => jumpTo('#contact')}>
+          <button
+            type="button"
+            className="ent-cta-pill"
+            data-tooltip="Start a project enquiry or consultation"
+            data-tooltip-placement="bottom"
+            onClick={() => jumpTo('#contact')}
+          >
             {ui.nav.letsTalk}
           </button>
 
