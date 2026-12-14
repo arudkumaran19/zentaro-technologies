@@ -228,6 +228,7 @@ export default function InsightsPage() {
                       role="tab"
                       aria-selected={active}
                       className={active ? 'insights-cat-pill active' : 'insights-cat-pill'}
+                      data-tooltip={cat.slug ? `Filter articles by ${cat.name}` : 'Show articles across all topics'}
                       onClick={() => updateCategoryFilter(cat.slug)}
                     >
                       {active && !reducedMotion && (
