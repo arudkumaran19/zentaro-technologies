@@ -38,7 +38,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const { ui, services, industries, searchCatalog } = useLocalizedData()
 
   const [openMenu, setOpenMenu] = useState<MenuKey>(null)
-  const [hoveredNav, setHoveredNav] = useState<'capabilities' | 'industries' | 'company' | 'insights' | null>(null)
+  const [hoveredNav, setHoveredNav] = useState<'capabilities' | 'industries' | 'company' | 'insights' | 'academy' | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
@@ -129,11 +129,22 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
         .toLowerCase(),
     }))
 
-    const staticEntries: SearchCatalogEntry[] = searchCatalog.map((item) => ({
-      ...item,
-      priorityBoost: 10,
-      searchText: `${item.title} ${item.group} ${item.detail} zentaro technologies`.toLowerCase(),
-    }))
+    const staticEntries: SearchCatalogEntry[] = [
+      ...searchCatalog.map((item) => ({
+        ...item,
+        priorityBoost: 10,
+        searchText: `${item.title} ${item.group} ${item.detail} zentaro technologies`.toLowerCase(),
+      })),
+      {
+        title: ui.nav.mega.company.academy ?? 'Zentaro Academy (Coming Soon)',
+        group: 'Education',
+        detail: 'Planned technology & AI education programmes, delivery models, and launch updates.',
+        href: '/academy',
+        priorityBoost: 18,
+        searchText:
+          'zentaro academy coming soon courses learning ai machine learning software engineering cybersecurity cloud design launch updates',
+      },
+    ]
 
     return [...articleEntries, ...authorEntries, ...staticEntries]
   }, [liveArticles, liveAuthors, searchCatalog, ui.common.minRead, ui.nav.insights, ui.nav.searchGroups.editorial])
@@ -260,10 +271,19 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const panelMotion = reducedMotion
     ? { initial: { opacity: 1, y: 0 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } }
     : {
-        initial: { opacity: 0, y: -6 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: -6 },
-        transition: { duration: 0.2, ease: EASE_EDITORIAL },
+        initial: { opacity: 0, y: -10, scale: 0.985 },
+        animate: {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const },
+        },
+        exit: {
+          opacity: 0,
+          y: -6,
+          scale: 0.99,
+          transition: { duration: 0.14, ease: [0.4, 0, 1, 1] as const },
+        },
       }
 
   return (
@@ -412,7 +432,9 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                 ? openMenu
                 : basePath.startsWith('/insights')
                   ? 'insights'
-                  : null)
+                  : basePath.startsWith('/academy')
+                    ? 'academy'
+                    : null)
             return (
               <>
                 <button
@@ -495,6 +517,23 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   )}
                   <span className="ent-nav-label">{ui.nav.insights}</span>
                 </Link>
+                <Link
+                  className={basePath.startsWith('/academy') ? 'ent-nav-link active' : 'ent-nav-link'}
+                  to={localizePath('/academy')}
+                  onMouseEnter={() => setHoveredNav('academy')}
+                  onFocus={() => setHoveredNav('academy')}
+                  onClick={() => setOpenMenu(null)}
+                >
+                  {activeNavKey === 'academy' && !reducedMotion && (
+                    <motion.span
+                      layoutId="navbar-top-pill"
+                      className="ent-nav-sliding-pill"
+                      transition={SPRING_PILL}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="ent-nav-label">{ui.nav.academy ?? 'Academy'}</span>
+                </Link>
               </>
             )
           })()}
@@ -540,15 +579,18 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
             className={openMenu === 'language' ? 'ent-megamenu is-language' : 'ent-megamenu'}
             role="region"
             aria-label={openMenu === 'language' ? ui.nav.languagePanel.ariaLabel : `${openMenu} menu`}
+            style={{ transformOrigin: 'top center' }}
             {...panelMotion}
           >
-            <motion.div
-              key={openMenu}
-              className="ent-megamenu-inner"
-              initial={reducedMotion ? false : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.16, ease: EASE_UI }}
-            >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={openMenu}
+                className="ent-megamenu-inner"
+                initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              >
               {openMenu === 'capabilities' && (
                 <>
                   <div className="ent-mega-columns-area">
@@ -693,6 +735,11 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                             <span className="ent-mega-item-title">{ui.nav.mega.company.careers}</span>
                           </button>
                         </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('/academy')}>
+                            <span className="ent-mega-item-title">{ui.nav.mega.company.academy ?? 'Zentaro Academy (Coming Soon)'}</span>
+                          </button>
+                        </li>
                       </ul>
                     </div>
                     <div className="ent-mega-col">
@@ -792,6 +839,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                 </div>
               )}
             </motion.div>
+            </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>
@@ -849,6 +897,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
             <button type="button" onClick={() => jumpTo('#faq')}>{ui.subnav.items.faq}</button>
             <Link to={localizePath('/insights')} onClick={() => setMobileOpen(false)}>{ui.nav.insights}</Link>
             <Link to={localizePath('/careers')} onClick={() => setMobileOpen(false)}>{ui.nav.mega.company.careers}</Link>
+            <Link to={localizePath('/academy')} onClick={() => setMobileOpen(false)}>{ui.nav.mega.company.academy ?? 'Zentaro Academy (Coming Soon)'}</Link>
           </div>
           <button type="button" className="ent-cta-pill ent-mobile-cta" onClick={() => jumpTo('#contact')}>
             {ui.nav.letsTalk} <ArrowRight size={16} aria-hidden="true" />
