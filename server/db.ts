@@ -3,6 +3,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { serverConfig } from './config.ts'
 import { INITIAL_ARTICLES, INITIAL_AUTHORS } from './seedArticles.ts'
+import { INITIAL_ACADEMY_CATEGORIES, INITIAL_ACADEMY_COURSES } from './seedAcademy.ts'
 import { INITIAL_COOKIE_ITEMS, INITIAL_POLICIES } from './seedPolicies.ts'
 import { countWords, estimateReadingTimeMinutes, hashPassword, sanitizeRichText } from './security.ts'
 
@@ -439,6 +440,64 @@ CREATE TABLE IF NOT EXISTS email_delivery_logs (
   status TEXT NOT NULL CHECK (status IN ('sent', 'failed')),
   message_id TEXT NOT NULL DEFAULT '',
   error_message TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS academy_categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  icon_name TEXT NOT NULL DEFAULT 'BookOpen',
+  sort_order INTEGER NOT NULL DEFAULT 100,
+  is_visible INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS academy_courses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id INTEGER NOT NULL REFERENCES academy_categories(id) ON DELETE CASCADE,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  short_description TEXT NOT NULL,
+  skill_level TEXT NOT NULL DEFAULT 'Foundational',
+  intended_audience TEXT NOT NULL DEFAULT '',
+  learning_topics_json TEXT NOT NULL DEFAULT '[]',
+  delivery_modes_json TEXT NOT NULL DEFAULT '["self_paced","instructor_paced"]',
+  syllabus_note TEXT NOT NULL DEFAULT 'Planned programme. Full syllabus, instructor details, and schedule will be published closer to launch.',
+  status TEXT NOT NULL DEFAULT 'coming_soon' CHECK (status IN ('coming_soon', 'draft', 'archived')),
+  is_visible INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 100,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS academy_announcements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  badge_label TEXT NOT NULL DEFAULT 'Pre-Launch Update',
+  is_published INTEGER NOT NULL DEFAULT 1,
+  published_at TEXT DEFAULT (datetime('now')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS academy_launch_interest (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  area_of_interest TEXT NOT NULL,
+  learner_category TEXT NOT NULL CHECK (learner_category IN ('student', 'professional', 'organisation')),
+  consent_launch_updates INTEGER NOT NULL DEFAULT 1,
+  consent_version TEXT NOT NULL DEFAULT 'v1',
+  submission_hash TEXT NOT NULL DEFAULT '',
+  reference_code TEXT NOT NULL DEFAULT '',
+  source_page TEXT NOT NULL DEFAULT '/academy',
+  email_delivery_status TEXT NOT NULL DEFAULT 'pending',
+  email_error TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewed', 'archived')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `)
@@ -888,6 +947,43 @@ export function seedDatabase() {
         item.isFirstParty ? 1 : 0,
         item.isPersistent ? 1 : 0,
         item.sortOrder,
+      )
+    }
+  }
+
+  const academyCatCount = (db.prepare('SELECT COUNT(*) as c FROM academy_categories').get() as { c: number }).c
+  if (academyCatCount === 0) {
+    const insertCat = db.prepare(
+      `INSERT INTO academy_categories (slug, name, description, icon_name, sort_order, is_visible)
+       VALUES (?, ?, ?, ?, ?, 1)`,
+    )
+    for (const cat of INITIAL_ACADEMY_CATEGORIES) {
+      insertCat.run(cat.slug, cat.name, cat.description, cat.iconName, cat.sortOrder)
+    }
+  }
+
+  const academyCourseCount = (db.prepare('SELECT COUNT(*) as c FROM academy_courses').get() as { c: number }).c
+  if (academyCourseCount === 0) {
+    const getCatId = db.prepare('SELECT id FROM academy_categories WHERE slug = ? LIMIT 1')
+    const insertCourse = db.prepare(
+      `INSERT INTO academy_courses (
+        category_id, slug, title, short_description, skill_level, intended_audience,
+        learning_topics_json, delivery_modes_json, status, is_visible, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'coming_soon', 1, ?)`,
+    )
+    for (const course of INITIAL_ACADEMY_COURSES) {
+      const catRow = getCatId.get(course.categorySlug) as { id: number } | undefined
+      if (!catRow) continue
+      insertCourse.run(
+        catRow.id,
+        course.slug,
+        course.title,
+        course.shortDescription,
+        course.skillLevel,
+        course.intendedAudience,
+        JSON.stringify(course.learningTopics),
+        JSON.stringify(course.deliveryModes),
+        course.sortOrder,
       )
     }
   }
