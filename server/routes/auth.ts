@@ -3,11 +3,23 @@ import { Router, type Request } from 'express'
 import { z } from 'zod'
 import { serverConfig } from '../config.ts'
 import { db, recordAdminAudit } from '../db.ts'
-import { createRateLimiter, resolveSessionUser, SESSION_COOKIE_NAME } from '../middleware.ts'
+import {
+  createRateLimiter,
+  parseUtcTimestampMs,
+  requireAdmin,
+  resolveSessionContext,
+  resolveSessionUser,
+  SESSION_COOKIE_NAME,
+  SESSION_IDLE_TIMEOUT_MS,
+  SESSION_REMEMBER_TTL_MS,
+  SESSION_STANDARD_IDLE_TIMEOUT_MS,
+  SESSION_STANDARD_TTL_MS,
+  type AuthedRequest,
+} from '../middleware.ts'
 import { generateSessionToken, hashPassword, hashToken, verifyPassword } from '../security.ts'
 
 const router = Router()
-const loginLimiter = createRateLimiter(25, 10 * 60 * 1000)
+const loginLimiter = createRateLimiter(45, 10 * 60 * 1000)
 const DUMMY_SCRYPT_HASH = hashPassword(crypto.randomBytes(24).toString('hex'))
 
 const ACCOUNT_LOCK_WINDOW_MS = 15 * 60 * 1000
@@ -40,6 +52,7 @@ function recordFailedLoginAttempt(email: string) {
 const loginSchema = z.object({
   email: z.string().trim().email().max(180),
   password: z.string().min(6).max(200),
+  rememberMe: z.boolean().optional().default(false),
 })
 
 router.post('/login', loginLimiter, (req, res) => {
@@ -88,32 +101,52 @@ router.post('/login', loginLimiter, (req, res) => {
 
   failedByEmail.delete(email)
 
-  // Prune expired and idle sessions cleanly
+  // Prune expired and per-session idle-exceeded sessions cleanly
   db.prepare(
     `DELETE FROM sessions
      WHERE expires_at <= datetime('now')
-        OR (last_active_at != '' AND last_active_at < datetime('now', '-12 hours'))`,
-  ).run()
+        OR (
+          last_active_at != ''
+          AND ((strftime('%s', 'now') - strftime('%s', last_active_at)) * 1000) > COALESCE(NULLIF(idle_timeout_ms, 0), ?)
+        )`,
+  ).run(SESSION_IDLE_TIMEOUT_MS)
 
+  const rememberMe = Boolean(parsed.data.rememberMe)
+  const ttlMs = rememberMe ? SESSION_REMEMBER_TTL_MS : SESSION_STANDARD_TTL_MS
+  const idleTimeoutMs = rememberMe ? SESSION_IDLE_TIMEOUT_MS : SESSION_STANDARD_IDLE_TIMEOUT_MS
   const rawToken = generateSessionToken()
   const tokenHash = hashToken(rawToken)
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+  const expiresAt = new Date(Date.now() + ttlMs).toISOString()
+  const userAgent = (req.get('user-agent') || '').slice(0, 240)
+  const ipAddress = (req.ip || '').slice(0, 80)
 
-  db.prepare(
-    `INSERT INTO sessions (user_id, token_hash, expires_at, last_active_at)
-     VALUES (?, ?, ?, datetime('now'))`,
-  ).run(user.id, tokenHash, expiresAt)
+  const insertResult = db
+    .prepare(
+      `INSERT INTO sessions (user_id, token_hash, expires_at, last_active_at, remember_me, idle_timeout_ms, user_agent, ip_address)
+       VALUES (?, ?, ?, datetime('now'), ?, ?, ?, ?)`,
+    )
+    .run(user.id, tokenHash, expiresAt, rememberMe ? 1 : 0, idleTimeoutMs, userAgent, ipAddress)
 
-  res.cookie(SESSION_COOKIE_NAME, rawToken, {
+  const cookieOptions = {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: 'lax' as const,
     secure: isSecureCookieRequest(req),
-    maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/',
-  })
+    ...(rememberMe ? { maxAge: ttlMs } : {}),
+  }
+
+  res.cookie(SESSION_COOKIE_NAME, rawToken, cookieOptions)
 
   res.json({
     user: { id: user.id, email: user.email, name: user.name, role: user.role },
+    session: {
+      id: Number(insertResult.lastInsertRowid),
+      rememberMe,
+      expiresAt,
+      lastActiveAt: new Date().toISOString(),
+      idleTimeoutMs,
+      idleRemainingMs: idleTimeoutMs,
+    },
   })
   recordAdminAudit({
     userId: user.id,
@@ -121,7 +154,7 @@ router.post('/login', loginLimiter, (req, res) => {
     action: 'login_success',
     resourceType: 'auth',
     resourceId: user.id,
-    details: `Role ${user.role} signed in`,
+    details: `Role ${user.role} signed in (rememberMe=${rememberMe})`,
   })
 })
 
@@ -150,12 +183,109 @@ router.post('/logout', (req, res) => {
 })
 
 router.get('/me', (req, res) => {
-  const user = resolveSessionUser(req)
-  if (!user) {
-    res.status(401).json({ user: null })
+  const ctx = resolveSessionContext(req)
+  if (!ctx) {
+    res.status(401).json({ user: null, session: null })
     return
   }
-  res.json({ user })
+  res.json({ user: ctx.user, session: ctx.session })
+})
+
+router.post('/heartbeat', (req, res) => {
+  const ctx = resolveSessionContext(req, { forceTouch: true })
+  if (!ctx) {
+    res.status(401).json({ error: 'Authentication required' })
+    return
+  }
+  res.json({ ok: true, session: ctx.session })
+})
+
+router.get('/sessions', requireAdmin, (req: AuthedRequest, res) => {
+  const userId = req.user!.id
+  const currentSessionId = req.sessionId ?? 0
+  const now = Date.now()
+  const rows = db
+    .prepare(
+      `SELECT id, remember_me, expires_at, last_active_at, idle_timeout_ms, user_agent, ip_address, created_at
+       FROM sessions
+       WHERE user_id = ? AND expires_at > datetime('now')
+       ORDER BY last_active_at DESC, id DESC`,
+    )
+    .all(userId) as Array<{
+    id: number
+    remember_me: number
+    expires_at: string
+    last_active_at: string
+    idle_timeout_ms: number
+    user_agent: string
+    ip_address: string
+    created_at: string
+  }>
+
+  const activeSessions = rows
+    .filter((row) => {
+      const lastMs = parseUtcTimestampMs(row.last_active_at)
+      const idleMs = row.idle_timeout_ms > 0 ? row.idle_timeout_ms : row.remember_me ? SESSION_IDLE_TIMEOUT_MS : SESSION_STANDARD_IDLE_TIMEOUT_MS
+      return lastMs === 0 || now - lastMs <= idleMs
+    })
+    .map((row) => ({
+      id: row.id,
+      rememberMe: Boolean(row.remember_me),
+      expiresAt: row.expires_at,
+      lastActiveAt: row.last_active_at,
+      idleTimeoutMs: row.idle_timeout_ms > 0 ? row.idle_timeout_ms : row.remember_me ? SESSION_IDLE_TIMEOUT_MS : SESSION_STANDARD_IDLE_TIMEOUT_MS,
+      userAgent: row.user_agent,
+      ipAddress: row.ip_address,
+      createdAt: row.created_at,
+      isCurrent: row.id === currentSessionId,
+    }))
+
+  res.json({ sessions: activeSessions })
+})
+
+router.delete('/sessions/:id', requireAdmin, (req: AuthedRequest, res) => {
+  const sessionId = Number(req.params.id)
+  if (!Number.isInteger(sessionId) || sessionId <= 0) {
+    res.status(400).json({ error: 'Invalid session id.' })
+    return
+  }
+  const userId = req.user!.id
+  const info = db.prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?').run(sessionId, userId)
+  if (info.changes === 0) {
+    res.status(404).json({ error: 'Session not found.' })
+    return
+  }
+  if (sessionId === req.sessionId) {
+    res.clearCookie(SESSION_COOKIE_NAME, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isSecureCookieRequest(req),
+      path: '/',
+    })
+  }
+  recordAdminAudit({
+    userId,
+    userEmail: req.user!.email,
+    action: 'session_revoked',
+    resourceType: 'auth',
+    resourceId: sessionId,
+  })
+  res.json({ ok: true, revokedCurrent: sessionId === req.sessionId })
+})
+
+router.post('/logout-others', requireAdmin, (req: AuthedRequest, res) => {
+  const userId = req.user!.id
+  const currentSessionId = req.sessionId ?? 0
+  const info = db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(userId, currentSessionId)
+  recordAdminAudit({
+    userId,
+    userEmail: req.user!.email,
+    action: 'logout_other_sessions',
+    resourceType: 'auth',
+    resourceId: userId,
+    details: `Revoked ${info.changes} other active session(s)`,
+  })
+  res.json({ ok: true, revokedCount: info.changes })
 })
 
 export default router
