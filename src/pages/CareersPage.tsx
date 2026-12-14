@@ -4,12 +4,12 @@ import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowRight,
-  BrainCircuit,
   Briefcase,
   Building2,
   CheckCircle2,
   CloudCog,
   Code2,
+  Cpu,
   Database,
   FileText,
   GraduationCap,
@@ -44,7 +44,7 @@ const PRACTICE_AREAS = [
   {
     title: 'Artificial Intelligence and Machine Learning',
     description: 'Applied ML, computer vision, custom model pipelines, RAG architectures, and AI agents.',
-    icon: BrainCircuit,
+    icon: Cpu,
   },
   {
     title: 'Data Engineering and Analytics',
