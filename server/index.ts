@@ -117,6 +117,11 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
     description:
       'Founder-led engineering practice in applied AI, software engineering, cybersecurity, and cloud delivery.',
   },
+  '/academy': {
+    title: 'Zentaro Academy | Coming Soon — Technology & AI Education',
+    description:
+      'Zentaro Academy is preparing practical, industry-oriented technology education across AI & ML, software engineering, data, cybersecurity, cloud, design, and business technology.',
+  },
   '/admin': {
     title: 'Editorial CMS Studio | Zentaro Technologies',
     description: 'Authorised content management studio.',
@@ -550,6 +555,57 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
               { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}${localePrefix}/` },
               { '@type': 'ListItem', position: 2, name: 'Capabilities', item: `${baseUrl}${localePrefix}/services` },
               { '@type': 'ListItem', position: 3, name: service.title.split('|')[0].trim(), item: canonicalUrl },
+            ],
+          },
+        ],
+      }
+    }
+  }
+
+  if (basePath.startsWith('/academy/')) {
+    const slug = decodeURIComponent(basePath.slice('/academy/'.length))
+    const course = db
+      .prepare(
+        `SELECT c.slug, c.title, c.short_description, cat.name as category_name
+         FROM academy_courses c
+         JOIN academy_categories cat ON cat.id = c.category_id
+         WHERE c.slug = ? AND c.is_visible = 1 AND cat.is_visible = 1 AND c.status = 'coming_soon'
+         LIMIT 1`,
+      )
+      .get(slug) as { slug: string; title: string; short_description: string; category_name: string } | undefined
+
+    if (course) {
+      const canonicalUrl = `${baseUrl}${localePrefix}/academy/${encodeURIComponent(course.slug)}`
+      return {
+        status: 200,
+        locale,
+        basePath,
+        title: `${course.title} (Coming Soon) | Zentaro Academy`,
+        description: `${course.short_description} Planned programme at Zentaro Academy.`,
+        canonicalUrl,
+        ogType: 'website',
+        ogImage: `${baseUrl}/images/zentaro-og-card.png`,
+        noindex: false,
+        ssrHeading: `${course.title} (Coming Soon)`,
+        ssrSummary: course.short_description,
+        ssrExtraHtml: `<p>Category: ${escapeHtmlAttr(course.category_name)} · Status: Coming Soon · Planned programme under curriculum preparation.</p>`,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            name: `${course.title} (Coming Soon) | Zentaro Academy`,
+            description: course.short_description,
+            url: canonicalUrl,
+            isPartOf: { '@type': 'WebSite', '@id': `${baseUrl}/#website`, name: 'Zentaro Technologies' },
+            publisher: { '@type': 'Organization', '@id': orgId, name: 'Zentaro Technologies' },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}${localePrefix}/` },
+              { '@type': 'ListItem', position: 2, name: 'Zentaro Academy', item: `${baseUrl}${localePrefix}/academy` },
+              { '@type': 'ListItem', position: 3, name: course.title, item: canonicalUrl },
             ],
           },
         ],
@@ -1100,6 +1156,7 @@ export function createApp() {
       `- [Leadership Team](${baseUrl}/leadership)`,
       `- [Authors Directory](${baseUrl}/authors)`,
       `- [Careers & Partnerships](${baseUrl}/careers)`,
+      `- [Zentaro Academy (Coming Soon)](${baseUrl}/academy)`,
       `- [Privacy Policy](${baseUrl}/privacy-policy)`,
       `- [Cookie Policy](${baseUrl}/cookie-policy)`,
       `- [Website Terms of Use](${baseUrl}/terms-and-conditions)`,
@@ -1151,6 +1208,7 @@ export function createApp() {
         priority: '0.9',
       })),
       { loc: `${baseUrl}/careers`, basePath: '/careers', changefreq: 'monthly', priority: '0.6' },
+      { loc: `${baseUrl}/academy`, basePath: '/academy', changefreq: 'weekly', priority: '0.8' },
       { loc: `${baseUrl}/privacy-policy`, basePath: '/privacy-policy', changefreq: 'yearly', priority: '0.4' },
       { loc: `${baseUrl}/cookie-policy`, basePath: '/cookie-policy', changefreq: 'yearly', priority: '0.4' },
       { loc: `${baseUrl}/terms-and-conditions`, basePath: '/terms-and-conditions', changefreq: 'yearly', priority: '0.4' },
