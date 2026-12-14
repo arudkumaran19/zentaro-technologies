@@ -180,6 +180,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
                     <a
                       href={`mailto:${site.contactEmail}`}
                       className="ent-footer-email"
+                      data-tooltip="Send an email to Zentaro Technologies"
                       onClick={() => trackEvent('contact_interaction', { label: 'footer_email', category: 'contact' })}
                     >
                       <Mail size={14} aria-hidden="true" />
@@ -203,7 +204,11 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
             <Link to={localizePath('/privacy-policy')}>{ui.footer.privacy}</Link>
             <Link to={localizePath('/cookie-policy')}>{ui.footer.cookies ?? 'Cookie Policy'}</Link>
             <Link to={localizePath('/terms-and-conditions')}>{ui.footer.terms}</Link>
-            <button type="button" onClick={openConsentPreferences}>
+            <button
+              type="button"
+              data-tooltip="Manage cookie and privacy preferences"
+              onClick={openConsentPreferences}
+            >
               {ui.footer.cookiePreferences}
             </button>
             <span className="mono-text">{ui.footer.timezoneChip}</span>
@@ -212,6 +217,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
               className="ent-back-top"
               onClick={() => scrollToTop(reducedMotion)}
               aria-label={ui.common.backToTop}
+              data-tooltip="Scroll back to the top"
             >
               <ArrowUp size={14} aria-hidden="true" /> {ui.common.backToTop}
             </button>
