@@ -146,6 +146,9 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
                   <Link to={localizePath('/insights')}>{ui.footer.insights}</Link>
                 </li>
                 <li>
+                  <Link to={localizePath('/academy')}>{ui.footer.academy ?? 'Zentaro Academy (Coming Soon)'}</Link>
+                </li>
+                <li>
                   <Link to={localizePath('/authors')}>Authors &amp; Contributors</Link>
                 </li>
                 <li>
