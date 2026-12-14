@@ -12048,3 +12048,218 @@ blockquote {
     transition: none;
   }
 }
+
+/* Admin Session Management & Remember Me UI */
+.admin-remember-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f5f7fc;
+  border: 1px solid rgba(32, 43, 64, 0.1);
+  cursor: pointer;
+}
+
+.admin-remember-row input[type='checkbox'] {
+  width: 16px !important;
+  height: 16px !important;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: #3457d5;
+}
+
+.admin-remember-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-remember-row strong {
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: #202b40;
+}
+
+.admin-remember-row small {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #4b5a75;
+}
+
+.admin-idle-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid rgba(184, 155, 114, 0.55);
+  color: #202b40;
+}
+
+.admin-idle-banner-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.admin-idle-banner-copy svg {
+  color: #b45309;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.admin-idle-banner-copy div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-idle-banner-copy strong {
+  font-size: 0.92rem;
+}
+
+.admin-idle-banner-copy span {
+  font-size: 0.82rem;
+  color: #4b5a75;
+}
+
+.admin-idle-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-sessions-drawer {
+  margin-bottom: 22px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(32, 43, 64, 0.12);
+  box-shadow: 0 12px 28px -12px rgba(10, 17, 36, 0.12);
+}
+
+.admin-sessions-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.admin-sessions-head h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #202b40;
+  margin: 0 0 4px;
+}
+
+.admin-sessions-head p {
+  font-size: 0.84rem;
+  color: #4b5a75;
+  margin: 0;
+}
+
+.admin-sessions-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-icon-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(32, 43, 64, 0.14);
+  background: #f5f7fc;
+  color: #202b40;
+  cursor: pointer;
+}
+
+.admin-session-msg {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #1e40af;
+  margin: 0 0 10px;
+}
+
+.admin-session-loading {
+  font-size: 0.86rem;
+  color: #4b5a75;
+  margin: 0;
+}
+
+.admin-sessions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-session-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8faff;
+  border: 1px solid rgba(32, 43, 64, 0.08);
+}
+
+.admin-session-item.is-current {
+  border-color: rgba(52, 87, 213, 0.35);
+  background: #eef3ff;
+}
+
+.admin-session-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-session-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-session-title strong {
+  font-size: 0.88rem;
+  color: #202b40;
+}
+
+.admin-session-meta small {
+  font-size: 0.77rem;
+  color: #4b5a75;
+}
+
+.admin-session-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #e9edf4;
+  color: #202b40;
+}
+
+.admin-session-badge.current {
+  background: #3457d5;
+  color: #ffffff;
+}
