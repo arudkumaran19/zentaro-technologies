@@ -1168,4 +1168,225 @@ export const cmsApi = {
   adminDeleteCollaboration(id: number) {
     return requestJson<{ ok: boolean }>(`/api/admin/careers/collaborations/${id}`, { method: 'DELETE' })
   },
+
+  getAcademyCatalog() {
+    return requestJson<AcademyCatalogResponse>('/api/academy/catalog')
+  },
+
+  submitAcademyLaunchInterest(payload: {
+    fullName: string
+    email: string
+    areaOfInterest: string
+    learnerCategory: 'student' | 'professional' | 'organisation'
+    consentLaunchUpdates: boolean
+    website?: string
+    sourcePage?: string
+  }) {
+    return requestJson<{
+      ok: boolean
+      referenceCode: string
+      emailSent: boolean
+      message: string
+    }>('/api/academy/launch-interest', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminGetAcademyOverview() {
+    return requestJson<{
+      categories: Array<{
+        id: number
+        slug: string
+        name: string
+        description: string
+        icon_name: string
+        sort_order: number
+        is_visible: number
+      }>
+      courses: Array<{
+        id: number
+        category_id: number
+        category_name: string
+        category_slug: string
+        slug: string
+        title: string
+        short_description: string
+        skill_level: string
+        intended_audience: string
+        learningTopics: string[]
+        deliveryModes: string[]
+        syllabus_note: string
+        status: 'coming_soon' | 'draft' | 'archived'
+        is_visible: number
+        sort_order: number
+      }>
+      announcements: Array<{
+        id: number
+        title: string
+        body: string
+        badge_label: string
+        is_published: number
+        published_at: string | null
+      }>
+      launchInterest: AcademyLaunchInterestRow[]
+      interestSummary: { total: number; new_count: number }
+    }>('/api/admin/academy/overview')
+  },
+
+  adminCreateAcademyCourse(payload: {
+    categoryId: number
+    slug: string
+    title: string
+    shortDescription: string
+    skillLevel: string
+    intendedAudience: string
+    learningTopics: string[]
+    deliveryModes: Array<'self_paced' | 'instructor_paced'>
+    syllabusNote?: string
+    status: 'coming_soon' | 'draft' | 'archived'
+    isVisible: boolean
+    sortOrder: number
+  }) {
+    return requestJson<{ course: Record<string, unknown> }>('/api/admin/academy/courses', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminUpdateAcademyCourse(
+    id: number,
+    payload: {
+      categoryId: number
+      slug: string
+      title: string
+      shortDescription: string
+      skillLevel: string
+      intendedAudience: string
+      learningTopics: string[]
+      deliveryModes: Array<'self_paced' | 'instructor_paced'>
+      syllabusNote?: string
+      status: 'coming_soon' | 'draft' | 'archived'
+      isVisible: boolean
+      sortOrder: number
+    },
+  ) {
+    return requestJson<{ course: Record<string, unknown> }>(`/api/admin/academy/courses/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminDeleteAcademyCourse(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/academy/courses/${id}`, { method: 'DELETE' })
+  },
+
+  adminUpdateAcademyCategory(
+    id: number,
+    payload: {
+      slug: string
+      name: string
+      description: string
+      iconName: string
+      sortOrder: number
+      isVisible: boolean
+    },
+  ) {
+    return requestJson<{ category: Record<string, unknown> }>(`/api/admin/academy/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminCreateAcademyAnnouncement(payload: {
+    title: string
+    body: string
+    badgeLabel: string
+    isPublished: boolean
+  }) {
+    return requestJson<{ announcement: Record<string, unknown> }>('/api/admin/academy/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminUpdateAcademyAnnouncement(
+    id: number,
+    payload: {
+      title: string
+      body: string
+      badgeLabel: string
+      isPublished: boolean
+    },
+  ) {
+    return requestJson<{ announcement: Record<string, unknown> }>(`/api/admin/academy/announcements/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  adminDeleteAcademyAnnouncement(id: number) {
+    return requestJson<{ ok: boolean }>(`/api/admin/academy/announcements/${id}`, { method: 'DELETE' })
+  },
+
+  adminUpdateAcademyLaunchInterestStatus(id: number, status: 'new' | 'reviewed' | 'archived') {
+    return requestJson<{ item: AcademyLaunchInterestRow }>(`/api/admin/academy/launch-interest/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  },
+}
+
+export interface AcademyCategory {
+  id: number
+  slug: string
+  name: string
+  description: string
+  icon_name: string
+  sort_order: number
+}
+
+export interface AcademyCourse {
+  id: number
+  categoryId: number
+  categorySlug: string
+  categoryName: string
+  slug: string
+  title: string
+  shortDescription: string
+  skillLevel: string
+  intendedAudience: string
+  learningTopics: string[]
+  deliveryModes: string[]
+  syllabusNote: string
+  status: 'coming_soon'
+  sortOrder: number
+}
+
+export interface AcademyAnnouncement {
+  id: number
+  title: string
+  body: string
+  badge_label: string
+  published_at: string | null
+}
+
+export interface AcademyCatalogResponse {
+  preLaunch: boolean
+  categories: AcademyCategory[]
+  courses: AcademyCourse[]
+  announcements: AcademyAnnouncement[]
+}
+
+export interface AcademyLaunchInterestRow {
+  id: number
+  full_name: string
+  email: string
+  area_of_interest: string
+  learner_category: 'student' | 'professional' | 'organisation'
+  consent_launch_updates: number
+  reference_code: string
+  email_delivery_status: string
+  status: 'new' | 'reviewed' | 'archived'
+  created_at: string
 }
