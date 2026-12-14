@@ -674,6 +674,27 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
+export interface CmsSessionInfo {
+  id: number
+  rememberMe: boolean
+  expiresAt: string
+  lastActiveAt: string
+  idleTimeoutMs: number
+  idleRemainingMs: number
+}
+
+export interface ActiveSessionRecord {
+  id: number
+  rememberMe: boolean
+  expiresAt: string
+  lastActiveAt: string
+  idleTimeoutMs: number
+  userAgent: string
+  ipAddress: string
+  createdAt: string
+  isCurrent: boolean
+}
+
 export const cmsApi = {
   getPublicArticles(params?: { search?: string; category?: string; tag?: string; author?: string; limit?: number }) {
     const query = new URLSearchParams()
@@ -729,13 +750,35 @@ export const cmsApi = {
   },
 
   getMe() {
-    return requestJson<{ user: CmsUser | null }>('/api/auth/me')
+    return requestJson<{ user: CmsUser | null; session?: CmsSessionInfo | null }>('/api/auth/me')
   },
 
-  login(email: string, password: string) {
-    return requestJson<{ user: CmsUser }>('/api/auth/login', {
+  login(email: string, password: string, rememberMe = false) {
+    return requestJson<{ user: CmsUser; session?: CmsSessionInfo }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, rememberMe }),
+    })
+  },
+
+  heartbeat() {
+    return requestJson<{ ok: boolean; session: CmsSessionInfo }>('/api/auth/heartbeat', {
+      method: 'POST',
+    })
+  },
+
+  getSessions() {
+    return requestJson<{ sessions: ActiveSessionRecord[] }>('/api/auth/sessions')
+  },
+
+  revokeSession(id: number) {
+    return requestJson<{ ok: boolean; revokedCurrent: boolean }>(`/api/auth/sessions/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
+  logoutOtherSessions() {
+    return requestJson<{ ok: boolean; revokedCount: number }>('/api/auth/logout-others', {
+      method: 'POST',
     })
   },
 
