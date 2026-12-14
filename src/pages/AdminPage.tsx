@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
   Briefcase,
@@ -15,6 +16,7 @@ import {
   FolderPlus,
   GraduationCap,
   Image as ImageIcon,
+  Laptop,
   LogOut,
   Plus,
   Search,
@@ -22,6 +24,7 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
@@ -29,6 +32,7 @@ import RichTextEditor from '../components/cms/RichTextEditor'
 import {
   cmsApi,
   setUnauthorizedHandler,
+  type ActiveSessionRecord,
   type AnalyticsSummary,
   type ArticlePayload,
   type ArticleRevision,
@@ -37,6 +41,7 @@ import {
   type CmsAuthor,
   type CmsCategory,
   type CmsMediaItem,
+  type CmsSessionInfo,
   type CmsUser,
   type GalleryItem,
 } from '../lib/api'
@@ -145,12 +150,24 @@ export default function AdminPage() {
 
   const reducedMotion = Boolean(useReducedMotion())
   const [user, setUser] = useState<CmsUser | null>(null)
+  const [sessionInfo, setSessionInfo] = useState<CmsSessionInfo | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
 
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
   const [loginError, setLoginError] = useState('')
   const [loggingIn, setLoggingIn] = useState(false)
+
+  // Idle auto-logout & session management state
+  const [idleWarningSeconds, setIdleWarningSeconds] = useState<number | null>(null)
+  const [sessionsModalOpen, setSessionsModalOpen] = useState(false)
+  const [activeSessions, setActiveSessions] = useState<ActiveSessionRecord[]>([])
+  const [loadingSessions, setLoadingSessions] = useState(false)
+  const [sessionActionMsg, setSessionActionMsg] = useState('')
+  const lastActivityRef = useRef<number>(Date.now())
+  const lastHeartbeatRef = useRef<number>(Date.now())
+  const autoLoggingOutRef = useRef<boolean>(false)
 
   const [activeTab, setActiveTab] = useState<AdminTab>('articles')
   const [articles, setArticles] = useState<CmsArticle[]>([])
@@ -214,6 +231,9 @@ export default function AdminPage() {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setUser(null)
+      setSessionInfo(null)
+      setIdleWarningSeconds(null)
+      setSessionsModalOpen(false)
       setEditingId(null)
       setLoginError('Your session expired or was signed out. Sign in again to continue.')
     })
@@ -225,10 +245,14 @@ export default function AdminPage() {
       .getMe()
       .then((res) => {
         setUser(res.user)
+        setSessionInfo(res.session ?? null)
+        lastActivityRef.current = Date.now()
+        lastHeartbeatRef.current = Date.now()
         setCheckingAuth(false)
       })
       .catch(() => {
         setUser(null)
+        setSessionInfo(null)
         setCheckingAuth(false)
       })
   }, [])
@@ -241,9 +265,12 @@ export default function AdminPage() {
         .getMe()
         .then((res) => {
           setUser(res.user)
+          setSessionInfo(res.session ?? null)
         })
         .catch(() => {
           setUser(null)
+          setSessionInfo(null)
+          setIdleWarningSeconds(null)
           setEditingId(null)
           setLoginError('Your session expired or was signed out. Sign in again to continue.')
         })
@@ -256,6 +283,151 @@ export default function AdminPage() {
     }
   }, [user])
 
+  // Cross-tab logout & session sync
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel('zentaro_admin_auth')
+    channel.onmessage = (event) => {
+      if (event.data?.type === 'logout') {
+        setUser(null)
+        setSessionInfo(null)
+        setIdleWarningSeconds(null)
+        setSessionsModalOpen(false)
+        setEditingId(null)
+        setLoginError(event.data?.reason || 'Signed out from another tab.')
+      }
+    }
+    return () => channel.close()
+  }, [])
+
+  const performAutoLogout = useCallback(async (reason: string) => {
+    if (autoLoggingOutRef.current) return
+    autoLoggingOutRef.current = true
+    await cmsApi.logout().catch(() => {})
+    setUser(null)
+    setSessionInfo(null)
+    setIdleWarningSeconds(null)
+    setSessionsModalOpen(false)
+    setEditingId(null)
+    setLoginError(reason)
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('zentaro_admin_auth')
+      ch.postMessage({ type: 'logout', reason })
+      ch.close()
+    }
+    autoLoggingOutRef.current = false
+  }, [])
+
+  // Idle auto-logout monitor + 2-minute warning + server heartbeat sync
+  useEffect(() => {
+    if (!user) return
+    const idleLimitMs = sessionInfo?.idleTimeoutMs ?? (rememberMe ? 12 * 60 * 60 * 1000 : 30 * 60 * 1000)
+    const warningWindowMs = Math.min(2 * 60 * 1000, Math.floor(idleLimitMs * 0.25))
+
+    const recordUserActivity = () => {
+      const now = Date.now()
+      // Once the warning modal/banner is active, require explicit "Stay signed in" click
+      if (now - lastActivityRef.current > idleLimitMs - warningWindowMs) return
+      if (now - lastActivityRef.current < 4000) return
+      lastActivityRef.current = now
+      if (now - lastHeartbeatRef.current >= 120_000) {
+        lastHeartbeatRef.current = now
+        cmsApi
+          .heartbeat()
+          .then((res) => setSessionInfo(res.session))
+          .catch(() => {})
+      }
+    }
+
+    const events: Array<keyof WindowEventMap> = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click']
+    for (const evt of events) {
+      window.addEventListener(evt, recordUserActivity, { passive: true })
+    }
+
+    const timer = window.setInterval(() => {
+      const now = Date.now()
+      const elapsed = now - lastActivityRef.current
+      const remainingMs = idleLimitMs - elapsed
+      if (remainingMs <= 0) {
+        window.clearInterval(timer)
+        void performAutoLogout('You were automatically signed out due to inactivity.')
+        return
+      }
+      if (remainingMs <= warningWindowMs) {
+        setIdleWarningSeconds(Math.ceil(remainingMs / 1000))
+      } else {
+        setIdleWarningSeconds((prev) => (prev !== null ? null : prev))
+      }
+    }, 1000)
+
+    return () => {
+      window.clearInterval(timer)
+      for (const evt of events) {
+        window.removeEventListener(evt, recordUserActivity)
+      }
+    }
+  }, [user, sessionInfo?.idleTimeoutMs, rememberMe, performAutoLogout])
+
+  const handleStaySignedIn = async () => {
+    lastActivityRef.current = Date.now()
+    lastHeartbeatRef.current = Date.now()
+    setIdleWarningSeconds(null)
+    try {
+      const res = await cmsApi.heartbeat()
+      setSessionInfo(res.session)
+    } catch {
+      void performAutoLogout('Your session expired. Sign in again to continue.')
+    }
+  }
+
+  const loadActiveSessions = async () => {
+    setLoadingSessions(true)
+    setSessionActionMsg('')
+    try {
+      const res = await cmsApi.getSessions()
+      setActiveSessions(res.sessions)
+    } catch (err) {
+      setSessionActionMsg(err instanceof Error ? err.message : 'Unable to load active sessions.')
+    } finally {
+      setLoadingSessions(false)
+    }
+  }
+
+  const handleOpenSessions = () => {
+    setSessionsModalOpen(true)
+    void loadActiveSessions()
+  }
+
+  const handleRevokeSession = async (id: number, isCurrent: boolean) => {
+    setSessionActionMsg('')
+    try {
+      const res = await cmsApi.revokeSession(id)
+      if (res.revokedCurrent || isCurrent) {
+        await performAutoLogout('Current session was revoked.')
+        return
+      }
+      setActiveSessions((prev) => prev.filter((s) => s.id !== id))
+      setSessionActionMsg('Session revoked.')
+    } catch (err) {
+      setSessionActionMsg(err instanceof Error ? err.message : 'Failed to revoke session.')
+    }
+  }
+
+  const handleLogoutOtherSessions = async () => {
+    setSessionActionMsg('')
+    try {
+      const res = await cmsApi.logoutOtherSessions()
+      await loadActiveSessions()
+      setSessionActionMsg(
+        res.revokedCount > 0
+          ? `Signed out ${res.revokedCount} other active session(s).`
+          : 'No other active sessions found.',
+      )
+    } catch (err) {
+      setSessionActionMsg(err instanceof Error ? err.message : 'Unable to sign out other sessions.')
+    }
+  }
+
   useEffect(() => {
     if (user) {
       loadWorkspace()
@@ -267,8 +439,12 @@ export default function AdminPage() {
     setLoggingIn(true)
     setLoginError('')
     try {
-      const res = await cmsApi.login(loginEmail, loginPassword)
+      const res = await cmsApi.login(loginEmail, loginPassword, rememberMe)
+      lastActivityRef.current = Date.now()
+      lastHeartbeatRef.current = Date.now()
+      setIdleWarningSeconds(null)
       setUser(res.user)
+      setSessionInfo(res.session ?? null)
       setLoginPassword('')
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'Authentication failed')
@@ -280,7 +456,15 @@ export default function AdminPage() {
   const handleLogout = async () => {
     await cmsApi.logout().catch(() => {})
     setUser(null)
+    setSessionInfo(null)
+    setIdleWarningSeconds(null)
+    setSessionsModalOpen(false)
     setEditingId(null)
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('zentaro_admin_auth')
+      ch.postMessage({ type: 'logout', reason: 'Signed out.' })
+      ch.close()
+    }
   }
 
   const openNewArticle = () => {
@@ -542,6 +726,22 @@ export default function AdminPage() {
                 />
               </label>
 
+              <label className="admin-remember-row">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                />
+                <span>
+                  <strong>Remember me on this device (7 days)</strong>
+                  <small>
+                    {rememberMe
+                      ? 'Persistent sign-in for up to 7 days with a 12-hour inactivity timeout.'
+                      : 'Session cookie only: clears when the browser closes or after 30 minutes of inactivity.'}
+                  </small>
+                </span>
+              </label>
+
               {loginError && <p className="admin-error">{loginError}</p>}
 
               <button type="submit" className="ent-pill-primary" disabled={loggingIn}>
@@ -553,20 +753,130 @@ export default function AdminPage() {
 
         {!checkingAuth && user && (
           <div className="ent-container admin-workspace">
+            {idleWarningSeconds !== null && (
+              <div className="admin-idle-banner" role="alertdialog" aria-live="assertive" aria-label="Inactivity auto-logout warning">
+                <div className="admin-idle-banner-copy">
+                  <AlertTriangle size={18} aria-hidden="true" />
+                  <div>
+                    <strong>Inactivity auto-logout in {Math.floor(idleWarningSeconds / 60)}:{String(idleWarningSeconds % 60).padStart(2, '0')}</strong>
+                    <span>Move or click Stay signed in to keep your editorial session active.</span>
+                  </div>
+                </div>
+                <div className="admin-idle-banner-actions">
+                  <button
+                    type="button"
+                    className="ent-pill-primary"
+                    data-tooltip="Extend your active session"
+                    onClick={handleStaySignedIn}
+                  >
+                    Stay signed in
+                  </button>
+                  <button
+                    type="button"
+                    className="ent-pill-outline-dark"
+                    data-tooltip="Sign out immediately"
+                    onClick={handleLogout}
+                  >
+                    Sign out now
+                  </button>
+                </div>
+              </div>
+            )}
+
             <header className="admin-header">
               <div>
-                <span className="mono-badge">CMS STUDIO · {user.email}</span>
+                <span className="mono-badge">
+                  CMS STUDIO · {user.email} ·{' '}
+                  {sessionInfo?.rememberMe ? 'REMEMBERED (7D / 12H IDLE)' : 'SESSION (30M IDLE)'}
+                </span>
                 <h1>Insights Content Management</h1>
               </div>
               <div className="admin-header-actions">
-                <Link className="ent-pill-outline-dark" to="/insights">
-                  <Eye size={15} /> View Insights
+                <button
+                  type="button"
+                  className="ent-pill-outline-dark"
+                  data-tooltip="View and manage active sign-in sessions"
+                  onClick={handleOpenSessions}
+                >
+                  <Laptop size={15} aria-hidden="true" /> Sessions
+                </button>
+                <Link
+                  className="ent-pill-outline-dark"
+                  to="/insights"
+                  data-tooltip="Open public Insights page"
+                >
+                  <Eye size={15} aria-hidden="true" /> View Insights
                 </Link>
-                <button type="button" className="ent-pill-outline-dark" onClick={handleLogout}>
-                  <LogOut size={15} /> Sign Out
+                <button
+                  type="button"
+                  className="ent-pill-outline-dark"
+                  data-tooltip="End current session and sign out"
+                  onClick={handleLogout}
+                >
+                  <LogOut size={15} aria-hidden="true" /> Sign Out
                 </button>
               </div>
             </header>
+
+            {sessionsModalOpen && (
+              <div className="admin-sessions-drawer" role="region" aria-label="Active Admin Sessions">
+                <div className="admin-sessions-head">
+                  <div>
+                    <h2>Active Sign-In Sessions</h2>
+                    <p>Review devices signed into your Zentaro Studio account and revoke any session you do not recognise.</p>
+                  </div>
+                  <div className="admin-sessions-head-actions">
+                    <button
+                      type="button"
+                      className="ent-pill-outline-dark"
+                      data-tooltip="Sign out all other devices except this browser"
+                      onClick={handleLogoutOtherSessions}
+                    >
+                      Sign out other sessions
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-icon-close"
+                      aria-label="Close active sessions panel"
+                      onClick={() => setSessionsModalOpen(false)}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                {sessionActionMsg && <p className="admin-session-msg">{sessionActionMsg}</p>}
+                {loadingSessions ? (
+                  <p className="admin-session-loading">Loading active sessions...</p>
+                ) : (
+                  <ul className="admin-sessions-list">
+                    {activeSessions.map((sess) => (
+                      <li key={sess.id} className={sess.isCurrent ? 'admin-session-item is-current' : 'admin-session-item'}>
+                        <div className="admin-session-meta">
+                          <div className="admin-session-title">
+                            <strong>{sess.userAgent ? sess.userAgent.slice(0, 72) : 'Web browser session'}</strong>
+                            {sess.isCurrent && <span className="admin-session-badge current">Current</span>}
+                            <span className="admin-session-badge">
+                              {sess.rememberMe ? 'Remember Me (7d)' : 'Standard (30m idle)'}
+                            </span>
+                          </div>
+                          <small>
+                            IP: {sess.ipAddress || 'local'} · Last active: {sess.lastActiveAt} · Expires: {sess.expiresAt.slice(0, 16).replace('T', ' ')}
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          className="ent-pill-outline-dark"
+                          data-tooltip={sess.isCurrent ? 'Revoke current session and sign out' : 'Revoke this session'}
+                          onClick={() => handleRevokeSession(sess.id, sess.isCurrent)}
+                        >
+                          {sess.isCurrent ? 'Sign out' : 'Revoke'}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             <div className="admin-tabs" role="tablist">
               {(
