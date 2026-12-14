@@ -1993,4 +1993,362 @@ router.delete('/cookie-inventory/:id', requireRole('admin'), (req: AuthedRequest
   res.json({ ok: true })
 })
 
+// ── Zentaro Academy Pre-Launch CMS ───────────────────────────────────────────
+
+const academyCategorySchema = z.object({
+  slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9-]+$/),
+  name: z.string().trim().min(2).max(140),
+  description: z.string().trim().max(400).optional().default(''),
+  iconName: z.string().trim().max(60).optional().default('BookOpen'),
+  sortOrder: z.number().int().min(0).max(9999).optional().default(100),
+  isVisible: z.boolean().optional().default(true),
+})
+
+const academyCourseSchema = z.object({
+  categoryId: z.number().int().positive(),
+  slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/),
+  title: z.string().trim().min(2).max(180),
+  shortDescription: z.string().trim().min(10).max(500),
+  skillLevel: z.string().trim().min(2).max(60).optional().default('Foundational'),
+  intendedAudience: z.string().trim().max(220).optional().default(''),
+  learningTopics: z.array(z.string().trim().min(1).max(100)).max(10).optional().default([]),
+  deliveryModes: z.array(z.enum(['self_paced', 'instructor_paced'])).min(1).optional().default(['self_paced', 'instructor_paced']),
+  syllabusNote: z.string().trim().max(400).optional().default('Planned programme. Full syllabus, instructor details, and schedule will be published closer to launch.'),
+  status: z.enum(['coming_soon', 'draft', 'archived']).optional().default('coming_soon'),
+  isVisible: z.boolean().optional().default(true),
+  sortOrder: z.number().int().min(0).max(9999).optional().default(100),
+})
+
+const academyAnnouncementSchema = z.object({
+  title: z.string().trim().min(3).max(180),
+  body: z.string().trim().min(5).max(800),
+  badgeLabel: z.string().trim().min(2).max(60).optional().default('Pre-Launch Update'),
+  isPublished: z.boolean().optional().default(true),
+})
+
+router.get('/academy/overview', (req: AuthedRequest, res) => {
+  const categories = db
+    .prepare('SELECT * FROM academy_categories ORDER BY sort_order ASC, id ASC')
+    .all()
+  const coursesRaw = db
+    .prepare(
+      `SELECT c.*, cat.name as category_name, cat.slug as category_slug
+       FROM academy_courses c
+       JOIN academy_categories cat ON cat.id = c.category_id
+       ORDER BY cat.sort_order ASC, c.sort_order ASC, c.id ASC`,
+    )
+    .all() as Array<Record<string, unknown>>
+
+  const courses = coursesRaw.map((c) => {
+    let learningTopics: string[] = []
+    let deliveryModes: string[] = ['self_paced', 'instructor_paced']
+    try {
+      const parsed = JSON.parse(String(c.learning_topics_json || '[]'))
+      if (Array.isArray(parsed)) learningTopics = parsed.map(String)
+    } catch {
+      learningTopics = []
+    }
+    try {
+      const parsed = JSON.parse(String(c.delivery_modes_json || '[]'))
+      if (Array.isArray(parsed) && parsed.length > 0) deliveryModes = parsed.map(String)
+    } catch {
+      deliveryModes = ['self_paced', 'instructor_paced']
+    }
+    return {
+      ...c,
+      learningTopics,
+      deliveryModes,
+    }
+  })
+
+  const announcements = db
+    .prepare('SELECT * FROM academy_announcements ORDER BY COALESCE(published_at, created_at) DESC, id DESC')
+    .all()
+
+  const launchInterest =
+    req.user?.role === 'admin'
+      ? db.prepare('SELECT * FROM academy_launch_interest ORDER BY created_at DESC, id DESC LIMIT 200').all()
+      : []
+
+  const interestSummary = db
+    .prepare(
+      `SELECT COUNT(*) as total,
+              SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) as new_count
+       FROM academy_launch_interest`,
+    )
+    .get()
+
+  res.json({
+    categories,
+    courses,
+    announcements,
+    launchInterest,
+    interestSummary,
+  })
+})
+
+router.post('/academy/categories', (req: AuthedRequest, res) => {
+  const parsed = academyCategorySchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid category data' })
+    return
+  }
+  const d = parsed.data
+  const result = db
+    .prepare(
+      `INSERT INTO academy_categories (slug, name, description, icon_name, sort_order, is_visible)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(d.slug, d.name, d.description, d.iconName, d.sortOrder, d.isVisible ? 1 : 0)
+
+  const id = Number(result.lastInsertRowid)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_category_create',
+    resourceType: 'academy_category',
+    resourceId: id,
+    details: d.name,
+  })
+  res.status(201).json({ category: db.prepare('SELECT * FROM academy_categories WHERE id = ?').get(id) })
+})
+
+router.put('/academy/categories/:id', (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid category ID' })
+    return
+  }
+  const parsed = academyCategorySchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid category data' })
+    return
+  }
+  const d = parsed.data
+  db.prepare(
+    `UPDATE academy_categories
+     SET slug = ?, name = ?, description = ?, icon_name = ?, sort_order = ?, is_visible = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(d.slug, d.name, d.description, d.iconName, d.sortOrder, d.isVisible ? 1 : 0, id)
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_category_update',
+    resourceType: 'academy_category',
+    resourceId: id,
+    details: d.name,
+  })
+  res.json({ category: db.prepare('SELECT * FROM academy_categories WHERE id = ?').get(id) })
+})
+
+router.post('/academy/courses', (req: AuthedRequest, res) => {
+  const parsed = academyCourseSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid course data' })
+    return
+  }
+  const d = parsed.data
+  const result = db
+    .prepare(
+      `INSERT INTO academy_courses (
+        category_id, slug, title, short_description, skill_level, intended_audience,
+        learning_topics_json, delivery_modes_json, syllabus_note, status, is_visible, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      d.categoryId,
+      d.slug,
+      d.title,
+      d.shortDescription,
+      d.skillLevel,
+      d.intendedAudience,
+      JSON.stringify(d.learningTopics),
+      JSON.stringify(d.deliveryModes),
+      d.syllabusNote,
+      d.status,
+      d.isVisible ? 1 : 0,
+      d.sortOrder,
+    )
+
+  const id = Number(result.lastInsertRowid)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_course_create',
+    resourceType: 'academy_course',
+    resourceId: id,
+    details: `${d.title} (${d.status})`,
+  })
+  res.status(201).json({ course: db.prepare('SELECT * FROM academy_courses WHERE id = ?').get(id) })
+})
+
+router.put('/academy/courses/:id', (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid course ID' })
+    return
+  }
+  const parsed = academyCourseSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid course data' })
+    return
+  }
+  const d = parsed.data
+  db.prepare(
+    `UPDATE academy_courses
+     SET category_id = ?, slug = ?, title = ?, short_description = ?, skill_level = ?, intended_audience = ?,
+         learning_topics_json = ?, delivery_modes_json = ?, syllabus_note = ?, status = ?, is_visible = ?, sort_order = ?,
+         updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(
+    d.categoryId,
+    d.slug,
+    d.title,
+    d.shortDescription,
+    d.skillLevel,
+    d.intendedAudience,
+    JSON.stringify(d.learningTopics),
+    JSON.stringify(d.deliveryModes),
+    d.syllabusNote,
+    d.status,
+    d.isVisible ? 1 : 0,
+    d.sortOrder,
+    id,
+  )
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_course_update',
+    resourceType: 'academy_course',
+    resourceId: id,
+    details: `${d.title} (${d.status})`,
+  })
+  res.json({ course: db.prepare('SELECT * FROM academy_courses WHERE id = ?').get(id) })
+})
+
+router.delete('/academy/courses/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid course ID' })
+    return
+  }
+  const existing = db.prepare('SELECT id, title FROM academy_courses WHERE id = ?').get(id) as
+    | { id: number; title: string }
+    | undefined
+  if (!existing) {
+    res.status(404).json({ error: 'Course not found' })
+    return
+  }
+  db.prepare('DELETE FROM academy_courses WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_course_delete',
+    resourceType: 'academy_course',
+    resourceId: id,
+    details: existing.title,
+  })
+  res.json({ ok: true })
+})
+
+router.post('/academy/announcements', (req: AuthedRequest, res) => {
+  const parsed = academyAnnouncementSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid announcement data' })
+    return
+  }
+  const d = parsed.data
+  const result = db
+    .prepare(
+      `INSERT INTO academy_announcements (title, body, badge_label, is_published, published_at)
+       VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END)`,
+    )
+    .run(d.title, d.body, d.badgeLabel, d.isPublished ? 1 : 0, d.isPublished ? 1 : 0)
+
+  const id = Number(result.lastInsertRowid)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_announcement_create',
+    resourceType: 'academy_announcement',
+    resourceId: id,
+    details: d.title,
+  })
+  res.status(201).json({ announcement: db.prepare('SELECT * FROM academy_announcements WHERE id = ?').get(id) })
+})
+
+router.put('/academy/announcements/:id', (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid announcement ID' })
+    return
+  }
+  const parsed = academyAnnouncementSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid announcement data' })
+    return
+  }
+  const d = parsed.data
+  db.prepare(
+    `UPDATE academy_announcements
+     SET title = ?, body = ?, badge_label = ?, is_published = ?,
+         published_at = CASE WHEN ? = 1 AND published_at IS NULL THEN datetime('now') ELSE published_at END,
+         updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(d.title, d.body, d.badgeLabel, d.isPublished ? 1 : 0, d.isPublished ? 1 : 0, id)
+
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_announcement_update',
+    resourceType: 'academy_announcement',
+    resourceId: id,
+    details: d.title,
+  })
+  res.json({ announcement: db.prepare('SELECT * FROM academy_announcements WHERE id = ?').get(id) })
+})
+
+router.delete('/academy/announcements/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid announcement ID' })
+    return
+  }
+  db.prepare('DELETE FROM academy_announcements WHERE id = ?').run(id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_announcement_delete',
+    resourceType: 'academy_announcement',
+    resourceId: id,
+    details: `Announcement #${id}`,
+  })
+  res.json({ ok: true })
+})
+
+router.patch('/academy/launch-interest/:id', requireRole('admin'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid launch-interest ID' })
+    return
+  }
+  const parsed = z.object({ status: z.enum(['new', 'reviewed', 'archived']) }).safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid status' })
+    return
+  }
+  db.prepare('UPDATE academy_launch_interest SET status = ? WHERE id = ?').run(parsed.data.status, id)
+  recordAdminAudit({
+    userId: req.user?.id,
+    userEmail: req.user?.email,
+    action: 'academy_launch_interest_status',
+    resourceType: 'academy_launch_interest',
+    resourceId: id,
+    details: parsed.data.status,
+  })
+  res.json({ item: db.prepare('SELECT * FROM academy_launch_interest WHERE id = ?').get(id) })
+})
+
 export default router
