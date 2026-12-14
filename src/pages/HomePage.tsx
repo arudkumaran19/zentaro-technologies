@@ -9,8 +9,6 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
-  Fingerprint,
-  Globe2,
   Handshake,
   Landmark,
   Layers,
@@ -21,7 +19,6 @@ import {
   Play,
   RefreshCw,
   Rocket,
-  ShieldCheck,
   TrendingUp,
 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
@@ -155,7 +152,7 @@ function LeadershipCard({
     <article ref={cardRef} className="ent-leader-card">
       <svg
         aria-hidden="true"
-        className="ent-leader-svg-card"
+        className="ent-leader-svg-surface"
         viewBox={`0 0 ${cardSize.w} ${cardSize.h}`}
         preserveAspectRatio="none"
       >
@@ -931,7 +928,6 @@ export default function HomePage({
                 >
                   {ui.industriesSection.cta} <ArrowRight size={15} aria-hidden="true" />
                 </button>
-                <p className="ent-footnote">{ui.industriesSection.imageCaption}</p>
               </div>
 
               <div className="ent-industries-accordion gsap-reveal-group">
@@ -1061,10 +1057,8 @@ export default function HomePage({
                 transition={{ duration: 0.2, ease: EASE_UI }}
               >
                   <div className="ent-split-left">
-                    <div className="ent-split-kicker mono-text">
-                      {currentService.n} · {currentService.title}
-                    </div>
-                    <h3>{currentService.line}</h3>
+                    <h3>{currentService.title}</h3>
+                    <p className="ent-split-lead">{currentService.line}</p>
                     <p className="ent-split-desc">{currentService.detail}</p>
 
                     <ul className="ent-split-list">
@@ -1235,8 +1229,9 @@ export default function HomePage({
                 <div className="ent-commitments-grid">
                   {whyChooseZentaro.map((item, idx) => (
                     <article className="ent-commitment-cell" key={item.title}>
-                      <span className="ent-commitment-index mono-text">0{idx + 1}</span>
-                      <h4>{item.title}</h4>
+                      <h4>
+                        <span className="ent-commitment-index mono-text">0{idx + 1}</span> {item.title}
+                      </h4>
                       <p>{item.desc}</p>
                     </article>
                   ))}
@@ -1288,21 +1283,6 @@ export default function HomePage({
                   ))}
                 </div>
 
-                <div className="ent-commitments gsap-reveal-group">
-                  <div>
-                    <ShieldCheck size={18} aria-hidden="true" />
-                    <span>{ui.approachSection.commitments[0]}</span>
-                  </div>
-                  <div>
-                    <Fingerprint size={18} aria-hidden="true" />
-                    <span>{ui.approachSection.commitments[1]}</span>
-                  </div>
-                  <div>
-                    <Globe2 size={18} aria-hidden="true" />
-                    <span>{ui.approachSection.commitments[2]}</span>
-                  </div>
-                </div>
-
                 <a
                   className="ent-pill-primary"
                   href="#contact"
@@ -1331,16 +1311,11 @@ export default function HomePage({
                   </div>
                   <figcaption
                     className="ent-approach-caption mono-text"
-                    aria-label={ui.approachSection.photoCaption}
+                    aria-label={ui.approachSection.photoCaption.replace(/\s*·\s*/g, ', ')}
                   >
-                    {ui.approachSection.photoCaption.split(' · ').map((stage, idx, arr) => (
+                    {ui.approachSection.photoCaption.split(' · ').map((stage) => (
                       <span key={stage} className="ent-approach-stage">
-                        <span>{stage}</span>
-                        {idx < arr.length - 1 && (
-                          <span className="ent-approach-sep" aria-hidden="true">
-                            ·
-                          </span>
-                        )}
+                        {stage}
                       </span>
                     ))}
                   </figcaption>
