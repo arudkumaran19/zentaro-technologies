@@ -277,7 +277,7 @@ function renderBrandedShell(options: {
 }
 
 async function dispatchSubmissionAndAck(params: {
-  submissionType: 'enquiry' | 'career_application' | 'collaboration'
+  submissionType: 'enquiry' | 'career_application' | 'collaboration' | 'academy_launch_interest'
   submissionId: number
   companyEmail: EmailMessage
   ackEmail: EmailMessage
@@ -649,6 +649,93 @@ export async function sendCollaborationEmails(params: {
     },
     ackEmail: {
       to: params.businessEmail,
+      subject: ackSubject,
+      html: ackHtml,
+      text: ackText,
+    },
+  })
+}
+
+export async function sendAcademyLaunchInterestEmails(params: {
+  interestId: number
+  referenceCode: string
+  fullName: string
+  email: string
+  areaOfInterest: string
+  learnerCategory: 'student' | 'professional' | 'organisation'
+  consentLaunchUpdates: boolean
+  sourcePage: string
+  submittedAt: string
+}): Promise<MailDispatchResult> {
+  const categoryLabel =
+    params.learnerCategory === 'student'
+      ? 'Student'
+      : params.learnerCategory === 'professional'
+        ? 'Professional'
+        : 'Organisation'
+
+  const companySubject = `[Zentaro Academy] Launch Interest: ${params.areaOfInterest} (${params.referenceCode})`
+  const rows = [
+    { label: 'Reference', value: params.referenceCode },
+    { label: 'Full Name', value: params.fullName },
+    { label: 'Email', value: params.email },
+    { label: 'Area of Interest', value: params.areaOfInterest },
+    { label: 'Learner Category', value: categoryLabel },
+    { label: 'Launch Consent', value: params.consentLaunchUpdates ? 'Confirmed' : 'Not granted' },
+    { label: 'Source Page', value: params.sourcePage },
+    { label: 'Submitted At (UTC)', value: params.submittedAt },
+  ]
+
+  const companyHtml = renderBrandedShell({
+    eyebrow: 'Zentaro Academy · Pre-Launch Interest',
+    title: params.areaOfInterest,
+    intro: `${params.fullName} (${categoryLabel}) registered interest for Zentaro Academy launch updates via ${serverConfig.canonicalDomain}.`,
+    rows,
+    footerNote: 'Zentaro Technologies Internal Notification · Manage Academy launch-interest records in the protected CMS.',
+  })
+
+  const companyText = [
+    `Zentaro Academy - Launch Interest (${params.referenceCode})`,
+    ...rows.map((r) => `${r.label}: ${r.value}`),
+  ].join('\n')
+
+  const ackSubject = `Zentaro Academy Launch Updates Confirmed (${params.referenceCode}) | Zentaro Technologies`
+  const ackHtml = renderBrandedShell({
+    eyebrow: 'Zentaro Academy · Coming Soon',
+    title: 'You are on the launch update list',
+    intro: `Hello ${params.fullName}, thank you for your interest in Zentaro Academy (${params.areaOfInterest}). Zentaro Academy is currently in its pre-launch stage, and registering interest does not enrol you in any course or create a paid commitment. We will notify you when official syllabuses and launch dates are published.`,
+    rows: [
+      { label: 'Reference Code', value: params.referenceCode },
+      { label: 'Area of Interest', value: params.areaOfInterest },
+      { label: 'Learner Category', value: categoryLabel },
+      { label: 'Submitted At (UTC)', value: params.submittedAt },
+    ],
+    footerNote: `Zentaro Technologies · ${serverConfig.canonicalDomain}/academy`,
+  })
+
+  const ackText = [
+    `Hello ${params.fullName},`,
+    '',
+    `Thank you for registering for Zentaro Academy launch updates (${params.areaOfInterest}).`,
+    'Zentaro Academy is currently Coming Soon. This confirmation is for launch updates only and does not constitute course enrolment.',
+    `Reference Code: ${params.referenceCode}`,
+    `Submitted At (UTC): ${params.submittedAt}`,
+    '',
+    `${serverConfig.canonicalDomain}/academy`,
+  ].join('\n')
+
+  return dispatchSubmissionAndAck({
+    submissionType: 'academy_launch_interest',
+    submissionId: params.interestId,
+    companyEmail: {
+      to: serverConfig.companyInboxEmail,
+      replyTo: params.email,
+      subject: companySubject,
+      html: companyHtml,
+      text: companyText,
+    },
+    ackEmail: {
+      to: params.email,
       subject: ackSubject,
       html: ackHtml,
       text: ackText,
