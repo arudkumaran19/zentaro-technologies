@@ -798,12 +798,28 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           '@id': `${canonicalUrl}#article`,
           headline: article.seo_title || article.title,
           description: article.seo_description || article.excerpt,
+          inLanguage: locale,
+          isAccessibleForFree: true,
           mainEntityOfPage: canonicalUrl,
           isPartOf: { '@id': webId },
           image: [img],
           ...(article.category_name ? { articleSection: article.category_name } : {}),
-          ...(article.word_count > 0 ? { wordCount: article.word_count } : {}),
-          ...(kwList.length > 0 ? { keywords: kwList.join(', ') } : {}),
+          ...(article.word_count > 0
+            ? {
+                wordCount: article.word_count,
+                timeRequired: `PT${Math.max(1, Math.round(article.word_count / 200))}M`,
+              }
+            : {}),
+          ...(kwList.length > 0
+            ? {
+                keywords: kwList.join(', '),
+                about: kwList.slice(0, 4).map((name) => ({ '@type': 'Thing', name })),
+              }
+            : {}),
+          speakable: {
+            '@type': 'SpeakableSpecification',
+            cssSelector: ['h1', '.article-lead', 'blockquote'],
+          },
           ...(article.published_at ? { datePublished: article.published_at } : {}),
           ...(article.updated_at ? { dateModified: article.updated_at } : {}),
           author: {
