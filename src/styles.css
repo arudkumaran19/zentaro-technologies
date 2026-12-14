@@ -11960,3 +11960,91 @@ blockquote {
     gap: 12px;
   }
 }
+
+/* Accessible Global Tooltip Layer */
+.zentaro-tooltip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #202b40;
+  color: #faf9f6;
+  border: 1px solid rgba(200, 206, 216, 0.22);
+  box-shadow: 0 10px 24px -6px rgba(10, 17, 36, 0.28), 0 2px 6px rgba(10, 17, 36, 0.14);
+  font-family: var(--font-sans, 'Instrument Sans', system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  text-align: center;
+  word-break: break-word;
+  transition: opacity 140ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.2, 0, 0, 1);
+  transform: translateY(0);
+}
+
+.zentaro-tooltip[data-placement='top'] {
+  animation: zentaroTooltipInTop 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.zentaro-tooltip[data-placement='bottom'] {
+  animation: zentaroTooltipInBottom 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.zentaro-tooltip-text {
+  position: relative;
+  z-index: 1;
+  display: block;
+}
+
+.zentaro-tooltip-arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #202b40;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.zentaro-tooltip[data-placement='top'] .zentaro-tooltip-arrow {
+  bottom: -4.5px;
+  border-right: 1px solid rgba(200, 206, 216, 0.22);
+  border-bottom: 1px solid rgba(200, 206, 216, 0.22);
+}
+
+.zentaro-tooltip[data-placement='bottom'] .zentaro-tooltip-arrow {
+  top: -4.5px;
+  border-left: 1px solid rgba(200, 206, 216, 0.22);
+  border-top: 1px solid rgba(200, 206, 216, 0.22);
+}
+
+@keyframes zentaroTooltipInTop {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zentaroTooltipInBottom {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zentaro-tooltip,
+  .zentaro-tooltip[data-placement='top'],
+  .zentaro-tooltip[data-placement='bottom'] {
+    animation: none;
+    transition: none;
+  }
+}
