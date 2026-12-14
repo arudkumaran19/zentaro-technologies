@@ -30,6 +30,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TEXT NOT NULL,
   last_active_at TEXT NOT NULL DEFAULT (datetime('now')),
+  remember_me INTEGER NOT NULL DEFAULT 0,
+  idle_timeout_ms INTEGER NOT NULL DEFAULT 1800000,
+  user_agent TEXT NOT NULL DEFAULT '',
+  ip_address TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -544,6 +548,10 @@ for (const alterSql of [
   `ALTER TABLE analytics_events ADD COLUMN is_rage_click INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE analytics_events ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'`,
   `ALTER TABLE sessions ADD COLUMN last_active_at TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE sessions ADD COLUMN remember_me INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE sessions ADD COLUMN idle_timeout_ms INTEGER NOT NULL DEFAULT 1800000`,
+  `ALTER TABLE sessions ADD COLUMN user_agent TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE sessions ADD COLUMN ip_address TEXT NOT NULL DEFAULT ''`,
 ]) {
   try {
     db.exec(alterSql)
