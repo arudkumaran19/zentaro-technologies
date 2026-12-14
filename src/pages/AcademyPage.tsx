@@ -320,6 +320,7 @@ export default function AcademyPage() {
                 <button
                   type="button"
                   className="ent-pill-primary"
+                  data-tooltip="Register to be notified when Academy programmes launch"
                   onClick={() => scrollToSection(launchFormRef.current)}
                 >
                   <span>{acUi?.ctaUpdates ?? 'Get Launch Updates'}</span>
@@ -328,6 +329,7 @@ export default function AcademyPage() {
                 <button
                   type="button"
                   className="ent-pill-outline-dark"
+                  data-tooltip="Jump to the planned course catalogue"
                   onClick={() => scrollToSection(coursesRef.current)}
                 >
                   <span>{acUi?.ctaCourses ?? 'Explore Planned Courses'}</span>
@@ -383,6 +385,7 @@ export default function AcademyPage() {
                   role="tab"
                   aria-selected={activeCategory === 'all'}
                   className={`academy-tab-btn${activeCategory === 'all' ? ' is-active' : ''}`}
+                  data-tooltip={`Show all ${courses.length} planned Academy programmes`}
                   onClick={() => setActiveCategory('all')}
                 >
                   {activeCategory === 'all' && !reducedMotion && (
@@ -406,6 +409,7 @@ export default function AcademyPage() {
                       role="tab"
                       aria-selected={isActive}
                       className={`academy-tab-btn${isActive ? ' is-active' : ''}`}
+                      data-tooltip={`Filter courses by ${cat.name}`}
                       onClick={() => setActiveCategory(cat.slug)}
                     >
                       {isActive && !reducedMotion && (
