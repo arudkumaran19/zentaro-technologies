@@ -223,6 +223,7 @@ export default function ImpactPage() {
   const [stageHovered, setStageHovered] = useState(false)
   const [pillarsInView, setPillarsInView] = useState(false)
   const pillarsSectionRef = useRef<HTMLElement | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
   const activePillarRef = useRef(0)
   const wheelLockUntilRef = useRef(0)
 
@@ -263,25 +264,35 @@ export default function ImpactPage() {
     return () => window.clearInterval(timer)
   }, [reducedMotion, autoplayPaused, stageHovered, pillarsInView])
 
-  // Wheel-to-advance Coverflow while scrolling inside #impact-pillars on desktop
+  // Wheel-to-advance Coverflow only once the Coverflow stage is framed inside the viewport
   useEffect(() => {
     const el = pillarsSectionRef.current
     if (!el || isCompactViewport) return
 
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) < 14) return
+      const stageEl = stageRef.current
+      if (!stageEl) return
+
+      const stageRect = stageEl.getBoundingClientRect()
+      const vh = window.innerHeight
       const cur = activePillarRef.current
       const scrollingDown = e.deltaY > 0
       const scrollingUp = e.deltaY < 0
 
-      if (scrollingDown && cur < PILLARS.length - 1) {
+      // Ensure Coverflow stage is cleanly inside the viewport before capturing scroll
+      if (scrollingDown) {
+        const readyDown = stageRect.bottom <= vh - 10 || stageRect.top <= 84
+        if (!readyDown || cur >= PILLARS.length - 1) return
         e.preventDefault()
         e.stopPropagation()
         const now = Date.now()
         if (now < wheelLockUntilRef.current) return
         wheelLockUntilRef.current = now + 420
         setActivePillarIndex(cur + 1)
-      } else if (scrollingUp && cur > 0) {
+      } else if (scrollingUp) {
+        const readyUp = stageRect.top >= 68 || stageRect.bottom >= vh - 84
+        if (!readyUp || cur <= 0) return
         e.preventDefault()
         e.stopPropagation()
         const now = Date.now()
@@ -580,6 +591,7 @@ export default function ImpactPage() {
 
             <div
               className="impact-coverflow-stage"
+              ref={stageRef}
               role="region"
               aria-roledescription="carousel"
               aria-label="Four Planned Impact Pillars"
