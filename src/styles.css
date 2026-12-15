@@ -435,7 +435,7 @@ blockquote {
 .ent-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .ent-nav-trigger,
@@ -443,13 +443,13 @@ blockquote {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px clamp(10px, 1vw, 14px);
+  gap: 5px;
+  padding: 8px clamp(9px, 0.86vw, 13px);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   color: var(--text-on-dark);
-  font-size: clamp(13px, 0.95vw, 14px);
+  font-size: clamp(13px, 0.92vw, 14px);
   font-weight: 500;
   white-space: nowrap;
   transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
@@ -592,20 +592,28 @@ blockquote {
   place-items: center;
 }
 
-/* Mega-Menu & Language Panel Drawer (Midnight #0B1020 -> Deep Navy #111A32 -> Indigo #1B2142) */
+/* Mega-Menu & Language Panel Drawer (Liquid Glass Midnight -> Deep Navy -> Indigo) */
 .ent-megamenu {
   position: absolute;
   left: 0;
   right: 0;
   top: 100%;
-  background: linear-gradient(180deg, #0b1020 0%, #111a32 58%, #1b2142 100%);
-  border-top: 1px solid rgba(170, 179, 197, 0.12);
-  border-bottom: 1px solid rgba(184, 155, 114, 0.24);
-  box-shadow: 0 28px 64px rgba(5, 8, 18, 0.65);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(52, 87, 213, 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(11, 16, 32, 0.84) 0%, rgba(17, 26, 50, 0.88) 58%, rgba(27, 33, 66, 0.91) 100%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(184, 155, 114, 0.28);
+  border-radius: 0 0 18px 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 32px 72px -12px rgba(5, 8, 18, 0.68);
   z-index: 85;
   max-height: calc(100vh - 68px);
   max-height: calc(100dvh - 68px);
   overflow-y: auto;
+  will-change: transform, opacity, clip-path;
 }
 
 .ent-megamenu-inner {
@@ -12268,7 +12276,7 @@ blockquote {
    ZENTARO IMPACT (PRE-LAUNCH)
    ============================================================ */
 .impact-main {
-  padding-top: 72px;
+  width: 100%;
   overflow-x: clip;
 }
 
@@ -12278,14 +12286,60 @@ blockquote {
 }
 
 .impact-hero-section {
-  padding: 56px 0 68px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: calc(100svh - 64px);
+  padding-top: clamp(72px, 7vw, 104px);
+  padding-bottom: clamp(56px, 6vw, 88px);
 }
 
-.impact-hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 48px;
-  align-items: center;
+.impact-hero-backdrop {
+  position: absolute;
+  inset: -2px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.impact-hero-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center right;
+  display: block;
+}
+
+.impact-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      95deg,
+      rgba(250, 249, 246, 0.95) 0%,
+      rgba(250, 249, 246, 0.85) 45%,
+      rgba(250, 249, 246, 0.24) 76%,
+      rgba(20, 23, 41, 0.18) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(250, 249, 246, 0.28) 0%,
+      rgba(20, 23, 41, 0.08) 100%
+    );
+}
+
+.impact-hero-section .impact-container {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+}
+
+.impact-hero-inner {
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
 }
 
 .impact-coming-soon-pill {
@@ -12301,7 +12355,7 @@ blockquote {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  margin-bottom: 18px;
+  margin: 0;
 }
 
 .impact-positioning {
@@ -12309,7 +12363,7 @@ blockquote {
   font-weight: 600;
   letter-spacing: 0.02em;
   color: #9e7e53;
-  margin: 0 0 10px;
+  margin: 0;
 }
 
 .impact-hero-title {
@@ -12318,7 +12372,7 @@ blockquote {
   line-height: 1.1;
   letter-spacing: -0.025em;
   color: #202b40;
-  margin: 0 0 18px;
+  margin: 0;
 }
 
 .impact-hero-desc {
@@ -12326,14 +12380,14 @@ blockquote {
   line-height: 1.65;
   color: #3b475e;
   max-width: 56ch;
-  margin: 0 0 26px;
+  margin: 0;
 }
 
 .impact-hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 20px;
+  margin: 4px 0 0;
 }
 
 .impact-prelaunch-note {
@@ -12843,7 +12897,15 @@ blockquote {
 }
 
 @media (max-width: 900px) {
-  .impact-hero-grid,
+  .impact-hero-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(250, 249, 246, 0.94) 0%,
+      rgba(250, 249, 246, 0.88) 65%,
+      rgba(250, 249, 246, 0.72) 100%
+    );
+  }
+
   .impact-purpose-grid,
   .impact-pillars-grid,
   .impact-reporting-card,
