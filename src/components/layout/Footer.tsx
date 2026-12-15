@@ -132,6 +132,9 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
                   <Link to={localizePath('/careers')}>{ui.footer.careers}</Link>
                 </li>
                 <li>
+                  <Link to={localizePath('/impact')}>Zentaro Impact (Coming Soon)</Link>
+                </li>
+                <li>
                   <button type="button" onClick={() => navigateSection('#contact')}>
                     {ui.footer.contact}
                   </button>
