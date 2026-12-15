@@ -73,6 +73,8 @@ export default function EngineeringJourneySection({
   const reducedMotion = Boolean(useReducedMotion())
   const [activeIndex, setActiveIndex] = useState(0)
   const [isHovered, setIsHovered] = useState(false)
+  const [inView, setInView] = useState(false)
+  const [userInteracted, setUserInteracted] = useState(false)
   const [isCompactViewport, setIsCompactViewport] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
 
@@ -87,23 +89,38 @@ export default function EngineeringJourneySection({
     preloadImages(STAGE_VISUALS.map((v) => v.image))
   }, [])
 
+  // Only auto-advance while section is visible in viewport and user hasn't taken manual control
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => setInView(Boolean(entries[0]?.isIntersecting)),
+      { threshold: 0.35 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   useViewportWheelStepper({
     sectionRef,
     total: steps.length,
     activeIndex,
-    onChangeIndex: setActiveIndex,
+    onChangeIndex: (next) => {
+      setUserInteracted(true)
+      setActiveIndex(next)
+    },
     disabled: isCompactViewport,
     reducedMotion,
   })
 
-  // Gentle auto-progression when visible and not hovered (paused when reducedMotion)
+  // Gentle auto-progression only when visible, not hovered, and not manually controlled
   useEffect(() => {
-    if (reducedMotion || isHovered) return
+    if (reducedMotion || isHovered || userInteracted || !inView) return
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % steps.length)
     }, 5200)
     return () => window.clearInterval(timer)
-  }, [reducedMotion, isHovered, steps.length])
+  }, [reducedMotion, isHovered, userInteracted, inView, steps.length])
 
   const safeIndex = Math.min(activeIndex, Math.max(steps.length - 1, 0))
   const activeStep = steps[safeIndex] ?? steps[0]
@@ -168,7 +185,10 @@ export default function EngineeringJourneySection({
                         type="button"
                         className="ent-journey-step-btn"
                         aria-current={isActive ? 'step' : undefined}
-                        onClick={() => setActiveIndex(idx)}
+                        onClick={() => {
+                          setUserInteracted(true)
+                          setActiveIndex(idx)
+                        }}
                         onKeyDown={(e) => handleKeyDown(e, idx)}
                       >
                         <span className="ent-journey-node" aria-hidden="true">
@@ -261,7 +281,10 @@ export default function EngineeringJourneySection({
                       aria-selected={isActive}
                       aria-label={`Stage ${step.n}: ${step.title}`}
                       className={isActive ? 'ent-journey-dot is-active' : 'ent-journey-dot'}
-                      onClick={() => setActiveIndex(idx)}
+                      onClick={() => {
+                        setUserInteracted(true)
+                        setActiveIndex(idx)
+                      }}
                     />
                   )
                 })}
