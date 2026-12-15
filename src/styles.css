@@ -13298,28 +13298,34 @@ blockquote {
   flex: 0 0 74px;
   min-width: 74px;
   border-radius: var(--radius-secondary-panel);
-  border: 1px solid #c8ced8;
+  border: 1px solid rgba(200, 206, 216, 0.72);
+  border-top-color: rgba(255, 255, 255, 0.86);
+  border-left-color: rgba(255, 255, 255, 0.76);
   background: #f5f2ea;
+  box-shadow: var(--shadow-soft-neu-subtle);
   overflow: hidden;
   transition:
     flex-grow 380ms cubic-bezier(0.2, 0, 0, 1),
     border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 200ms ease,
-    background-color 200ms ease;
+    background-color 200ms ease,
+    box-shadow 240ms ease;
 }
 
 .ent-hacc-item:hover:not(.is-active) {
-  border-color: rgba(52, 87, 213, 0.45);
+  border-color: rgba(52, 87, 213, 0.38);
   background: #e9edf4;
 }
 
 .ent-hacc-item.is-active {
   flex: 1 1 auto;
   min-width: 0;
-  border-radius: var(--radius-feature-card);
+  border-radius: var(--radius-major-feature);
   background: #ffffff;
-  border-color: rgba(52, 87, 213, 0.35);
-  box-shadow: 0 22px 46px -22px rgba(32, 43, 64, 0.2);
+  border-color: rgba(200, 206, 216, 0.78);
+  border-top-color: rgba(255, 255, 255, 0.95);
+  border-left-color: rgba(255, 255, 255, 0.85);
+  box-shadow: var(--shadow-soft-neu);
 }
 
 .ent-hacc-collapsed-btn {
@@ -13446,7 +13452,7 @@ blockquote {
   position: relative;
   min-height: 0;
   height: 100%;
-  border-radius: var(--radius-feature-card);
+  border-radius: 0;
   overflow: hidden;
   border: 0;
   background: #f5f2ea;
@@ -13509,15 +13515,16 @@ blockquote {
 
 .ent-partner-mobile-card {
   background: #ffffff;
-  border: 1px solid rgba(200, 206, 216, 0.85);
-  border-radius: 28px;
+  border: 1px solid rgba(200, 206, 216, 0.78);
+  border-top-color: rgba(255, 255, 255, 0.92);
+  border-radius: 32px;
   overflow: hidden;
-  box-shadow: 0 16px 34px -20px rgba(32, 43, 64, 0.16);
+  box-shadow: var(--shadow-soft-neu);
 }
 
 .ent-partner-mobile-media {
   aspect-ratio: 16 / 9;
-  border-radius: 0 0 28px 28px;
+  border-radius: 0;
   overflow: hidden;
   background: #f5f2ea;
 }
@@ -13603,10 +13610,12 @@ blockquote {
   gap: 0;
   padding: 0;
   background: #faf9f6;
-  border: 1px solid #c8ced8;
-  border-radius: var(--radius-feature-card);
+  border: 1px solid rgba(200, 206, 216, 0.72);
+  border-top-color: rgba(255, 255, 255, 0.88);
+  border-left-color: rgba(255, 255, 255, 0.78);
+  border-radius: var(--radius-major-feature);
   overflow: hidden;
-  box-shadow: 0 24px 52px -22px rgba(32, 43, 64, 0.2);
+  box-shadow: var(--shadow-soft-neu-subtle);
   cursor: pointer;
   user-select: none;
   will-change: transform, opacity;
@@ -13615,8 +13624,10 @@ blockquote {
 
 .ent-stack-card.is-center {
   background: #ffffff;
-  border-color: rgba(52, 87, 213, 0.28);
-  box-shadow: 0 28px 64px -22px rgba(32, 43, 64, 0.24);
+  border-color: rgba(200, 206, 216, 0.78);
+  border-top-color: rgba(255, 255, 255, 0.96);
+  border-left-color: rgba(255, 255, 255, 0.88);
+  box-shadow: var(--shadow-soft-neu);
   cursor: grab;
 }
 
@@ -13628,7 +13639,7 @@ blockquote {
   position: relative;
   min-height: 0;
   height: 100%;
-  border-radius: var(--radius-feature-card);
+  border-radius: 0;
   border: 0;
   background: #e9edf4;
   overflow: hidden;
@@ -13895,7 +13906,7 @@ blockquote {
     grid-template-columns: 1fr;
     gap: 0;
     padding: 0;
-    border-radius: 28px;
+    border-radius: 32px;
   }
 
   .ent-stack-card-actions {
@@ -13907,7 +13918,7 @@ blockquote {
     height: 205px;
     min-height: 0;
     max-height: none;
-    border-radius: 0 0 28px 28px;
+    border-radius: 0;
   }
 
   .ent-stack-card-body {
@@ -14040,10 +14051,8 @@ blockquote {
 
 @supports (corner-shape: squircle) {
   .ent-stack-card,
-  .ent-stack-card-media,
+  .ent-hacc-item,
   .ent-hacc-item.is-active,
-  .ent-hacc-expanded-media,
-  .ent-partner-mobile-media,
   .ent-highlight-row,
   .ent-split-showcase,
   .ent-modal-card,
