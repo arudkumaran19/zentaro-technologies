@@ -12329,15 +12329,19 @@ blockquote {
   inset: 0;
   width: 100%;
   height: 100%;
+  background: #faf9f6;
   z-index: 0;
   pointer-events: none;
 }
 
 .impact-hero-backdrop img {
-  width: 100%;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(68%, 980px);
   height: 100%;
   object-fit: cover;
-  object-position: center center;
+  object-position: 60% 24%;
   display: block;
 }
 
@@ -12346,17 +12350,20 @@ blockquote {
   inset: 0;
   background:
     linear-gradient(
-      95deg,
-      rgba(250, 249, 246, 0.94) 0%,
-      rgba(250, 249, 246, 0.82) 44%,
-      rgba(14, 20, 36, 0.24) 76%,
-      rgba(10, 14, 26, 0.42) 100%
+      90deg,
+      #faf9f6 0%,
+      #faf9f6 32%,
+      rgba(250, 249, 246, 0.94) 40%,
+      rgba(250, 249, 246, 0.36) 52%,
+      rgba(11, 16, 32, 0.14) 68%,
+      rgba(11, 16, 32, 0.42) 100%
     ),
     linear-gradient(
       180deg,
-      rgba(10, 14, 26, 0.14) 0%,
-      rgba(250, 249, 246, 0.04) 38%,
-      rgba(10, 14, 26, 0.22) 100%
+      rgba(11, 16, 32, 0.14) 0%,
+      rgba(250, 249, 246, 0) 28%,
+      rgba(250, 249, 246, 0) 74%,
+      rgba(11, 16, 32, 0.22) 100%
     );
 }
 
@@ -13086,12 +13093,17 @@ blockquote {
     padding-bottom: 44px;
   }
 
+  .impact-hero-backdrop img {
+    width: 100%;
+    object-position: center 20%;
+  }
+
   .impact-hero-scrim {
     background: linear-gradient(
       180deg,
       rgba(250, 249, 246, 0.94) 0%,
       rgba(250, 249, 246, 0.88) 58%,
-      rgba(12, 17, 30, 0.42) 100%
+      rgba(11, 16, 32, 0.44) 100%
     );
   }
 
