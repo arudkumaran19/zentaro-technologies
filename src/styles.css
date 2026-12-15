@@ -12263,3 +12263,633 @@ blockquote {
   background: #3457d5;
   color: #ffffff;
 }
+
+/* ============================================================
+   ZENTARO IMPACT (PRE-LAUNCH)
+   ============================================================ */
+.impact-main {
+  padding-top: 72px;
+  overflow-x: clip;
+}
+
+.impact-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.impact-hero-section {
+  padding: 56px 0 68px;
+}
+
+.impact-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.impact-coming-soon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(52, 87, 213, 0.08);
+  border: 1px solid rgba(52, 87, 213, 0.22);
+  color: #2345b8;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+.impact-positioning {
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9e7e53;
+  margin: 0 0 10px;
+}
+
+.impact-hero-title {
+  font-family: var(--font-display, 'Red Hat Text', sans-serif);
+  font-size: clamp(2.15rem, 4vw, 3.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: #202b40;
+  margin: 0 0 18px;
+}
+
+.impact-hero-desc {
+  font-size: 1.06rem;
+  line-height: 1.65;
+  color: #3b475e;
+  max-width: 56ch;
+  margin: 0 0 26px;
+}
+
+.impact-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.impact-prelaunch-note {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #4b5a75;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(233, 237, 244, 0.65);
+  border: 1px solid rgba(200, 206, 216, 0.7);
+  max-width: 56ch;
+  margin: 0;
+}
+
+.impact-media-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(200, 206, 216, 0.7);
+  background: #f5f2ea;
+  box-shadow: 0 22px 46px -18px rgba(32, 43, 64, 0.16);
+}
+
+.impact-media-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  transition: transform 420ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.impact-media-frame:hover img {
+  transform: scale(1.02);
+}
+
+.impact-purpose-section,
+.impact-pillars-section,
+.impact-initiatives-section,
+.impact-methods-section,
+.impact-principles-section,
+.impact-reporting-section,
+.impact-connect-section {
+  padding: 72px 0;
+}
+
+.impact-purpose-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.impact-eyebrow {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #3457d5;
+  margin-bottom: 10px;
+}
+
+.impact-purpose-copy h2,
+.impact-section-head h2,
+.impact-reporting-copy h2,
+.impact-connect-copy h2 {
+  font-family: var(--font-display, 'Red Hat Text', sans-serif);
+  font-size: clamp(1.7rem, 2.8vw, 2.35rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: #202b40;
+  margin: 0 0 16px;
+}
+
+.impact-purpose-copy p,
+.impact-section-head p,
+.impact-reporting-copy p,
+.impact-connect-copy p {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #3b475e;
+  margin: 0 0 14px;
+}
+
+.impact-core-statement {
+  padding-left: 16px;
+  border-left: 2px solid #b89b72;
+  color: #202b40 !important;
+}
+
+.impact-tagline-note {
+  font-size: 0.92rem !important;
+  font-weight: 600;
+  color: #2345b8 !important;
+  margin-bottom: 0 !important;
+}
+
+.impact-section-head {
+  max-width: 680px;
+  margin-bottom: 36px;
+}
+
+.impact-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.impact-pillar-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid rgba(200, 206, 216, 0.75);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 14px 32px -18px rgba(32, 43, 64, 0.14);
+  transition: transform 240ms cubic-bezier(0.2, 0, 0, 1), box-shadow 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.impact-pillar-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px -18px rgba(32, 43, 64, 0.18);
+}
+
+.impact-pillar-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #e9edf4;
+}
+
+.impact-pillar-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 420ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.impact-pillar-card:hover .impact-pillar-media img {
+  transform: scale(1.025);
+}
+
+.impact-status-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(250, 249, 246, 0.94);
+  border: 1px solid rgba(200, 206, 216, 0.85);
+  color: #202b40;
+  font-size: 0.74rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+}
+
+.impact-pillar-body {
+  padding: 24px 26px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.impact-pillar-meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #3457d5;
+}
+
+.impact-pillar-body h3 {
+  font-size: 1.24rem;
+  font-weight: 700;
+  color: #202b40;
+  margin: 0;
+}
+
+.impact-pillar-purpose {
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: #3b475e;
+  margin: 0;
+}
+
+.impact-pillar-activities {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(200, 206, 216, 0.55);
+}
+
+.impact-activities-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4b5a75;
+  margin-bottom: 8px;
+}
+
+.impact-pillar-activities ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.impact-pillar-activities li {
+  font-size: 0.9rem;
+  line-height: 1.48;
+  color: #3b475e;
+}
+
+.impact-initiatives-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.impact-initiative-card,
+.impact-method-card,
+.impact-principle-card {
+  background: #faf9f6;
+  border: 1px solid rgba(200, 206, 216, 0.75);
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), border-color 200ms ease;
+}
+
+.impact-initiative-card:hover,
+.impact-method-card:hover,
+.impact-principle-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 87, 213, 0.35);
+}
+
+.impact-initiative-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.impact-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(52, 87, 213, 0.1);
+  color: #3457d5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.impact-coming-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e9edf4;
+  color: #202b40;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.impact-initiative-card h3,
+.impact-method-card h3,
+.impact-principle-card h3 {
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: #202b40;
+  margin: 0;
+}
+
+.impact-initiative-card p,
+.impact-method-card p,
+.impact-principle-card p {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #3b475e;
+  margin: 0;
+}
+
+.impact-methods-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.impact-principles-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.impact-reporting-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 36px;
+  align-items: center;
+  background: #faf9f6;
+  border: 1px solid rgba(200, 206, 216, 0.8);
+  border-radius: 20px;
+  padding: 34px;
+}
+
+.impact-reporting-note {
+  font-size: 0.88rem !important;
+  font-weight: 500;
+  color: #4b5a75 !important;
+  margin-bottom: 0 !important;
+}
+
+.impact-reporting-areas {
+  background: #ffffff;
+  border: 1px solid rgba(200, 206, 216, 0.7);
+  border-radius: 14px;
+  padding: 22px 24px;
+}
+
+.impact-reporting-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #202b40;
+  margin-bottom: 12px;
+}
+
+.impact-reporting-head svg {
+  color: #3457d5;
+}
+
+.impact-reporting-areas ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.impact-reporting-areas li {
+  font-size: 0.91rem;
+  line-height: 1.45;
+  color: #3b475e;
+}
+
+.impact-connect-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 44px;
+  align-items: start;
+}
+
+.impact-connect-notes {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f2ea;
+  border: 1px solid rgba(184, 155, 114, 0.35);
+}
+
+.impact-connect-notes p {
+  font-size: 0.86rem !important;
+  line-height: 1.55 !important;
+  color: #3b475e !important;
+  margin: 0 0 8px !important;
+}
+
+.impact-connect-notes p:last-child {
+  margin-bottom: 0 !important;
+}
+
+.impact-connect-notes a {
+  color: #2345b8;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.impact-connect-form {
+  background: #ffffff;
+  border: 1px solid rgba(200, 206, 216, 0.8);
+  border-radius: 18px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 18px 36px -22px rgba(32, 43, 64, 0.16);
+}
+
+.impact-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.impact-connect-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #202b40;
+}
+
+.impact-connect-form input[type='text'],
+.impact-connect-form input[type='email'],
+.impact-connect-form select,
+.impact-connect-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(200, 206, 216, 0.95);
+  background: #faf9f6;
+  color: #202b40;
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+.impact-connect-form input:focus,
+.impact-connect-form select:focus,
+.impact-connect-form textarea:focus {
+  outline: none;
+  border-color: #3457d5;
+  box-shadow: 0 0 0 3px rgba(52, 87, 213, 0.12);
+}
+
+.impact-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.impact-consent-row {
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  font-weight: 400 !important;
+  font-size: 0.84rem !important;
+  line-height: 1.5;
+  color: #3b475e !important;
+  cursor: pointer;
+}
+
+.impact-consent-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: #3457d5;
+}
+
+.impact-form-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.86rem;
+}
+
+.impact-form-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #eef3ff;
+  border: 1px solid rgba(52, 87, 213, 0.3);
+  color: #202b40;
+}
+
+.impact-form-success svg {
+  color: #3457d5;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.impact-form-success strong {
+  display: block;
+  font-size: 0.86rem;
+  margin-bottom: 2px;
+}
+
+.impact-form-success p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #3b475e;
+}
+
+.impact-submit-btn {
+  align-self: flex-start;
+}
+
+@media (max-width: 1024px) {
+  .impact-methods-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .impact-hero-grid,
+  .impact-purpose-grid,
+  .impact-pillars-grid,
+  .impact-reporting-card,
+  .impact-connect-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .impact-initiatives-grid,
+  .impact-principles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .impact-hero-section,
+  .impact-purpose-section,
+  .impact-pillars-section,
+  .impact-initiatives-section,
+  .impact-methods-section,
+  .impact-principles-section,
+  .impact-reporting-section,
+  .impact-connect-section {
+    padding: 48px 0;
+  }
+
+  .impact-initiatives-grid,
+  .impact-methods-grid,
+  .impact-principles-grid,
+  .impact-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .impact-connect-form,
+  .impact-reporting-card {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .impact-media-frame img,
+  .impact-pillar-card,
+  .impact-pillar-media img,
+  .impact-initiative-card,
+  .impact-method-card,
+  .impact-principle-card {
+    transition: none;
+  }
+}
