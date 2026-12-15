@@ -29,6 +29,7 @@ import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import { SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
 import { preloadImages } from '../lib/imagePreload'
+import { useViewportWheelStepper } from '../lib/useViewportWheelStepper'
 import { ApiError, cmsApi } from '../lib/api'
 import { useI18n } from '../i18n/I18nContext'
 import { trackEvent } from '../lib/analytics'
@@ -225,12 +226,6 @@ export default function ImpactPage() {
   const [pillarsInView, setPillarsInView] = useState(false)
   const pillarsSectionRef = useRef<HTMLElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
-  const activePillarRef = useRef(0)
-  const wheelLockUntilRef = useRef(0)
-
-  useEffect(() => {
-    activePillarRef.current = activePillarIndex
-  }, [activePillarIndex])
 
   useEffect(() => {
     const checkViewport = () => setIsCompactViewport(window.innerWidth < 860)
@@ -269,47 +264,15 @@ export default function ImpactPage() {
     return () => window.clearInterval(timer)
   }, [reducedMotion, autoplayPaused, stageHovered, pillarsInView])
 
-  // Wheel-to-advance Coverflow only once the Coverflow stage is framed inside the viewport
-  useEffect(() => {
-    const el = pillarsSectionRef.current
-    if (!el || isCompactViewport) return
-
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 14) return
-      const stageEl = stageRef.current
-      if (!stageEl) return
-
-      const stageRect = stageEl.getBoundingClientRect()
-      const vh = window.innerHeight
-      const cur = activePillarRef.current
-      const scrollingDown = e.deltaY > 0
-      const scrollingUp = e.deltaY < 0
-
-      // Ensure Coverflow stage is cleanly inside the viewport before capturing scroll
-      if (scrollingDown) {
-        const readyDown = stageRect.bottom <= vh - 10 || stageRect.top <= 84
-        if (!readyDown || cur >= PILLARS.length - 1) return
-        e.preventDefault()
-        e.stopPropagation()
-        const now = Date.now()
-        if (now < wheelLockUntilRef.current) return
-        wheelLockUntilRef.current = now + 420
-        setActivePillarIndex(cur + 1)
-      } else if (scrollingUp) {
-        const readyUp = stageRect.top >= 68 || stageRect.bottom >= vh - 84
-        if (!readyUp || cur <= 0) return
-        e.preventDefault()
-        e.stopPropagation()
-        const now = Date.now()
-        if (now < wheelLockUntilRef.current) return
-        wheelLockUntilRef.current = now + 420
-        setActivePillarIndex(cur - 1)
-      }
-    }
-
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [isCompactViewport])
+  useViewportWheelStepper({
+    sectionRef: pillarsSectionRef,
+    total: PILLARS.length,
+    activeIndex: activePillarIndex,
+    onChangeIndex: setActivePillarIndex,
+    disabled: isCompactViewport,
+    reducedMotion,
+    cooldownMs: 400,
+  })
 
   const prevPillar = () => setActivePillarIndex((prev) => (prev - 1 + PILLARS.length) % PILLARS.length)
   const nextPillar = () => setActivePillarIndex((prev) => (prev + 1) % PILLARS.length)
