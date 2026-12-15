@@ -17,7 +17,7 @@
 Zentaro Technologies serves startups, entrepreneurs, SMEs, growing businesses, established organisations, and enterprise teams across Banking & Financial Services, Healthcare & Life Sciences, Education & EdTech, Retail & E-Commerce, Manufacturing, Agriculture & Food Technology, and Professional Services.
 
 ## Verified Leadership & Author Profiles
-- [Arudkumaran Vengadeswaran](https://zentarotechs.com/authors/arudkumaran-vengadeswaran) - Co-Founder & Chief Executive Officer (CEO)
+- [Arudkumaran Vengadeswaran](https://zentarotechs.com/leadership/arudkumaran-vengadeswaran) - Founder & Chief Executive Officer (CEO)
 - [Ravichandran Harini](https://zentarotechs.com/authors/ravichandran-harini) - Co-Founder & Chief Technology Officer (CTO)
 - [Shehani Lakshika Chandrakumar](https://zentarotechs.com/authors/shehani-lakshika-chandrakumar) - Co-Founder & Chief Information Security Officer (CISO)
 - [Zentaro Engineering Team](https://zentarotechs.com/authors/zentaro-engineering-team) - Data, Cloud & Systems Engineering Practice
@@ -35,8 +35,10 @@ Zentaro Technologies serves startups, entrepreneurs, SMEs, growing businesses, e
 
 ## Key Pages & Policies
 - [Home & Capabilities Overview](https://zentarotechs.com/)
+- [Zentaro Academy (Coming Soon)](https://zentarotechs.com/academy)
+- [Zentaro Impact (Coming Soon)](https://zentarotechs.com/impact)
 - [All Authors & Contributors](https://zentarotechs.com/authors)
-- [Careers & Partnerships](https://zentarotechs.com/careers)
+- [Careers & Collaborations](https://zentarotechs.com/careers)
 - [Privacy Policy](https://zentarotechs.com/privacy-policy)
 - [Cookie Policy](https://zentarotechs.com/cookie-policy)
 - [Terms & Conditions](https://zentarotechs.com/terms-and-conditions)
