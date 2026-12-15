@@ -229,6 +229,29 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                           : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
                       }
                     >
+                      <motion.div
+                        className="ent-hacc-expanded-media"
+                        initial={reducedMotion ? false : { opacity: 0, scale: 1.03 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={
+                          reducedMotion
+                            ? { duration: 0.01 }
+                            : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }
+                        }
+                      >
+                        <img
+                          src={cat.image}
+                          srcSet={cat.imageSrcSet}
+                          sizes="(max-width: 959px) 92vw, 480px"
+                          alt={cat.imageAlt}
+                          width={1200}
+                          height={800}
+                          loading="eager"
+                          fetchPriority="high"
+                          decoding="async"
+                        />
+                      </motion.div>
+
                       <div className="ent-hacc-expanded-copy">
                         <div className="ent-hacc-expanded-top">
                           <span className="ent-hacc-num-badge is-active mono-text">{cat.number}</span>
@@ -267,29 +290,6 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                           </button>
                         </div>
                       </div>
-
-                      <motion.div
-                        className="ent-hacc-expanded-media"
-                        initial={reducedMotion ? false : { opacity: 0, scale: 1.03 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={
-                          reducedMotion
-                            ? { duration: 0.01 }
-                            : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }
-                        }
-                      >
-                        <img
-                          src={cat.image}
-                          srcSet={cat.imageSrcSet}
-                          sizes="(max-width: 959px) 92vw, 480px"
-                          alt={cat.imageAlt}
-                          width={1200}
-                          height={800}
-                          loading="eager"
-                          fetchPriority="high"
-                          decoding="async"
-                        />
-                      </motion.div>
                     </motion.div>
                   )}
                 </div>
