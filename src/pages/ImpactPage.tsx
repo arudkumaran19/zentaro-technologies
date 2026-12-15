@@ -308,66 +308,62 @@ export default function ImpactPage() {
       <main className="impact-main">
         {/* 1. HERO SECTION */}
         <section className="ent-section surface-pearl has-atmosphere impact-hero-section">
+          <div className="impact-hero-backdrop" aria-hidden="true">
+            <img
+              src="/images/impact/impact-hero.webp"
+              alt=""
+              width={1280}
+              height={720}
+              loading="eager"
+              decoding="async"
+            />
+            <div className="impact-hero-scrim" />
+          </div>
           <SectionAtmosphere variant="pearl-grid" />
           <div className="ent-container impact-container">
-            <div className="impact-hero-grid">
-              <div className="impact-hero-copy">
-                <div className="impact-coming-soon-pill" role="status">
-                  <Clock size={14} aria-hidden="true" />
-                  <span>ZENTARO IMPACT IS COMING SOON</span>
-                </div>
-
-                <p className="impact-positioning">Technology. Opportunity. Positive Change.</p>
-
-                <h1 className="impact-hero-title">
-                  Technology with Purpose.
-                  <br />
-                  Progress for Everyone.
-                </h1>
-
-                <p className="impact-hero-desc">
-                  Beyond building technology, we envision using innovation, knowledge and collaboration to create
-                  opportunities, support communities and contribute to meaningful social progress.
-                </p>
-
-                <div className="impact-hero-actions">
-                  <button
-                    type="button"
-                    className="ent-pill-primary"
-                    data-tooltip="Read our purpose and planned impact pillars"
-                    onClick={() => scrollToSection(purposeRef.current)}
-                  >
-                    <span>Explore Our Vision</span>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="ent-pill-outline-dark"
-                    data-tooltip="Register to receive future Zentaro Impact updates"
-                    onClick={() => scrollToSection(stayConnectedRef.current)}
-                  >
-                    <span>Stay Connected</span>
-                  </button>
-                </div>
-
-                <p className="impact-prelaunch-note">
-                  Zentaro Impact is currently in development. Our initiatives and community programmes are being planned
-                  and have not yet commenced.
-                </p>
+            <div className="impact-hero-inner">
+              <div className="impact-coming-soon-pill" role="status">
+                <Clock size={14} aria-hidden="true" />
+                <span>ZENTARO IMPACT IS COMING SOON</span>
               </div>
 
-              <div className="impact-hero-visual">
-                <div className="impact-media-frame">
-                  <img
-                    src="/images/impact/impact-hero.webp"
-                    alt="A technology mentor guiding students working on laptops in a bright contemporary learning studio"
-                    width={1280}
-                    height={720}
-                    loading="eager"
-                    decoding="async"
-                  />
-                </div>
+              <p className="impact-positioning">Technology. Opportunity. Positive Change.</p>
+
+              <h1 className="impact-hero-title">
+                Technology with Purpose.
+                <br />
+                Progress for Everyone.
+              </h1>
+
+              <p className="impact-hero-desc">
+                Beyond building technology, we envision using innovation, knowledge and collaboration to create
+                opportunities, support communities and contribute to meaningful social progress.
+              </p>
+
+              <div className="impact-hero-actions">
+                <button
+                  type="button"
+                  className="ent-pill-primary"
+                  data-tooltip="Read our purpose and planned impact pillars"
+                  onClick={() => scrollToSection(purposeRef.current)}
+                >
+                  <span>Explore Our Vision</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="ent-pill-outline-dark"
+                  data-tooltip="Register to receive future Zentaro Impact updates"
+                  onClick={() => scrollToSection(stayConnectedRef.current)}
+                >
+                  <span>Stay Connected</span>
+                </button>
               </div>
+
+              <p className="impact-prelaunch-note">
+                Zentaro Impact is currently in development. Our initiatives and community programmes are being planned
+                and have not yet commenced.
+              </p>
             </div>
           </div>
         </section>
