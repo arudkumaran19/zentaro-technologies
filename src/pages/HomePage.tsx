@@ -5,32 +5,27 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Building2,
   CheckCircle2,
   ChevronDown,
   Clock,
-  Handshake,
-  Landmark,
-  Layers,
   Linkedin,
   Mail,
   MessageCircle,
   Pause,
   Play,
-  RefreshCw,
-  Rocket,
-  TrendingUp,
 } from 'lucide-react'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import NeuralCanvas from '../components/three/NeuralCanvas'
+import PartnerEcosystemSection from '../components/home/PartnerEcosystemSection'
+import DisciplinesStackSection from '../components/home/DisciplinesStackSection'
 import { PhilosophySymbol, SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
 import { findAuthorProfileUrl } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle, type CmsAuthor } from '../lib/api'
 import { recordReplayFormStage, trackEvent } from '../lib/analytics'
-import { EASE_EDITORIAL, EASE_UI, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
+import { EASE_EDITORIAL, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
 import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebPageJsonLd, buildWebsiteJsonLd, slugifyAuthorName, useSeoMeta } from '../lib/seo'
 
 const HeroScene = lazy(() => import('../components/three/HeroScene'))
@@ -40,16 +35,6 @@ interface HomePageProps {
   setActiveCapability: React.Dispatch<React.SetStateAction<number>>
   activeIndustry: number | null
   setActiveIndustry: React.Dispatch<React.SetStateAction<number | null>>
-}
-
-const SERVE_ICONS: Record<string, typeof Rocket> = {
-  'startups-entrepreneurs': Rocket,
-  smes: Building2,
-  'growing-businesses': TrendingUp,
-  'established-organisations': Landmark,
-  'enterprise-teams': Layers,
-  'digital-transformation': RefreshCw,
-  'external-partners': Handshake,
 }
 
 type LeadershipPerson = {
@@ -234,7 +219,6 @@ export default function HomePage({
     principles,
     whyChooseZentaro,
     companyObjectives,
-    whoWeServeCards,
     engagementTypes,
     conceptHighlights,
     approachSteps,
@@ -854,30 +838,10 @@ export default function HomePage({
               </a>
             </div>
 
-            <div className="ent-container ent-serves-band" id="who-zentaro-serves" aria-labelledby="who-serves-heading">
-              <div className="ent-serves-head gsap-reveal-head">
-                <span className="mono-text ent-audience-label">{ui.about.whoWeServeLabel}</span>
-                <h2 id="who-serves-heading">{ui.about.whoWeServeTitle}</h2>
-                <p>{ui.about.whoWeServeSub}</p>
-              </div>
-              <div className="ent-serves-grid gsap-reveal-group">
-                {whoWeServeCards.map((segment, idx) => {
-                  const Icon = SERVE_ICONS[segment.id] ?? Building2
-                  return (
-                    <article className="ent-serve-card" key={segment.id}>
-                      <div className="ent-serve-card-top">
-                        <span className="ent-serve-icon" aria-hidden="true">
-                          <Icon size={18} />
-                        </span>
-                        <span className="mono-text ent-serve-num">{String(idx + 1).padStart(2, '0')}</span>
-                      </div>
-                      <h3>{segment.title}</h3>
-                      <p>{segment.desc}</p>
-                    </article>
-                  )
-                })}
-              </div>
-            </div>
+            <PartnerEcosystemSection
+              embedded
+              onExplorePartner={(categoryTitle) => preselectAndScrollToContact(categoryTitle)}
+            />
 
             <div className="ent-container ent-highlights-wrap">
               <div className="ent-highlights-head gsap-reveal-head">
@@ -1001,171 +965,13 @@ export default function HomePage({
             </div>
           </section>
 
-          {/* 5. COOL MIST SPLIT CAPABILITIES EXPLORER */}
-          <section ref={capSectionRef} className="ent-section ent-chapter-stage surface-mist has-atmosphere" id="capabilities">
-            <SectionAtmosphere variant="cobalt-horizon" />
-            <div className="ent-container">
-              <div className="ent-center-head gsap-reveal-head">
-                <h2>{ui.capabilitiesSection.heading}</h2>
-                <p>{ui.capabilitiesSection.subheading}</p>
-              </div>
-
-              <div className="ent-cap-tabs" role="tablist" aria-label={ui.capabilitiesSection.tablistAria}>
-                {services.map((service, idx) => {
-                  const isSelected = activeCapability === idx
-                  return (
-                    <button
-                      key={service.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isSelected}
-                      className={isSelected ? 'ent-cap-tab active' : 'ent-cap-tab'}
-                      data-tooltip={`Explore ${service.title}`}
-                      onClick={() => {
-                        setCapabilityPaused(true)
-                        setActiveCapability(idx)
-                        trackEvent('service_explore', {
-                          label: service.id,
-                          category: 'capabilities_tab',
-                          capabilitySlug: service.id,
-                          section: 'capabilities',
-                        })
-                      }}
-                    >
-                      {isSelected && !reducedMotion && (
-                        <motion.span
-                          layoutId="capability-tab-pill"
-                          className="ent-cap-pill-bg"
-                          transition={SPRING_PILL}
-                        />
-                      )}
-                      <span className="ent-cap-tab-content">
-                        <span className="mono-num">{service.n}</span>
-                        {service.shortTitle}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              <motion.div
-                key={currentService.id}
-                className="ent-split-showcase"
-                role="tabpanel"
-                aria-label={currentService.title}
-                initial={reducedMotion ? false : { opacity: 0.88, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: EASE_UI }}
-              >
-                  <div className="ent-split-left">
-                    <h3>{currentService.title}</h3>
-                    <p className="ent-split-lead">{currentService.line}</p>
-                    <p className="ent-split-desc">{currentService.detail}</p>
-
-                    <ul className="ent-split-list">
-                      {currentService.capabilities.map((cap) => (
-                        <li key={cap}>
-                          <CheckCircle2 size={16} aria-hidden="true" />
-                          <span>{cap}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <p className="ent-split-value">
-                      <strong>{ui.capabilitiesSection.outcomePrefix}</strong> {currentService.value}
-                    </p>
-
-                    <div className="ent-split-actions">
-                      <button
-                        type="button"
-                        className="ent-pill-primary"
-                        onClick={() => preselectAndScrollToContact(currentService.title)}
-                      >
-                        {ui.capabilitiesSection.discussCta} <ArrowRight size={16} aria-hidden="true" />
-                      </button>
-                      <Link className="ent-pill-outline-dark" to={localizePath(`/services/${currentService.id}`)}>
-                        {ui.capabilitiesSection.specCta}
-                      </Link>
-                    </div>
-                  </div>
-
-                  <div className="ent-split-right ent-split-right-media">
-                    <div className="ent-cap-image-frame gsap-reveal-media">
-                      <img
-                        src={currentService.image}
-                        srcSet={currentService.imageSrcSet}
-                        sizes="(max-width: 767px) 92vw, (max-width: 1100px) 88vw, 660px"
-                        alt={currentService.imageAlt}
-                        style={{ objectPosition: currentService.imagePosition ?? 'center center' }}
-                        width="1200"
-                        height="896"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-                    <div className="ent-cap-caption">
-                      <span>{currentService.imageCaption}</span>
-                      <Link className="ent-cap-arch-link" to={localizePath(`/services/${currentService.id}`)}>
-                        {ui.capabilitiesSection.archLink} <ArrowRight size={14} aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </div>
-              </motion.div>
-
-              <div className="ent-carousel-bar">
-                <div className="ent-carousel-dots-group">
-                  <button
-                    type="button"
-                    className="ent-circle-control ent-circle-obsidian"
-                    onClick={() => setCapabilityPaused((prev) => !prev)}
-                    aria-pressed={capabilityPaused}
-                    title={
-                      capabilityPaused ? ui.capabilitiesSection.autoPlayAria : ui.capabilitiesSection.autoPauseAria
-                    }
-                    aria-label={
-                      capabilityPaused ? ui.capabilitiesSection.autoPlayAria : ui.capabilitiesSection.autoPauseAria
-                    }
-                  >
-                    {capabilityPaused ? (
-                      <Play size={14} fill="currentColor" aria-hidden="true" />
-                    ) : (
-                      <Pause size={14} fill="currentColor" aria-hidden="true" />
-                    )}
-                  </button>
-                  <div className="ent-dots ent-dots-dark">
-                    {services.map((s, idx) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        aria-label={s.title}
-                        className={activeCapability === idx ? 'ent-dot active' : 'ent-dot'}
-                        onClick={() => setActiveCapability(idx)}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="ent-carousel-arrows">
-                  <button
-                    type="button"
-                    className="ent-circle-control ent-circle-obsidian"
-                    onClick={() => setActiveCapability((prev) => (prev - 1 + services.length) % services.length)}
-                    aria-label={ui.capabilitiesSection.prevAria}
-                  >
-                    <ArrowLeft size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className="ent-circle-control ent-circle-obsidian"
-                    onClick={() => setActiveCapability((prev) => (prev + 1) % services.length)}
-                    aria-label={ui.capabilitiesSection.nextAria}
-                  >
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
+          {/* 5. SOLVE THE RIGHT PROBLEM. BUILD WHAT FITS. (STACKED CARD SLIDER) */}
+          <DisciplinesStackSection
+            id="capabilities"
+            activeIndex={activeCapability}
+            onSelectIndex={setActiveCapability}
+            onDiscussDiscipline={(disciplineTitle) => preselectAndScrollToContact(disciplineTitle)}
+          />
 
           {/* 6. PORCELAIN PHILOSOPHY + VISION & MISSION + WHY CHOOSE US + OBJECTIVES */}
           <section className="ent-section ent-chapter-stage surface-porcelain has-atmosphere" id="principles">
