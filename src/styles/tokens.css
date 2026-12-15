@@ -104,6 +104,14 @@
   --radius-card: 14px;
   --radius-sm: 9px;
   --radius-pill: 9999px;
+
+  /* Apple-Inspired Premium Corner Geometry Tokens */
+  --radius-hero-feature: 44px;
+  --radius-feature-card: 40px;
+  --radius-standard-card: 32px;
+  --radius-secondary-panel: 24px;
+  --radius-inner-container: 20px;
+  --radius-interactive-sm: 16px;
   --shadow-card: 0 10px 28px rgba(11, 13, 27, 0.05);
   --shadow-card-hover: 0 18px 42px rgba(11, 13, 27, 0.1);
   --shadow-navy-card: 0 18px 42px rgba(5, 7, 16, 0.34);
