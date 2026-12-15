@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
 import { preloadImages } from '../../lib/imagePreload'
+import { useViewportWheelStepper } from '../../lib/useViewportWheelStepper'
 
 export interface JourneyStep {
   n: string
@@ -72,71 +73,28 @@ export default function EngineeringJourneySection({
   const reducedMotion = Boolean(useReducedMotion())
   const [activeIndex, setActiveIndex] = useState(0)
   const [isHovered, setIsHovered] = useState(false)
+  const [isCompactViewport, setIsCompactViewport] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
-  const activeRef = useRef(0)
-  const wheelLockUntilRef = useRef(0)
 
   useEffect(() => {
-    activeRef.current = activeIndex
-  }, [activeIndex])
+    const check = () => setIsCompactViewport(window.innerWidth < 960)
+    check()
+    window.addEventListener('resize', check, { passive: true })
+    return () => window.removeEventListener('resize', check)
+  }, [])
 
   useEffect(() => {
     preloadImages(STAGE_VISUALS.map((v) => v.image))
   }, [])
 
-  // Bidirectional full-viewport-gated scroll-to-advance:
-  // Ensures the entire section stays cleanly within the viewport (scrolling down OR up) before advancing stages.
-  useEffect(() => {
-    const el = sectionRef.current
-    if (!el || typeof window === 'undefined' || window.innerWidth < 960) return
-
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-
-      const rect = el.getBoundingClientRect()
-      const vh = window.innerHeight
-      const navTop = 76
-      const availableH = vh - navTop
-      const cur = activeRef.current
-      const goingDown = e.deltaY > 0
-      const goingUp = e.deltaY < 0
-      const canAdvance = (goingDown && cur < steps.length - 1) || (goingUp && cur > 0)
-      if (!canAdvance) return
-
-      const fitsInViewport = rect.height <= availableH + 8
-      const isFullyInViewport = fitsInViewport
-        ? rect.top >= navTop - 16 && rect.bottom <= vh + 16
-        : rect.top <= navTop + 20 && rect.bottom >= vh - 20
-
-      if (!isFullyInViewport) {
-        // Section is entering from below (scrolling down) or from above (scrolling up):
-        // smoothly bring the whole section into the viewport first before advancing stages.
-        const enteringDown = goingDown && rect.top > navTop - 16 && rect.top < vh * 0.72
-        const enteringUp = goingUp && rect.bottom < vh + 16 && rect.bottom > vh * 0.28
-        if (enteringDown || enteringUp) {
-          e.preventDefault()
-          e.stopPropagation()
-          const now = Date.now()
-          if (now < wheelLockUntilRef.current) return
-          wheelLockUntilRef.current = now + 420
-          el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
-        }
-        return
-      }
-
-      // Section is fully framed in viewport: advance or reverse stages cleanly with zero page-scroll leak
-      e.preventDefault()
-      e.stopPropagation()
-      if (Math.abs(e.deltaY) < 8) return
-      const now = Date.now()
-      if (now < wheelLockUntilRef.current) return
-      wheelLockUntilRef.current = now + 400
-      setActiveIndex(goingDown ? cur + 1 : cur - 1)
-    }
-
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [steps.length, reducedMotion])
+  useViewportWheelStepper({
+    sectionRef,
+    total: steps.length,
+    activeIndex,
+    onChangeIndex: setActiveIndex,
+    disabled: isCompactViewport,
+    reducedMotion,
+  })
 
   // Gentle auto-progression when visible and not hovered (paused when reducedMotion)
   useEffect(() => {
