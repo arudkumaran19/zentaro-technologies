@@ -44,11 +44,12 @@ export function useViewportWheelStepper({
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
 
-      const rect = el.getBoundingClientRect()
       const vh = window.innerHeight
+      const deltaPx = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * vh : e.deltaY
+      const rect = el.getBoundingClientRect()
       const availableH = Math.max(320, vh - navTop)
       const cur = activeRef.current
-      const dir: 1 | -1 = e.deltaY > 0 ? 1 : -1
+      const dir: 1 | -1 = deltaPx > 0 ? 1 : -1
       const canAdvance = (dir === 1 && cur < total - 1) || (dir === -1 && cur > 0)
 
       if (!canAdvance) {
@@ -103,7 +104,7 @@ export function useViewportWheelStepper({
 
       if (now < lockUntilRef.current) return
 
-      deltaAccRef.current += e.deltaY
+      deltaAccRef.current += deltaPx
       if (Math.abs(deltaAccRef.current) < 20) return
 
       deltaAccRef.current = 0
