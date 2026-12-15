@@ -209,7 +209,14 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                       aria-controls={panelId}
                       className="ent-hacc-collapsed-btn"
                       data-tooltip={`View how we can help ${cat.title}`}
-                      onClick={() => setActiveIndex(idx)}
+                      onClick={(e) => {
+                      setActiveIndex(idx)
+                      e.currentTarget.scrollIntoView({
+                        behavior: reducedMotion ? 'auto' : 'smooth',
+                        inline: 'center',
+                        block: 'nearest',
+                      })
+                    }}
                       onKeyDown={(e) => handleKeyDown(e, idx)}
                     >
                       <span className="ent-hacc-vertical-title">{cat.title}</span>
@@ -308,7 +315,14 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                     role="tab"
                     aria-selected={isActive}
                     className={isActive ? 'ent-partner-mobile-tab is-active' : 'ent-partner-mobile-tab'}
-                    onClick={() => setActiveIndex(idx)}
+                    onClick={(e) => {
+                      setActiveIndex(idx)
+                      e.currentTarget.scrollIntoView({
+                        behavior: reducedMotion ? 'auto' : 'smooth',
+                        inline: 'center',
+                        block: 'nearest',
+                      })
+                    }}
                   >
                     <span className="mono-text">{cat.number}</span>
                     <span>{cat.title}</span>
