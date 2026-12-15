@@ -17,6 +17,8 @@ import {
   HeartHandshake,
   Laptop,
   Lightbulb,
+  Pause,
+  Play,
   Scale,
   ShieldCheck,
   Sprout,
@@ -217,6 +219,16 @@ export default function ImpactPage() {
   const [submitSuccess, setSubmitSuccess] = useState<{ referenceCode: string; message: string } | null>(null)
   const [activePillarIndex, setActivePillarIndex] = useState(0)
   const [isCompactViewport, setIsCompactViewport] = useState(false)
+  const [autoplayPaused, setAutoplayPaused] = useState(false)
+  const [stageHovered, setStageHovered] = useState(false)
+  const [pillarsInView, setPillarsInView] = useState(false)
+  const pillarsSectionRef = useRef<HTMLElement | null>(null)
+  const activePillarRef = useRef(0)
+  const wheelLockUntilRef = useRef(0)
+
+  useEffect(() => {
+    activePillarRef.current = activePillarIndex
+  }, [activePillarIndex])
 
   useEffect(() => {
     const checkViewport = () => setIsCompactViewport(window.innerWidth < 860)
@@ -224,6 +236,64 @@ export default function ImpactPage() {
     window.addEventListener('resize', checkViewport, { passive: true })
     return () => window.removeEventListener('resize', checkViewport)
   }, [])
+
+  // Observe whether #impact-pillars is in view for autoplay
+  useEffect(() => {
+    const el = pillarsSectionRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setPillarsInView(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setPillarsInView(Boolean(entries[0]?.isIntersecting))
+      },
+      { threshold: 0.3 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Autoplay Coverflow every 4.5s while visible and not paused/hovered/reducedMotion
+  useEffect(() => {
+    if (reducedMotion || autoplayPaused || stageHovered || !pillarsInView) return
+    const timer = window.setInterval(() => {
+      setActivePillarIndex((prev) => (prev + 1) % PILLARS.length)
+    }, 4500)
+    return () => window.clearInterval(timer)
+  }, [reducedMotion, autoplayPaused, stageHovered, pillarsInView])
+
+  // Wheel-to-advance Coverflow while scrolling inside #impact-pillars on desktop
+  useEffect(() => {
+    const el = pillarsSectionRef.current
+    if (!el || isCompactViewport) return
+
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 14) return
+      const cur = activePillarRef.current
+      const scrollingDown = e.deltaY > 0
+      const scrollingUp = e.deltaY < 0
+
+      if (scrollingDown && cur < PILLARS.length - 1) {
+        e.preventDefault()
+        e.stopPropagation()
+        const now = Date.now()
+        if (now < wheelLockUntilRef.current) return
+        wheelLockUntilRef.current = now + 420
+        setActivePillarIndex(cur + 1)
+      } else if (scrollingUp && cur > 0) {
+        e.preventDefault()
+        e.stopPropagation()
+        const now = Date.now()
+        if (now < wheelLockUntilRef.current) return
+        wheelLockUntilRef.current = now + 420
+        setActivePillarIndex(cur - 1)
+      }
+    }
+
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [isCompactViewport])
 
   const prevPillar = () => setActivePillarIndex((prev) => (prev - 1 + PILLARS.length) % PILLARS.length)
   const nextPillar = () => setActivePillarIndex((prev) => (prev + 1) % PILLARS.length)
@@ -426,7 +496,11 @@ export default function ImpactPage() {
         </section>
 
         {/* 3. FOUR PLANNED IMPACT PILLARS (3D COVERFLOW CAROUSEL) */}
-        <section className="ent-section surface-pearl has-atmosphere impact-pillars-section" id="impact-pillars">
+        <section
+          className="ent-section surface-pearl has-atmosphere impact-pillars-section"
+          id="impact-pillars"
+          ref={pillarsSectionRef}
+        >
           <SectionAtmosphere variant="pearl-grid" />
           <div className="ent-container impact-container">
             <div className="impact-coverflow-head-row">
@@ -443,6 +517,16 @@ export default function ImpactPage() {
                 <span className="impact-coverflow-counter mono-text">
                   0{activePillarIndex + 1} / 0{PILLARS.length}
                 </span>
+                <button
+                  type="button"
+                  className="impact-coverflow-arrow"
+                  onClick={() => setAutoplayPaused((prev) => !prev)}
+                  aria-pressed={autoplayPaused}
+                  aria-label={autoplayPaused ? 'Resume pillar autoplay' : 'Pause pillar autoplay'}
+                  data-tooltip={autoplayPaused ? 'Resume autoplay' : 'Pause autoplay'}
+                >
+                  {autoplayPaused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
+                </button>
                 <button
                   type="button"
                   className="impact-coverflow-arrow"
@@ -500,6 +584,10 @@ export default function ImpactPage() {
               aria-roledescription="carousel"
               aria-label="Four Planned Impact Pillars"
               tabIndex={0}
+              onMouseEnter={() => setStageHovered(true)}
+              onMouseLeave={() => setStageHovered(false)}
+              onFocus={() => setStageHovered(true)}
+              onBlur={() => setStageHovered(false)}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowLeft') {
                   e.preventDefault()
@@ -517,7 +605,7 @@ export default function ImpactPage() {
                 const absOffset = Math.abs(offset)
                 const isCenter = offset === 0
 
-                const xTranslate = isCompactViewport ? offset * 104 : offset * 310
+                const xTranslate = isCompactViewport ? `${offset * 100}%` : offset * 270
                 const scale = isCenter ? 1 : absOffset === 1 ? (isCompactViewport ? 0.92 : 0.84) : 0.72
                 const rotateY = reducedMotion || isCompactViewport ? 0 : offset * -18
                 const opacity = isCenter ? 1 : absOffset === 1 ? (isCompactViewport ? 0 : 0.62) : 0
@@ -533,12 +621,12 @@ export default function ImpactPage() {
                     animate={
                       reducedMotion
                         ? {
-                            x: isCompactViewport ? `${offset * 100}%` : xTranslate,
+                            x: xTranslate,
                             scale,
                             opacity,
                           }
                         : {
-                            x: isCompactViewport ? `${offset * 100}%` : xTranslate,
+                            x: xTranslate,
                             scale,
                             rotateY,
                             opacity,
