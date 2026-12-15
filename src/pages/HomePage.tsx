@@ -19,6 +19,7 @@ import Footer from '../components/layout/Footer'
 import NeuralCanvas from '../components/three/NeuralCanvas'
 import PartnerEcosystemSection from '../components/home/PartnerEcosystemSection'
 import DisciplinesStackSection from '../components/home/DisciplinesStackSection'
+import EngineeringJourneySection from '../components/home/EngineeringJourneySection'
 import { PhilosophySymbol, SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
 import { findAuthorProfileUrl } from '../config/site'
 import { useI18n } from '../i18n/I18nContext'
@@ -1064,55 +1065,21 @@ export default function HomePage({
             </div>
           </section>
 
-          {/* 7. DEEP MIDNIGHT NAVY APPROACH SPOTLIGHT + PHOTOGRAPHY + TECH MATRIX */}
-          <section className="ent-section ent-chapter-stage surface-navy has-atmosphere" id="approach">
+          {/* 7. SCROLL-DRIVEN ENGINEERING JOURNEY + TECHNOLOGY STACK */}
+          <EngineeringJourneySection
+            heading={ui.approachSection.heading}
+            lead={ui.approachSection.lead}
+            ctaLabel={ui.approachSection.cta}
+            steps={approachSteps}
+            onCtaClick={() => {
+              trackEvent('cta_click', { label: 'approach_cta', category: 'approach', section: 'approach' })
+              scrollToSection('#contact', reducedMotion)
+            }}
+          />
+
+          <section className="ent-section ent-chapter-stage surface-navy has-atmosphere" id="technology">
             <SectionAtmosphere variant="navy-beam" />
-            <div className="ent-container ent-spotlight-grid">
-              <div className="ent-spotlight-copy">
-                <h2 className="gsap-reveal-head">{ui.approachSection.heading}</h2>
-                <p className="ent-spotlight-lead gsap-reveal-text">{ui.approachSection.lead}</p>
-
-                <div className="ent-process-steps gsap-reveal-group">
-                  {approachSteps.map((step) => (
-                    <div className="ent-process-row" key={step.n}>
-                      <span className="ent-step-num mono-text">{step.n}</span>
-                      <strong>{step.title}</strong>
-                      <p>{step.desc}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <a
-                  className="ent-pill-primary"
-                  href="#contact"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    scrollToSection('#contact', reducedMotion)
-                  }}
-                >
-                  {ui.approachSection.cta} <ArrowRight size={16} aria-hidden="true" />
-                </a>
-              </div>
-
-              <div className="ent-approach-media">
-                <figure className="ent-approach-photo-frame">
-                  <div className="ent-approach-img-wrap gsap-reveal-media">
-                    <img
-                      src="/images/approach-engineering.webp"
-                      srcSet="/images/approach-engineering-640w.webp 640w, /images/approach-engineering.webp 1200w"
-                      sizes="(max-width: 767px) 92vw, (max-width: 1100px) 88vw, 660px"
-                      alt={ui.approachSection.photoAlt}
-                      width="1200"
-                      height="896"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
-                </figure>
-              </div>
-            </div>
-
-            <div className="ent-container ent-tech-wrap" id="technology">
+            <div className="ent-container">
               <div className="ent-tech-header gsap-reveal-head">
                 <h3>{ui.approachSection.techTitle}</h3>
                 <p>{ui.approachSection.techDisclaimer}</p>
