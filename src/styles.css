@@ -13429,6 +13429,8 @@ blockquote {
 
 .ent-hacc-expanded-media {
   position: relative;
+  min-height: 0;
+  height: 100%;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid rgba(200, 206, 216, 0.75);
