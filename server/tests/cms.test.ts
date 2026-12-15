@@ -1921,3 +1921,52 @@ test('Admin Remember Me, 30-minute idle auto-logout, heartbeat, and session revo
   const revokedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: remCookie1 } })
   assert.equal(revokedCheck.status, 401)
 })
+
+test('Zentaro Impact pre-launch Stay Connected API, SSR metadata, sitemap, llms.txt, and Markdown', async () => {
+  const badRes = await fetch(`${baseUrl}/api/impact/interest`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'A',
+      email: 'not-an-email',
+      areaOfInterest: 'volunteering',
+      consentUpdates: true,
+    }),
+  })
+  assert.equal(badRes.status, 400)
+
+  const okRes = await fetch(`${baseUrl}/api/impact/interest`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Kavindi Perera',
+      email: `kavindi.${Date.now()}@example.com`,
+      areaOfInterest: 'educational-collaboration',
+      organisation: 'Colombo Tech Youth Circle',
+      message: 'Interested in collaborating on introductory coding workshops when launched.',
+      consentUpdates: true,
+      sourcePage: '/impact',
+    }),
+  })
+  assert.equal(okRes.status, 201)
+  const okBody = (await okRes.json()) as { ok: boolean; referenceCode: string }
+  assert.equal(okBody.ok, true)
+  assert.ok(okBody.referenceCode.startsWith('ZNT-IMP-'))
+
+  const ssrRes = await fetch(`${baseUrl}/impact`)
+  assert.equal(ssrRes.status, 200)
+  const ssrHtml = await ssrRes.text()
+  assert.ok(ssrHtml.includes('Zentaro Impact | Technology for Positive Change'))
+  assert.ok(ssrHtml.includes('/images/impact/impact-hero.webp'))
+
+  const mdRes = await fetch(`${baseUrl}/impact`, { headers: { Accept: 'text/markdown' } })
+  assert.equal(mdRes.status, 200)
+  const mdText = await mdRes.text()
+  assert.ok(mdText.includes('ZENTARO IMPACT IS COMING SOON'))
+  assert.ok(mdText.includes('Digital Education & Accessibility'))
+
+  const smRes = await fetch(`${baseUrl}/sitemap.xml`)
+  assert.ok((await smRes.text()).includes('https://zentarotechs.com/impact'))
+  const llmsRes = await fetch(`${baseUrl}/llms.txt`)
+  assert.ok((await llmsRes.text()).includes('/impact'))
+})
