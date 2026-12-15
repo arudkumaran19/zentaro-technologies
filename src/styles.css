@@ -1903,32 +1903,36 @@ blockquote {
 
 .ent-highlight-row {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 15px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
   border: 1px solid var(--border-light);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-standard-card);
   background: var(--color-porcelain-elevated);
+  overflow: hidden;
   text-decoration: none;
+  box-shadow: var(--shadow-card);
   transition:
-    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ent-highlight-row:hover {
-  border-color: var(--color-cobalt);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card);
+  border-color: rgba(52, 87, 213, 0.38);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .ent-highlight-thumb {
-  width: 78px;
-  height: 64px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
   flex-shrink: 0;
-  border-radius: 9px;
+  border-radius: 0;
   overflow: hidden;
-  border: 1px solid var(--border-light);
+  border: 0;
   background: var(--color-mist);
 }
 
@@ -1941,8 +1945,11 @@ blockquote {
 
 .ent-highlight-copy {
   min-width: 0;
-  display: grid;
-  gap: 4px;
+  flex: 1;
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .ent-highlight-copy > span.mono-text {
@@ -1953,7 +1960,7 @@ blockquote {
 
 .ent-highlight-copy strong {
   font-family: var(--font-display);
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text-on-light);
   line-height: 1.3;
@@ -1961,8 +1968,8 @@ blockquote {
 
 .ent-highlight-copy p {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.54;
+  font-size: 13.5px;
+  line-height: 1.56;
   color: var(--text-on-light-secondary);
 }
 
@@ -1970,7 +1977,8 @@ blockquote {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin-top: 4px;
+  margin-top: auto;
+  padding-top: 8px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--color-cobalt-active);
@@ -6322,8 +6330,9 @@ blockquote {
 
   .ent-highlight-row {
     flex-direction: column;
-    padding: 16px;
-    gap: 12px;
+    padding: 0;
+    gap: 0;
+    border-radius: 26px;
   }
 
   .ent-highlight-thumb {
@@ -13288,11 +13297,15 @@ blockquote {
 .ent-hacc-item {
   flex: 0 0 74px;
   min-width: 74px;
-  border-radius: 18px;
+  border-radius: var(--radius-secondary-panel);
   border: 1px solid #c8ced8;
   background: #f5f2ea;
   overflow: hidden;
-  transition: flex-grow 380ms cubic-bezier(0.2, 0, 0, 1), border-color 200ms ease, background-color 200ms ease;
+  transition:
+    flex-grow 380ms cubic-bezier(0.2, 0, 0, 1),
+    border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    background-color 200ms ease;
 }
 
 .ent-hacc-item:hover:not(.is-active) {
@@ -13303,6 +13316,7 @@ blockquote {
 .ent-hacc-item.is-active {
   flex: 1 1 auto;
   min-width: 0;
+  border-radius: var(--radius-feature-card);
   background: #ffffff;
   border-color: rgba(52, 87, 213, 0.35);
   box-shadow: 0 22px 46px -22px rgba(32, 43, 64, 0.2);
@@ -13359,10 +13373,10 @@ blockquote {
 
 .ent-hacc-expanded {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
   height: 100%;
-  gap: 24px;
-  padding: 28px;
+  gap: 0;
+  padding: 0;
   align-items: stretch;
 }
 
@@ -13371,6 +13385,7 @@ blockquote {
   flex-direction: column;
   justify-content: center;
   gap: 12px;
+  padding: 28px 34px;
   min-width: 0;
 }
 
@@ -13431,9 +13446,9 @@ blockquote {
   position: relative;
   min-height: 0;
   height: 100%;
-  border-radius: 14px;
+  border-radius: var(--radius-feature-card);
   overflow: hidden;
-  border: 1px solid rgba(200, 206, 216, 0.75);
+  border: 0;
   background: #f5f2ea;
 }
 
@@ -13495,13 +13510,14 @@ blockquote {
 .ent-partner-mobile-card {
   background: #ffffff;
   border: 1px solid rgba(200, 206, 216, 0.85);
-  border-radius: 18px;
+  border-radius: 28px;
   overflow: hidden;
   box-shadow: 0 16px 34px -20px rgba(32, 43, 64, 0.16);
 }
 
 .ent-partner-mobile-media {
   aspect-ratio: 16 / 9;
+  border-radius: 0 0 28px 28px;
   overflow: hidden;
   background: #f5f2ea;
 }
@@ -13529,12 +13545,12 @@ blockquote {
 
 .ent-disc-header {
   max-width: 680px;
-  margin: 0 auto 20px;
+  margin: 0 auto clamp(28px, 3vw, 38px);
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .ent-disc-header .ent-partner-eyebrow {
@@ -13567,7 +13583,7 @@ blockquote {
 .ent-stack-stage {
   position: relative;
   width: 100%;
-  min-height: 390px;
+  min-height: 416px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13575,19 +13591,20 @@ blockquote {
   transform-style: preserve-3d;
   overflow-x: clip;
   overflow-y: visible;
-  padding: 10px 0 14px;
+  padding: 12px 0 16px;
 }
 
 .ent-stack-card {
   position: absolute;
-  width: min(850px, calc(100% - 110px));
+  width: min(890px, calc(100% - 110px));
+  height: 384px;
   display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: 24px;
-  padding: 14px;
+  grid-template-columns: minmax(0, 0.43fr) minmax(0, 0.57fr);
+  gap: 0;
+  padding: 0;
   background: #faf9f6;
   border: 1px solid #c8ced8;
-  border-radius: 36px;
+  border-radius: var(--radius-feature-card);
   overflow: hidden;
   box-shadow: 0 24px 52px -22px rgba(32, 43, 64, 0.2);
   cursor: pointer;
@@ -13609,10 +13626,10 @@ blockquote {
 
 .ent-stack-card-media {
   position: relative;
-  min-height: 310px;
-  max-height: 340px;
-  border-radius: 24px;
-  border: 1px solid rgba(200, 206, 216, 0.6);
+  min-height: 0;
+  height: 100%;
+  border-radius: var(--radius-feature-card);
+  border: 0;
   background: #e9edf4;
   overflow: hidden;
 }
@@ -13631,11 +13648,12 @@ blockquote {
 }
 
 .ent-stack-card-body {
-  padding: 12px 16px 12px 0;
+  padding: 26px 32px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 9px;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
 .ent-stack-card-meta {
@@ -13697,9 +13715,18 @@ blockquote {
 
 .ent-stack-card-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 10px;
-  margin-top: 4px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.ent-stack-card-actions .ent-pill-primary,
+.ent-stack-card-actions .ent-pill-outline-dark {
+  padding: 10px 18px;
+  font-size: 0.84rem;
+  white-space: nowrap;
 }
 
 .ent-stack-arrow {
@@ -13857,26 +13884,33 @@ blockquote {
   }
 
   .ent-stack-stage {
-    min-height: 545px;
+    min-height: 650px;
+    padding-bottom: 58px;
   }
 
   .ent-stack-card {
     width: 100%;
+    height: auto;
     grid-template-columns: 1fr;
-    gap: 14px;
-    padding: 12px;
+    gap: 0;
+    padding: 0;
     border-radius: 28px;
   }
 
+  .ent-stack-card-actions {
+    flex-wrap: wrap;
+  }
+
   .ent-stack-card-media {
+    width: 100%;
+    height: 205px;
     min-height: 0;
-    max-height: 220px;
-    border-radius: 18px;
-    aspect-ratio: 16 / 9;
+    max-height: none;
+    border-radius: 0 0 28px 28px;
   }
 
   .ent-stack-card-body {
-    padding: 4px 8px 10px;
+    padding: 20px 22px 24px;
   }
 
   .ent-stack-cap-list {
@@ -13886,7 +13920,7 @@ blockquote {
   .ent-stack-arrow.is-prev,
   .ent-stack-arrow.is-next {
     position: absolute;
-    bottom: -46px;
+    bottom: 6px;
   }
 
   .ent-stack-arrow.is-prev {
@@ -13949,7 +13983,6 @@ blockquote {
 .ent-faq-card,
 .ent-tech-card,
 .ent-mega-card,
-.ent-hacc-item,
 .archive-article-card,
 .article-toc-card,
 .service-summary-card,
@@ -13986,7 +14019,6 @@ blockquote {
 .article-hero-media-frame,
 .service-story-frame,
 .ent-cap-image-frame,
-.ent-hacc-expanded-media,
 .ent-approach-photo-frame,
 .ent-approach-img-wrap,
 .impact-reporting-areas,
@@ -14008,6 +14040,10 @@ blockquote {
 @supports (corner-shape: squircle) {
   .ent-stack-card,
   .ent-stack-card-media,
+  .ent-hacc-item.is-active,
+  .ent-hacc-expanded-media,
+  .ent-partner-mobile-media,
+  .ent-highlight-row,
   .ent-split-showcase,
   .ent-modal-card,
   .featured-article-card,
@@ -14064,7 +14100,6 @@ blockquote {
   .article-hero-media-frame,
   .service-story-frame,
   .ent-cap-image-frame,
-  .ent-hacc-expanded-media,
   .ent-approach-photo-frame,
   .ent-approach-img-wrap,
   .impact-reporting-areas,
