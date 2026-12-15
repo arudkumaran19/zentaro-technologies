@@ -84,18 +84,21 @@ export default function EngineeringJourneySection({
     preloadImages(STAGE_VISUALS.map((v) => v.image))
   }, [])
 
-  // Viewport-gated scroll-to-advance on desktop: only engages once the full section is framed inside the viewport
+  // Viewport-gated scroll-to-advance on desktop: prevents trackpad inertia leaks once framed in viewport
   useEffect(() => {
     const el = sectionRef.current
     if (!el || typeof window === 'undefined' || window.innerWidth < 960) return
 
     const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 16 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+      if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
 
       const rect = el.getBoundingClientRect()
       const vh = window.innerHeight
-      // Engage only when the section is cleanly framed within the viewport (no under/overflow hijack)
-      const isFramedInViewport = rect.top <= 92 && rect.top >= -48 && rect.bottom >= vh - 90
+      const visibleHeight = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0))
+      const isFramedInViewport =
+        visibleHeight >= Math.min(rect.height * 0.7, vh * 0.65) &&
+        rect.top <= 120 &&
+        rect.bottom >= vh * 0.55
       if (!isFramedInViewport) return
 
       const cur = activeRef.current
@@ -104,7 +107,10 @@ export default function EngineeringJourneySection({
       const canAdvance = (goingDown && cur < steps.length - 1) || (goingUp && cur > 0)
       if (!canAdvance) return
 
+      // Always prevent default inside active stage bounds so trackpad inertia cannot leak page scroll
       e.preventDefault()
+      e.stopPropagation()
+      if (Math.abs(e.deltaY) < 8) return
       const now = Date.now()
       if (now < wheelLockUntilRef.current) return
       wheelLockUntilRef.current = now + 400
