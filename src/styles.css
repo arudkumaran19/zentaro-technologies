@@ -13967,6 +13967,337 @@ blockquote {
 }
 
 /* ============================================================
+   SCROLL-DRIVEN ENGINEERING JOURNEY (UNDERSTAND FIRST)
+   ============================================================ */
+.ent-journey-section {
+  padding: clamp(48px, 5vw, 84px) 0;
+}
+
+.ent-journey-header {
+  max-width: 680px;
+  margin-bottom: clamp(28px, 3.4vw, 44px);
+}
+
+.ent-journey-header h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: #202b40;
+  margin: 0 0 12px;
+}
+
+.ent-journey-lead {
+  font-size: 1rem;
+  line-height: 1.62;
+  color: #3b475e;
+  max-width: 58ch;
+  margin: 0;
+}
+
+.ent-journey-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: clamp(28px, 4vw, 60px);
+  align-items: start;
+}
+
+.ent-journey-timeline-wrap {
+  position: relative;
+  padding-left: 34px;
+}
+
+.ent-journey-track {
+  position: absolute;
+  left: 11px;
+  top: 22px;
+  bottom: 22px;
+  width: 2px;
+  background: #c8ced8;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ent-journey-track-fill {
+  width: 100%;
+  height: 100%;
+  background: #3457d5;
+  transform-origin: top center;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ent-journey-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ent-journey-step {
+  position: relative;
+}
+
+.ent-journey-step-btn {
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 24px;
+  padding: 20px 22px;
+  cursor: pointer;
+  display: block;
+  transition:
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ent-journey-step:hover .ent-journey-step-btn {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(200, 206, 216, 0.55);
+}
+
+.ent-journey-step.is-active .ent-journey-step-btn {
+  background: #ffffff;
+  border-color: rgba(52, 87, 213, 0.24);
+  box-shadow: 0 18px 40px -22px rgba(32, 43, 64, 0.16);
+}
+
+.ent-journey-node {
+  position: absolute;
+  left: -34px;
+  top: 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #f5f2ea;
+  border: 2px solid #c8ced8;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.ent-journey-node-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #c8ced8;
+  transition: background-color 260ms ease, transform 260ms ease;
+}
+
+.ent-journey-step.is-completed .ent-journey-node {
+  background: #3457d5;
+  border-color: #3457d5;
+}
+
+.ent-journey-step.is-active .ent-journey-node {
+  background: #ffffff;
+  border-color: #3457d5;
+  box-shadow: 0 0 0 5px rgba(52, 87, 213, 0.14);
+}
+
+.ent-journey-step.is-active .ent-journey-node-dot {
+  background: #3457d5;
+  transform: scale(1.15);
+}
+
+.ent-journey-step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ent-journey-step-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.ent-journey-step-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #9e7e53;
+  transition: color 220ms ease;
+}
+
+.ent-journey-step.is-active .ent-journey-step-num {
+  color: #3457d5;
+}
+
+.ent-journey-step-meta strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #202b40;
+}
+
+.ent-journey-step-content p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.58;
+  color: #4b5a75;
+  transition: color 220ms ease;
+}
+
+.ent-journey-step.is-active .ent-journey-step-content p {
+  color: #202b40;
+}
+
+.ent-journey-mobile-media {
+  display: none;
+}
+
+.ent-journey-cta-wrap {
+  margin-top: 26px;
+  padding-left: 34px;
+}
+
+.ent-journey-sticky-col {
+  position: sticky;
+  top: 96px;
+}
+
+.ent-journey-sticky-card {
+  background: #ffffff;
+  border: 1px solid rgba(200, 206, 216, 0.72);
+  border-radius: var(--radius-hero-feature);
+  padding: 16px;
+  box-shadow: 0 24px 56px -24px rgba(32, 43, 64, 0.14);
+}
+
+.ent-journey-inset-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-image-frame);
+  overflow: hidden;
+  border: 1px solid rgba(200, 206, 216, 0.55);
+  background: #e9edf4;
+}
+
+.ent-journey-inset-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ent-journey-panel-meta {
+  padding: 18px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ent-journey-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ent-journey-panel-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #3457d5;
+}
+
+.ent-journey-panel-caption-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9e7e53;
+}
+
+.ent-journey-panel-meta h3 {
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  font-weight: 600;
+  color: #202b40;
+  margin: 2px 0 0;
+}
+
+.ent-journey-panel-meta p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.54;
+  color: #3b475e;
+}
+
+@media (max-width: 1024px) {
+  .ent-journey-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    gap: 24px;
+  }
+
+  .ent-journey-sticky-card {
+    border-radius: 38px;
+    padding: 14px;
+  }
+
+  .ent-journey-inset-frame {
+    border-radius: 26px;
+  }
+}
+
+@media (max-width: 859px) {
+  .ent-journey-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ent-journey-sticky-col {
+    display: none;
+  }
+
+  .ent-journey-step-btn {
+    padding: 16px;
+    border-radius: 22px;
+    background: #ffffff;
+    border-color: rgba(200, 206, 216, 0.65);
+  }
+
+  .ent-journey-mobile-media {
+    display: block;
+    margin-top: 10px;
+    aspect-ratio: 16 / 9;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(200, 206, 216, 0.6);
+    background: #e9edf4;
+  }
+
+  .ent-journey-mobile-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .ent-journey-cta-wrap {
+    padding-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ent-journey-track-fill,
+  .ent-journey-step-btn,
+  .ent-journey-node {
+    transition: none;
+  }
+}
+
+/* ============================================================
    APPLE-STYLE CONCENTRIC SQUIRCLE CORNER SYSTEM
    ============================================================ */
 .ent-split-showcase,
@@ -14051,6 +14382,8 @@ blockquote {
 @supports (corner-shape: squircle) {
   .ent-stack-card,
   .ent-stack-card-media,
+  .ent-journey-sticky-card,
+  .ent-journey-inset-frame,
   .ent-hacc-item,
   .ent-hacc-item.is-active,
   .ent-hacc-expanded-media,
