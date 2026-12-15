@@ -13298,10 +13298,9 @@ blockquote {
   flex: 0 0 74px;
   min-width: 74px;
   border-radius: var(--radius-secondary-panel);
-  border: 1px solid rgba(200, 206, 216, 0.72);
-  border-top-color: rgba(255, 255, 255, 0.86);
-  border-left-color: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(200, 206, 216, 0.65);
   background: #f5f2ea;
+  background-clip: padding-box;
   box-shadow: var(--shadow-soft-neu-subtle);
   overflow: hidden;
   transition:
@@ -13322,9 +13321,7 @@ blockquote {
   min-width: 0;
   border-radius: var(--radius-major-feature);
   background: #ffffff;
-  border-color: rgba(200, 206, 216, 0.78);
-  border-top-color: rgba(255, 255, 255, 0.95);
-  border-left-color: rgba(255, 255, 255, 0.85);
+  border-color: rgba(200, 206, 216, 0.65);
   box-shadow: var(--shadow-soft-neu);
 }
 
@@ -13516,8 +13513,8 @@ blockquote {
 
 .ent-partner-mobile-card {
   background: #ffffff;
-  border: 1px solid rgba(200, 206, 216, 0.78);
-  border-top-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(200, 206, 216, 0.65);
+  background-clip: padding-box;
   border-radius: 32px;
   overflow: hidden;
   box-shadow: var(--shadow-soft-neu);
@@ -13613,9 +13610,8 @@ blockquote {
   gap: 0;
   padding: 0;
   background: #faf9f6;
-  border: 1px solid rgba(200, 206, 216, 0.72);
-  border-top-color: rgba(255, 255, 255, 0.88);
-  border-left-color: rgba(255, 255, 255, 0.78);
+  background-clip: padding-box;
+  border: 1px solid rgba(200, 206, 216, 0.62);
   border-radius: var(--radius-major-feature);
   overflow: hidden;
   box-shadow: var(--shadow-soft-neu-subtle);
@@ -13627,9 +13623,7 @@ blockquote {
 
 .ent-stack-card.is-center {
   background: #ffffff;
-  border-color: rgba(200, 206, 216, 0.78);
-  border-top-color: rgba(255, 255, 255, 0.96);
-  border-left-color: rgba(255, 255, 255, 0.88);
+  border-color: rgba(200, 206, 216, 0.68);
   box-shadow: var(--shadow-soft-neu);
   cursor: grab;
 }
