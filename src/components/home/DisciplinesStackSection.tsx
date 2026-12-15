@@ -200,7 +200,7 @@ export default function DisciplinesStackSection({
     if (!el || isMobile) return
 
     const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 14) return
+      if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
       const stageEl = stageRef.current
       if (!stageEl) return
 
@@ -211,19 +211,21 @@ export default function DisciplinesStackSection({
       const scrollingUp = e.deltaY < 0
 
       if (scrollingDown) {
-        const readyDown = stageRect.bottom <= vh - 10 || stageRect.top <= 90
+        const readyDown = stageRect.bottom <= vh - 10 || stageRect.top <= 96
         if (!readyDown || cur >= SEVEN_DISCIPLINES.length - 1) return
         e.preventDefault()
         e.stopPropagation()
+        if (Math.abs(e.deltaY) < 8) return
         const now = Date.now()
         if (now < wheelLockUntilRef.current) return
         wheelLockUntilRef.current = now + 420
         setActiveIndex(cur + 1)
       } else if (scrollingUp) {
-        const readyUp = stageRect.top >= 68 || stageRect.bottom >= vh - 90
+        const readyUp = stageRect.top >= 68 || stageRect.bottom >= vh - 96
         if (!readyUp || cur <= 0) return
         e.preventDefault()
         e.stopPropagation()
+        if (Math.abs(e.deltaY) < 8) return
         const now = Date.now()
         if (now < wheelLockUntilRef.current) return
         wheelLockUntilRef.current = now + 420
