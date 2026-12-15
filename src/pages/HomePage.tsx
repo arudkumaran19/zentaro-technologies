@@ -26,7 +26,15 @@ import { useLocalizedData } from '../i18n/useLocalizedData'
 import { cmsApi, type CmsArticle, type CmsAuthor } from '../lib/api'
 import { recordReplayFormStage, trackEvent } from '../lib/analytics'
 import { EASE_EDITORIAL, scrollToSection, setupScrollReveal, SPRING_PILL } from '../lib/motion'
-import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebPageJsonLd, buildWebsiteJsonLd, slugifyAuthorName, useSeoMeta } from '../lib/seo'
+import {
+  buildFaqJsonLd,
+  buildOrganizationJsonLd,
+  buildWebPageJsonLd,
+  buildWebsiteJsonLd,
+  resolveAbsoluteUrl,
+  slugifyAuthorName,
+  useSeoMeta,
+} from '../lib/seo'
 
 const HeroScene = lazy(() => import('../components/three/HeroScene'))
 
@@ -220,7 +228,6 @@ export default function HomePage({
     whyChooseZentaro,
     companyObjectives,
     engagementTypes,
-    conceptHighlights,
     approachSteps,
     technologyGroups,
     leadership,
@@ -307,6 +314,22 @@ export default function HomePage({
         inLanguage: locale,
       }),
       buildFaqJsonLd(faqs),
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: 'Zentaro Technologies Integrated Engineering Disciplines',
+        itemListElement: services.map((s, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          item: {
+            '@type': 'Service',
+            name: s.title,
+            description: s.line,
+            url: resolveAbsoluteUrl(`/services/${s.id}`),
+            provider: { '@id': `${resolveAbsoluteUrl('/').replace(/\/+$/, '')}/#organization` },
+          },
+        })),
+      },
     ],
   })
 
@@ -842,37 +865,6 @@ export default function HomePage({
               embedded
               onExplorePartner={(categoryTitle) => preselectAndScrollToContact(categoryTitle)}
             />
-
-            <div className="ent-container ent-highlights-wrap">
-              <div className="ent-highlights-head gsap-reveal-head">
-                <h2 className="ent-subsection-title">{ui.about.highlightsTitle}</h2>
-                <p className="ent-subsection-sub">{ui.about.highlightsSub}</p>
-              </div>
-              <div className="ent-highlights-strip gsap-reveal-group">
-                {conceptHighlights.map((item) => (
-                  <Link className="ent-highlight-row" to={item.href} key={item.id}>
-                    <div className="ent-highlight-thumb">
-                      <img
-                        src={item.image}
-                        alt={item.imageAlt}
-                        width="168"
-                        height="112"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-                    <div className="ent-highlight-copy">
-                      <span className="mono-text">{item.tag}</span>
-                      <strong>{item.title}</strong>
-                      <p>{item.summary}</p>
-                      <span className="ent-highlight-cta">
-                        {item.ctaLabel} <ArrowRight size={14} aria-hidden="true" />
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
           </section>
 
           {/* 4. MIDNIGHT INK & DEEP SLATE INDUSTRIES ACCORDION */}
@@ -1116,16 +1108,6 @@ export default function HomePage({
                       decoding="async"
                     />
                   </div>
-                  <figcaption
-                    className="ent-approach-caption mono-text"
-                    aria-label={ui.approachSection.photoCaption.replace(/\s*·\s*/g, ', ')}
-                  >
-                    {ui.approachSection.photoCaption.split(' · ').map((stage) => (
-                      <span key={stage} className="ent-approach-stage">
-                        {stage}
-                      </span>
-                    ))}
-                  </figcaption>
                 </figure>
               </div>
             </div>
