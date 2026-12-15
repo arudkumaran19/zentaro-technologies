@@ -1236,6 +1236,32 @@ export const cmsApi = {
     })
   },
 
+  submitImpactInterest(payload: {
+    fullName: string
+    email: string
+    areaOfInterest:
+      | 'volunteering'
+      | 'educational-collaboration'
+      | 'nonprofit-partnerships'
+      | 'community-initiatives'
+      | 'general-enquiries'
+    organisation?: string
+    message?: string
+    consentUpdates: true
+    website?: string
+    sourcePage?: string
+  }) {
+    return requestJson<{
+      ok: boolean
+      referenceCode: string
+      emailSent: boolean
+      message: string
+    }>('/api/impact/interest', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
   adminGetAcademyOverview() {
     return requestJson<{
       categories: Array<{
