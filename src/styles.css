@@ -12623,20 +12623,21 @@ blockquote {
 .impact-coverflow-stage {
   position: relative;
   width: 100%;
-  min-height: 650px;
+  min-height: 645px;
   display: flex;
   align-items: center;
   justify-content: center;
   perspective: 1200px;
   transform-style: preserve-3d;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   outline: none;
-  padding: 20px 0 28px;
+  padding: 16px 0 24px;
 }
 
 .impact-coverflow-card {
   position: absolute;
-  width: min(520px, 100%);
+  width: min(460px, 100%);
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -12648,6 +12649,16 @@ blockquote {
   user-select: none;
   will-change: transform, opacity;
   backface-visibility: hidden;
+}
+
+.impact-coverflow-card .impact-pillar-media {
+  aspect-ratio: 16 / 8.5;
+  max-height: 225px;
+}
+
+.impact-coverflow-card .impact-pillar-body {
+  padding: 18px 22px 20px;
+  gap: 8px;
 }
 
 .impact-coverflow-card.is-center {
@@ -13109,7 +13120,7 @@ blockquote {
   }
 
   .impact-coverflow-stage {
-    min-height: 550px;
+    min-height: 585px;
   }
 
   .impact-initiatives-grid,
@@ -13139,7 +13150,7 @@ blockquote {
   }
 
   .impact-coverflow-stage {
-    min-height: 540px;
+    min-height: 585px;
   }
 
   .impact-pillar-body {
