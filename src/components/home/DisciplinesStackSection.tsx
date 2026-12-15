@@ -288,6 +288,7 @@ export default function DisciplinesStackSection({
 
               const xValue = isMobile ? `${offset * 100}%` : offset * 108
               const scale = isCenter ? 1 : absOffset === 1 ? 0.92 : absOffset === 2 ? 0.85 : 0.78
+              const rotateY = reducedMotion || isMobile ? 0 : offset * -5
               const opacity = isCenter ? 1 : isMobile ? 0 : absOffset === 1 ? 0.62 : absOffset === 2 ? 0.28 : 0
               const zIndex = 10 - absOffset
 
@@ -301,12 +302,13 @@ export default function DisciplinesStackSection({
                   animate={{
                     x: xValue,
                     scale,
+                    rotateY,
                     opacity,
                   }}
                   transition={
                     reducedMotion
                       ? { duration: 0.01 }
-                      : { type: 'spring', stiffness: 270, damping: 30, mass: 0.9 }
+                      : { type: 'spring', stiffness: 280, damping: 30, mass: 0.88 }
                   }
                   drag={isCenter ? 'x' : false}
                   dragConstraints={{ left: 0, right: 0 }}
@@ -323,7 +325,7 @@ export default function DisciplinesStackSection({
                   }}
                 >
                   <div className="ent-stack-card-media">
-                    <img
+                    <motion.img
                       src={item.image}
                       alt={item.imageAlt}
                       width={1200}
@@ -331,10 +333,24 @@ export default function DisciplinesStackSection({
                       loading="lazy"
                       decoding="async"
                       draggable={false}
+                      animate={
+                        reducedMotion
+                          ? undefined
+                          : { scale: isCenter ? 1 : 1.04 }
+                      }
+                      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
                     />
                   </div>
 
-                  <div className="ent-stack-card-body">
+                  <motion.div
+                    className="ent-stack-card-body"
+                    animate={
+                      reducedMotion
+                        ? undefined
+                        : { opacity: isCenter ? 1 : 0.55, y: isCenter ? 0 : 4 }
+                    }
+                    transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                  >
                     <div className="ent-stack-card-meta">
                       <span className="ent-stack-num mono-text">DISCIPLINE {item.number}</span>
                       <span className="ent-stack-index mono-text">
@@ -346,11 +362,25 @@ export default function DisciplinesStackSection({
                     <p>{item.description}</p>
 
                     <ul className="ent-stack-cap-list">
-                      {item.capabilities.map((cap) => (
-                        <li key={cap}>
+                      {item.capabilities.map((cap, capIdx) => (
+                        <motion.li
+                          key={cap}
+                          animate={
+                            reducedMotion
+                              ? undefined
+                              : isCenter
+                                ? { opacity: 1, y: 0 }
+                                : { opacity: 0.5, y: 2 }
+                          }
+                          transition={
+                            reducedMotion
+                              ? { duration: 0.01 }
+                              : { duration: 0.22, delay: isCenter ? 0.04 + capIdx * 0.025 : 0, ease: [0.2, 0, 0, 1] }
+                          }
+                        >
                           <CheckCircle2 size={15} aria-hidden="true" />
                           <span>{cap}</span>
-                        </li>
+                        </motion.li>
                       ))}
                     </ul>
 
@@ -375,7 +405,7 @@ export default function DisciplinesStackSection({
                         Discuss Scope
                       </button>
                     </div>
-                  </div>
+                  </motion.div>
                 </motion.article>
               )
             })}
