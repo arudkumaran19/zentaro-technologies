@@ -13988,7 +13988,7 @@ blockquote {
    SCROLL-DRIVEN ENGINEERING JOURNEY (UNDERSTAND FIRST)
    ============================================================ */
 .ent-journey-section {
-  padding: clamp(28px, 3vw, 46px) 0;
+  padding: clamp(20px, 2.2vw, 34px) 0;
 }
 
 @media (min-width: 960px) {
@@ -14012,17 +14012,17 @@ blockquote {
 
 .ent-journey-header {
   max-width: 600px;
-  margin-bottom: clamp(16px, 2vw, 24px);
+  margin-bottom: clamp(12px, 1.4vw, 18px);
 }
 
 .ent-journey-header h2 {
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 2.85vw, 2.45rem);
+  font-size: clamp(1.68rem, 2.7vw, 2.35rem);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.025em;
   color: #202b40;
-  margin: 0 0 10px;
+  margin: 0 0 6px;
 }
 
 .ent-journey-lead {
@@ -14080,8 +14080,8 @@ blockquote {
   border: 0;
   background: transparent;
   border-radius: 999px;
-  padding: 12px 18px;
-  margin: 2px 0;
+  padding: clamp(8px, 0.95vw, 11px) 16px;
+  margin: 1px 0;
   cursor: pointer;
   display: grid;
   grid-template-columns: 32px 84px 1fr;
@@ -14186,7 +14186,7 @@ blockquote {
 }
 
 .ent-journey-cta-wrap {
-  margin-top: 20px;
+  margin-top: clamp(14px, 1.5vw, 20px);
 }
 
 .ent-journey-sticky-col {
@@ -14205,7 +14205,7 @@ blockquote {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  max-height: 360px;
+  max-height: min(330px, 40svh);
   border-radius: var(--radius-image-frame);
   overflow: hidden;
   border: 1px solid rgba(200, 206, 216, 0.45);
