@@ -297,6 +297,7 @@ export default function AcademyPage() {
               width={1376}
               height={768}
               loading="eager"
+              fetchPriority="high"
               decoding="async"
             />
             <div className="academy-hero-scrim" />
