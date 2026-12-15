@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
 import { preloadImages } from '../../lib/imagePreload'
 
@@ -14,43 +14,43 @@ interface StageVisual {
   image: string
   imageSrcSet?: string
   alt: string
-  caption: string
+  headline: string
 }
 
 const STAGE_VISUALS: StageVisual[] = [
   {
     image: '/images/partners/partner-startups.webp',
     alt: 'Founders and lead engineer collaborating during an engineering discovery workshop',
-    caption: 'Engineering discovery workshop and stakeholder alignment.',
+    headline: 'Discovery workshop & alignment',
   },
   {
     image: '/images/partners/partner-midmarket.webp',
     alt: 'Engineering and operations leads mapping requirements and technical priorities',
-    caption: 'Requirements mapping, feasibility review, and technical scoping.',
+    headline: 'Requirements & feasibility mapping',
   },
   {
     image: '/images/capabilities/design-consulting.webp',
     imageSrcSet: '/images/capabilities/design-consulting-640w.webp 640w, /images/capabilities/design-consulting.webp 1200w',
     alt: 'Product architecture planning, system structure, and interface prototyping',
-    caption: 'System architecture, interface prototyping, and technical strategy.',
+    headline: 'Architecture & experience planning',
   },
   {
     image: '/images/approach-engineering.webp',
     imageSrcSet: '/images/approach-engineering-640w.webp 640w, /images/approach-engineering.webp 1200w',
     alt: 'Software engineers implementing modular systems and integrating required technologies',
-    caption: 'Modular software engineering and systems integration.',
+    headline: 'Modular software engineering',
   },
   {
     image: '/images/capabilities/cloud-devops.webp',
     imageSrcSet: '/images/capabilities/cloud-devops-640w.webp 640w, /images/capabilities/cloud-devops.webp 1200w',
     alt: 'Automated testing, validation, and resilient cloud release delivery',
-    caption: 'Software testing, validation, and resilient production deployment.',
+    headline: 'Validation & resilient delivery',
   },
   {
     image: '/images/capabilities/data-analytics.webp',
     imageSrcSet: '/images/capabilities/data-analytics-640w.webp 640w, /images/capabilities/data-analytics.webp 1200w',
     alt: 'Continuous system monitoring, telemetry, and operational optimisation',
-    caption: 'Continuous monitoring, maintenance, and operational optimisation.',
+    headline: 'Monitoring & continuous evolution',
   },
 ]
 
@@ -71,91 +71,92 @@ export default function EngineeringJourneySection({
 }: EngineeringJourneySectionProps) {
   const reducedMotion = Boolean(useReducedMotion())
   const [activeIndex, setActiveIndex] = useState(0)
-  const stepRefs = useRef<Array<HTMLLIElement | null>>([])
+  const [isHovered, setIsHovered] = useState(false)
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const activeRef = useRef(0)
+  const wheelLockUntilRef = useRef(0)
+
+  useEffect(() => {
+    activeRef.current = activeIndex
+  }, [activeIndex])
 
   useEffect(() => {
     preloadImages(STAGE_VISUALS.map((v) => v.image))
   }, [])
 
-  // Synchronise active stage with viewport scroll position via IntersectionObserver
+  // Viewport-gated scroll-to-advance on desktop so the entire section stays within one viewport
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
-    const nodes = stepRefs.current.filter((el): el is HTMLLIElement => Boolean(el))
-    if (nodes.length === 0) return
+    const el = sectionRef.current
+    if (!el || typeof window === 'undefined' || window.innerWidth < 960) return
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        let bestIdx: number | null = null
-        let bestRatio = -1
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue
-          const idxAttr = entry.target.getAttribute('data-stage-index')
-          const idx = idxAttr ? Number(idxAttr) : NaN
-          if (Number.isNaN(idx)) continue
-          if (entry.intersectionRatio > bestRatio) {
-            bestRatio = entry.intersectionRatio
-            bestIdx = idx
-          }
-        }
-        if (bestIdx !== null) {
-          setActiveIndex((prev) => (prev === bestIdx ? prev : bestIdx))
-        }
-      },
-      {
-        rootMargin: '-28% 0px -42% 0px',
-        threshold: [0.1, 0.35, 0.6],
-      },
-    )
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 18 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
 
-    for (const node of nodes) {
-      observer.observe(node)
+      const rect = el.getBoundingClientRect()
+      const vh = window.innerHeight
+      // Only engage once the section is cleanly framed inside the viewport
+      if (rect.top > 110 || rect.bottom < vh - 80) return
+
+      const cur = activeRef.current
+      const goingDown = e.deltaY > 0
+      const goingUp = e.deltaY < 0
+      const canAdvance = (goingDown && cur < steps.length - 1) || (goingUp && cur > 0)
+      if (!canAdvance) return
+
+      e.preventDefault()
+      const now = Date.now()
+      if (now < wheelLockUntilRef.current) return
+      wheelLockUntilRef.current = now + 420
+      setActiveIndex(goingDown ? cur + 1 : cur - 1)
     }
-    return () => observer.disconnect()
+
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
   }, [steps.length])
+
+  // Gentle auto-progression when visible and not hovered (paused when reducedMotion)
+  useEffect(() => {
+    if (reducedMotion || isHovered) return
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % steps.length)
+    }, 5200)
+    return () => window.clearInterval(timer)
+  }, [reducedMotion, isHovered, steps.length])
 
   const safeIndex = Math.min(activeIndex, Math.max(steps.length - 1, 0))
   const activeStep = steps[safeIndex] ?? steps[0]
   const activeVisual = STAGE_VISUALS[safeIndex] ?? STAGE_VISUALS[0]
   const progressRatio = steps.length > 1 ? safeIndex / (steps.length - 1) : 1
 
-  const handleSelectStage = (idx: number) => {
-    setActiveIndex(idx)
-    const target = stepRefs.current[idx]
-    if (target) {
-      target.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'center',
-      })
-    }
-  }
-
   const handleKeyDown = (e: React.KeyboardEvent, idx: number) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault()
-      handleSelectStage((idx + 1) % steps.length)
+      setActiveIndex((idx + 1) % steps.length)
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
       e.preventDefault()
-      handleSelectStage((idx - 1 + steps.length) % steps.length)
+      setActiveIndex((idx - 1 + steps.length) % steps.length)
     }
   }
 
   return (
     <section
+      ref={sectionRef}
       className="ent-section ent-journey-section surface-porcelain has-atmosphere"
       id="approach"
       aria-labelledby="engineering-journey-heading"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
     >
       <SectionAtmosphere variant="porcelain-grid" />
       <div className="ent-container">
-        <header className="ent-journey-header">
-          <span className="ent-partner-eyebrow">ENGINEERING METHODOLOGY</span>
-          <h2 id="engineering-journey-heading">{heading}</h2>
-          <p className="ent-journey-lead">{lead}</p>
-        </header>
-
         <div className="ent-journey-grid">
-          {/* Left Column: Vertical Engineering Timeline */}
-          <div className="ent-journey-timeline-col">
+          {/* Left Column: Heading + Compact 6-Stage Timeline + CTA */}
+          <div className="ent-journey-left-col">
+            <header className="ent-journey-header">
+              <h2 id="engineering-journey-heading">{heading}</h2>
+              <p className="ent-journey-lead">{lead}</p>
+            </header>
+
             <div className="ent-journey-timeline-wrap">
               <div className="ent-journey-track" aria-hidden="true">
                 <div
@@ -172,10 +173,6 @@ export default function EngineeringJourneySection({
                   return (
                     <li
                       key={step.n}
-                      ref={(el) => {
-                        stepRefs.current[idx] = el
-                      }}
-                      data-stage-index={idx}
                       className={[
                         'ent-journey-step',
                         isActive ? 'is-active' : '',
@@ -188,35 +185,33 @@ export default function EngineeringJourneySection({
                         type="button"
                         className="ent-journey-step-btn"
                         aria-current={isActive ? 'step' : undefined}
-                        onClick={() => handleSelectStage(idx)}
+                        onClick={() => setActiveIndex(idx)}
                         onKeyDown={(e) => handleKeyDown(e, idx)}
                       >
                         <span className="ent-journey-node" aria-hidden="true">
-                          {isCompleted ? <Check size={12} strokeWidth={2.6} /> : <span className="ent-journey-node-dot" />}
+                          <span className="ent-journey-node-dot" />
                         </span>
 
-                        <div className="ent-journey-step-content">
-                          <div className="ent-journey-step-meta">
-                            <span className="ent-journey-step-num mono-text">{step.n}</span>
-                            <strong>{step.title}</strong>
-                          </div>
-                          <p>{step.desc}</p>
-
-                          {/* Inline compact visual for mobile (< 860px) */}
-                          <div className="ent-journey-mobile-media">
-                            <img
-                              src={visual.image}
-                              srcSet={visual.imageSrcSet}
-                              sizes="92vw"
-                              alt={visual.alt}
-                              width={1200}
-                              height={900}
-                              loading={idx <= 1 ? 'eager' : 'lazy'}
-                              decoding="async"
-                            />
-                          </div>
-                        </div>
+                        <span className="ent-journey-step-num mono-text">{step.n}</span>
+                        <strong className="ent-journey-step-title">{step.title}</strong>
+                        <span className="ent-journey-step-desc">{step.desc}</span>
                       </button>
+
+                      {/* Inline compact visual for mobile (< 860px) */}
+                      {isActive && (
+                        <div className="ent-journey-mobile-media">
+                          <img
+                            src={visual.image}
+                            srcSet={visual.imageSrcSet}
+                            sizes="92vw"
+                            alt={visual.alt}
+                            width={1200}
+                            height={900}
+                            loading="eager"
+                            decoding="async"
+                          />
+                        </div>
+                      )}
                     </li>
                   )
                 })}
@@ -238,7 +233,7 @@ export default function EngineeringJourneySection({
             </div>
           </div>
 
-          {/* Right Column: Sticky Inset Visual Panel (Desktop & Tablet) */}
+          {/* Right Column: Inset Squircle Visual Card with Stage Meta & Pagination Dots */}
           <aside className="ent-journey-sticky-col" aria-label="Active engineering stage preview">
             <div className="ent-journey-sticky-card">
               <div className="ent-journey-inset-frame">
@@ -247,7 +242,7 @@ export default function EngineeringJourneySection({
                     key={activeVisual.image}
                     src={activeVisual.image}
                     srcSet={activeVisual.imageSrcSet}
-                    sizes="(max-width: 1100px) 44vw, 560px"
+                    sizes="(max-width: 1100px) 44vw, 540px"
                     alt={activeVisual.alt}
                     width={1200}
                     height={900}
@@ -266,14 +261,27 @@ export default function EngineeringJourneySection({
               </div>
 
               <div className="ent-journey-panel-meta">
-                <div className="ent-journey-panel-top">
-                  <span className="ent-journey-panel-badge mono-text">
-                    STAGE {activeStep?.n ?? '01'} / 0{steps.length}
-                  </span>
-                  <span className="ent-journey-panel-caption-label">Engineering Journey</span>
-                </div>
-                <h3>{activeStep?.title}</h3>
-                <p>{activeVisual.caption}</p>
+                <span className="ent-journey-panel-badge mono-text">
+                  {activeStep?.n ?? '01'} / {(activeStep?.title ?? 'DISCOVER').toUpperCase()}
+                </span>
+                <h3>{activeVisual.headline}</h3>
+              </div>
+
+              <div className="ent-journey-dots" role="tablist" aria-label="Select engineering stage">
+                {steps.map((step, idx) => {
+                  const isActive = idx === safeIndex
+                  return (
+                    <button
+                      key={step.n}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={`Stage ${step.n}: ${step.title}`}
+                      className={isActive ? 'ent-journey-dot is-active' : 'ent-journey-dot'}
+                      onClick={() => setActiveIndex(idx)}
+                    />
+                  )
+                })}
               </div>
             </div>
           </aside>
