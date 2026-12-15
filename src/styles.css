@@ -13884,8 +13884,9 @@ blockquote {
   }
 
   .ent-stack-stage {
-    min-height: 650px;
-    padding-bottom: 58px;
+    min-height: 700px;
+    padding-top: 22px;
+    padding-bottom: 66px;
   }
 
   .ent-stack-card {
