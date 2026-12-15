@@ -13511,17 +13511,23 @@ blockquote {
    PART 2: SOLVE THE RIGHT PROBLEM (STACKED CARD SLIDER)
    ============================================================ */
 .ent-disciplines-section {
-  padding: clamp(52px, 5vw, 80px) 0;
+  padding: clamp(24px, 2.8vw, 38px) 0;
 }
 
 .ent-disc-header {
   max-width: 720px;
-  margin: 0 auto 30px;
+  margin: 0 auto 14px;
   text-align: center;
 }
 
 .ent-disc-header h2 {
-  margin-bottom: 10px;
+  font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+  margin-bottom: 6px;
+}
+
+.ent-disc-header p {
+  font-size: 0.94rem;
+  line-height: 1.48;
 }
 
 .ent-stack-wrapper {
@@ -13535,13 +13541,13 @@ blockquote {
 .ent-stack-stage {
   position: relative;
   width: 100%;
-  min-height: 430px;
+  min-height: 365px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow-x: clip;
   overflow-y: visible;
-  padding: 10px 0 18px;
+  padding: 6px 0 10px;
 }
 
 .ent-stack-card {
@@ -13572,7 +13578,8 @@ blockquote {
 
 .ent-stack-card-media {
   position: relative;
-  min-height: 340px;
+  min-height: 295px;
+  max-height: 325px;
   background: #e9edf4;
   overflow: hidden;
 }
@@ -13585,11 +13592,11 @@ blockquote {
 }
 
 .ent-stack-card-body {
-  padding: 26px 28px;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ent-stack-card-meta {
@@ -13689,7 +13696,7 @@ blockquote {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 
 .ent-stack-dot {
@@ -13711,7 +13718,7 @@ blockquote {
 /* Architectural Standard Connector Diagram */
 .ent-arch-connector {
   max-width: 980px;
-  margin: 26px auto 0;
+  margin: 14px auto 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -13754,7 +13761,7 @@ blockquote {
 
 .ent-arch-svg {
   width: 100%;
-  height: 60px;
+  height: 42px;
   display: block;
 }
 
