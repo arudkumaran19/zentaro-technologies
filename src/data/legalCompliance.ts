@@ -59,7 +59,8 @@ export const COOKIE_INVENTORY: CookieInventoryRow[] = [
       'HttpOnly, SameSite=Lax authentication cookie issued strictly when an authorised editor signs in to the /admin CMS Studio. Never set for ordinary public visitors.',
     category: 'Strictly Necessary',
     storageType: 'HTTP Cookie (HttpOnly, SameSite=Lax, Secure over HTTPS)',
-    duration: '7 days absolute expiry or 12 hours idle inactivity timeout (or until logout)',
+    duration:
+      '30-minute idle inactivity auto-logout; 24-hour standard session or 7-day Remember Me expiry (or until explicit logout)',
     domain: 'First-party API origin',
     consentRequirement: 'Not required (strictly necessary for authenticated admin sessions)',
   },
@@ -132,6 +133,17 @@ export const COOKIE_INVENTORY: CookieInventoryRow[] = [
 ]
 
 export const THIRD_PARTY_AUDIT: ThirdPartyAuditRow[] = [
+  {
+    service: 'Resend Transactional Email Delivery',
+    provider: 'Resend Inc. (api.resend.com)',
+    statusInBuild: 'Server-side only (gated by RESEND_API_KEY environment variable)',
+    purpose:
+      'Delivers project enquiries, career applications, collaboration proposals, Academy launch-interest notices, and Impact interest notifications to Zentaro leadership and sends submitter acknowledgement emails.',
+    dataShared:
+      'Submitted form fields (name, email, message/context) transmitted securely over HTTPS from backend only; no frontend SDK or tracking pixels.',
+    consentControl:
+      'Triggered strictly upon explicit user form submission with server-side validation, spam protection, and rate limiting.',
+  },
   {
     service: 'Google Fonts CSS & Webfonts',
     provider: 'Google LLC (fonts.googleapis.com, fonts.gstatic.com)',
@@ -263,7 +275,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     id: 'scope',
     heading: '3. Scope of the Privacy Policy',
     paragraphs: [
-      'This Privacy Policy applies to all public pages of the Zentaro Technologies website (including home, capability detail views, Insights articles, career/partnership information, and legal pages), its optional API endpoints (/api/enquiries, /api/privacy-requests, /api/analytics, /api/consent-audit), and authorised editorial access to /admin.',
+      'This Privacy Policy applies to all public pages of the Zentaro Technologies website (including Home, Capability detail views, Insights articles, Leadership profiles, Careers & Collaborations, Zentaro Academy Coming Soon, Zentaro Impact Coming Soon, and Legal pages), its API endpoints (/api/enquiries, /api/careers/apply, /api/collaborations, /api/academy/interest, /api/impact/interest, /api/privacy-requests, /api/analytics, /api/consent-audit), and authorised editorial access to /admin.',
       'Separate signed Master Services Agreements, Statements of Work, or Data Processing Agreements govern confidential client delivery engagements and supersede this website policy where inconsistent.',
     ],
   },
@@ -273,6 +285,9 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     paragraphs: ['We collect only the minimum personal data strictly required for the interaction you choose:'],
     bullets: [
       'Project Enquiry Data: Full name, business email address, company/organisation name, optional contact phone number, optional company URL, optional industry sector, selected capability of interest, optional budget/timeline/preferred contact method, and free-text project overview.',
+      'Careers & Collaboration Data: Full name, email address, phone number, position or area of interest, experience level, LinkedIn or portfolio URL, uploaded CV/resume file (PDF/DOC/DOCX), cover letter, or organisation name, collaboration category, website, and partnership proposal.',
+      'Zentaro Academy Launch-Interest Data: Full name, email address, area of interest, learner category (Student, Professional, or Organisation), and explicit consent to receive pre-launch updates.',
+      'Zentaro Impact Stay-Connected Data: Name, email address, area of interest, optional organisation name, and optional message regarding planned community and social-impact initiatives.',
       'Privacy & Rights Request Data: Request category, requester name, email address, optional organisation name, optional country/jurisdiction, request explanation, and server-side SHA-256 deduplication digest.',
       'Authorised CMS & Editorial Data: Account email, display name, role, and salted password hash solely for internal CMS editors signing in to /admin, plus published author profile details (name, role, biography, portrait, optional LinkedIn/website URL).',
       'Consent Preference & Audit Metadata: Non-identifying random consent identifier (UUID), selected cookie categories (Functional, Analytics, Advertising), consent schema/policy version, expiry timestamp, action type, and ISO timestamp. No IP address, browser fingerprint, or email is logged to the consent audit table.',
@@ -318,8 +333,8 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     id: 'website-forms',
     heading: '8. Website Forms and Enquiries',
     paragraphs: [
-      'When you submit the project enquiry form (/api/enquiries), inputs are schema-validated on the server, trimmed of unsafe markup characters, deduplicated over a rolling 10-minute SHA-256 check, and stored in our protected backend database accessible only to authenticated Zentaro staff.',
-      'Submitting an enquiry does not establish a client contract or confidentiality agreement on its own. Please refrain from uploading sensitive personal data, regulated health/payment records, or proprietary secrets in exploratory consultation forms.',
+      'When you submit any public form (/api/enquiries, /api/careers/apply, /api/collaborations, /api/academy/interest, or /api/impact/interest), inputs are schema-validated on the server, trimmed of unsafe markup characters, checked for spam/honeypot/rate limits, deduplicated where applicable, and stored in our protected backend database accessible only to authenticated Zentaro staff.',
+      'Where transactional email delivery is configured (Resend), submissions also trigger an internal notification email to Zentaro and a confirmation acknowledgement to the address you provided. Submitting an enquiry, career application, collaboration proposal, or pre-launch interest form does not establish a client contract, employment offer, or confidentiality agreement on its own. Please refrain from uploading sensitive personal data, regulated health/payment records, or proprietary secrets.',
     ],
   },
   {
@@ -331,9 +346,9 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
   },
   {
     id: 'recruitment',
-    heading: '10. Recruitment and Career Enquiries, If Applicable',
+    heading: '10. Recruitment, Careers & Collaboration Submissions',
     paragraphs: [
-      'Zentaro Technologies does not currently operate an automated applicant tracking system (ATS) or public job-application upload portal on this website. General introductions or internship enquiries sent by email to our contact address are reviewed by leadership strictly to evaluate potential collaboration or future engineering roles.',
+      'Our /careers page provides dedicated pathways for employment applications (including PDF/DOC/DOCX CV uploads validated by file signature and size) and external collaboration proposals. Submitted applicant profiles, uploaded resumes, and partnership notes are stored privately inside our protected CMS accessible strictly to authorised Zentaro personnel and are never exposed publicly.',
     ],
   },
   {
@@ -384,7 +399,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
       'Retention periods reflect implemented database behaviour and operational need:',
     ],
     bullets: [
-      'CMS Editor Sessions (zentaro_session): Automatically expire 7 days after sign-in or after 12 hours of idle inactivity, or immediately upon logout.',
+      'CMS Editor Sessions (zentaro_session): Automatically expire after 30 minutes of idle inactivity, or after 24 hours (7 days when Remember Me is selected), or immediately upon logout.',
       'Consent Preference Storage (zentaro_consent_v1): Stored locally in your browser with a 180-day renewal window until cleared, overwritten, or superseded by a policy version update.',
       'Consent Audit Logs & First-Party Analytics: Contain no raw IP addresses, names, emails, or form message contents. First-party session telemetry, heatmaps, and masked replay timelines follow the configurable administrator retention policy (default 90 days, configurable 7 to 730 days inside /admin) with automated startup pruning and manual purge controls.',
       'Project Enquiries & Privacy Requests: Retained only as long as required to evaluate, respond, or satisfy accountability obligations; authorised administrators can delete completed/expired records directly inside /admin.',
@@ -482,7 +497,7 @@ export const COOKIE_POLICY_SECTIONS: LegalSection[] = [
     heading: '3. First-Party vs Third-Party & Session vs Persistent Storage',
     paragraphs: [
       'First-party storage is controlled directly by Zentaro Technologies on our site domain (such as zentaro_consent_v1, zentaro_session, zentaro_locale_v1, and, only after Analytics opt-in, zentaro_vid_v1, zentaro_sid_v1, and zentaro_sstart_v1). Third-party services involve external domains requested by your browser.',
-      'Session storage keys or short-lived cookies expire automatically when your tab closes or after their fixed Max-Age/idle limit (7 days absolute / 12 hours idle for CMS admin logins), while persistent localStorage keys remain until you withdraw consent, clear browser data, or reach the 180-day renewal window / policy update.',
+      'Session storage keys or short-lived cookies expire automatically when your tab closes or after their fixed Max-Age/idle limit (30 minutes idle inactivity, 24-hour standard session or 7-day Remember Me expiry for CMS admin logins), while persistent localStorage keys remain until you withdraw consent, clear browser data, or reach the 180-day renewal window / policy update.',
     ],
   },
   {
@@ -550,21 +565,21 @@ export const TERMS_POLICY_SECTIONS: LegalSection[] = [
     id: 'user-submitted-info',
     heading: '5. User-Submitted Information',
     paragraphs: [
-      'When submitting details through our Project Enquiry or Privacy Request forms, you represent that the information provided is accurate and submitted in good faith. Do not upload confidential source code, regulated health/payment card data, credentials, or personal data of third parties without lawful authority.',
+      'When submitting details through our Project Enquiry, Careers Application, Collaboration, Zentaro Academy Launch-Interest, Zentaro Impact Stay-Connected, or Privacy Request forms, you represent that the information provided is accurate and submitted in good faith. Do not upload confidential source code, regulated health/payment card data, credentials, or personal data of third parties without lawful authority.',
     ],
   },
   {
     id: 'enquiries-not-contract',
-    heading: '6. Contact Enquiries Do Not Form a Commercial Contract',
+    heading: '6. Enquiries, Applications & Pre-Launch Registrations Do Not Form a Contract',
     paragraphs: [
-      'Submitting an enquiry form, requesting a consultation, or exchanging exploratory messages via email does NOT create a binding client relationship, fiduciary duty, non-disclosure agreement (NDA), or commercial services contract. Commercial software, AI, cloud, and consulting engagements require a separately executed Master Services Agreement (MSA), Statement of Work (SOW), or NDA.',
+      'Submitting an enquiry form, career application, collaboration proposal, Academy launch-interest registration, or Impact Stay-Connected submission does NOT create a binding client relationship, employment offer, partnership, course enrolment, volunteer placement, non-disclosure agreement (NDA), or commercial services contract. Commercial software, AI, cloud, and consulting engagements require a separately executed Master Services Agreement (MSA), Statement of Work (SOW), or NDA.',
     ],
   },
   {
     id: 'accuracy-of-information',
-    heading: '7. Accuracy of Website Information & Illustrative Concepts',
+    heading: '7. Accuracy of Website Information, Pre-Launch Initiatives & Illustrative Concepts',
     paragraphs: [
-      'Technical architectures, concept highlights, industry applications, and Insights essays reflect our engineering approach and methodology. They are illustrative guidance only rather than claims of specific past client deployments or binding performance guarantees unless expressly committed inside an executed written contract.',
+      'Technical architectures, industry applications, and Insights essays reflect our engineering approach and methodology. Zentaro Academy is currently in pre-launch status (all listed courses are Coming Soon with no active enrolment, pricing, or certificate issuance), and Zentaro Impact is in planning status (all initiatives are Coming Soon with no active charitable programmes, donations, or completed impact metrics).',
     ],
   },
   {
