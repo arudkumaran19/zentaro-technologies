@@ -1,0 +1,407 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
+import { useI18n } from '../../i18n/I18nContext'
+
+interface DisciplineItem {
+  number: string
+  slug: string
+  title: string
+  shortLabel: string
+  description: string
+  capabilities: string[]
+  image: string
+  imageAlt: string
+  ctaLabel: string
+}
+
+const SEVEN_DISCIPLINES: DisciplineItem[] = [
+  {
+    number: '01',
+    slug: 'ai-systems',
+    title: 'AI & Intelligent Systems',
+    shortLabel: 'AI & ML',
+    description:
+      'Design intelligent systems that help organisations automate processes, extract insights and build new capabilities.',
+    capabilities: [
+      'Artificial Intelligence',
+      'Machine Learning',
+      'Generative AI and LLMs',
+      'AI Agents and workflow automation',
+      'Intelligent system integration',
+    ],
+    image: '/images/capabilities/ai-systems.webp',
+    imageAlt: 'Applied AI and machine learning systems architecture at Zentaro Technologies',
+    ctaLabel: 'Explore AI & Intelligent Systems',
+  },
+  {
+    number: '02',
+    slug: 'software-engineering',
+    title: 'Software Engineering',
+    shortLabel: 'Software',
+    description:
+      'Engineer reliable, maintainable software tailored to business requirements and complex operational workflows.',
+    capabilities: [
+      'Custom software development',
+      'Backend engineering',
+      'API development and integration',
+      'Enterprise applications',
+      'System architecture',
+    ],
+    image: '/images/capabilities/software-engineering.webp',
+    imageAlt: 'Custom software engineering and modular backend architecture',
+    ctaLabel: 'Explore Software Engineering',
+  },
+  {
+    number: '03',
+    slug: 'digital-growth',
+    title: 'Web, Mobile & Digital Platforms',
+    shortLabel: 'Web & Mobile',
+    description:
+      'Build digital experiences and applications that connect organisations with customers, teams and services.',
+    capabilities: [
+      'Web application development',
+      'Mobile applications',
+      'Full-stack development',
+      'Progressive web applications',
+      'Digital platforms',
+    ],
+    image: '/images/capabilities/digital-growth.webp',
+    imageAlt: 'Modern web, mobile, and digital platform engineering interface',
+    ctaLabel: 'Explore Digital Platforms',
+  },
+  {
+    number: '04',
+    slug: 'cloud-devops',
+    title: 'Cloud & Infrastructure Engineering',
+    shortLabel: 'Cloud & DevOps',
+    description:
+      'Establish secure, scalable and maintainable infrastructure that supports modern digital operations.',
+    capabilities: [
+      'Cloud architecture',
+      'Cloud migration',
+      'Infrastructure engineering',
+      'DevOps and CI/CD',
+      'Containerisation and orchestration',
+    ],
+    image: '/images/capabilities/cloud-devops.webp',
+    imageAlt: 'Resilient cloud infrastructure and automated CI/CD release engineering',
+    ctaLabel: 'Explore Cloud & Infrastructure',
+  },
+  {
+    number: '05',
+    slug: 'cybersecurity',
+    title: 'Cybersecurity Engineering',
+    shortLabel: 'Cybersecurity',
+    description:
+      'Strengthen digital environments through security-conscious architecture, assessment and engineering.',
+    capabilities: [
+      'Application security',
+      'Security assessments',
+      'Identity and access management',
+      'Security monitoring',
+      'Secure system development',
+    ],
+    image: '/images/capabilities/cybersecurity.webp',
+    imageAlt: 'Defense-in-depth cybersecurity and access control engineering',
+    ctaLabel: 'Explore Cybersecurity',
+  },
+  {
+    number: '06',
+    slug: 'data-analytics',
+    title: 'Data Engineering & Analytics',
+    shortLabel: 'Data & Analytics',
+    description:
+      'Transform fragmented data into reliable pipelines, structured information and actionable insights.',
+    capabilities: [
+      'Data engineering',
+      'ETL and data pipelines',
+      'Database architecture',
+      'Business intelligence',
+      'Advanced analytics',
+    ],
+    image: '/images/capabilities/data-analytics.webp',
+    imageAlt: 'Structured data engineering pipelines and operational analytics workspace',
+    ctaLabel: 'Explore Data Engineering',
+  },
+  {
+    number: '07',
+    slug: 'design-consulting',
+    title: 'Product Engineering & Experience Design',
+    shortLabel: 'Product & UX',
+    description:
+      'Bring products from concept to implementation through thoughtful product strategy, user experience and engineering.',
+    capabilities: [
+      'Product discovery',
+      'UI/UX design',
+      'Prototyping',
+      'Design systems',
+      'Product development',
+    ],
+    image: '/images/capabilities/design-consulting.webp',
+    imageAlt: 'Product discovery, UI/UX design systems, and prototyping workspace',
+    ctaLabel: 'Explore Product & Design',
+  },
+]
+
+interface DisciplinesStackSectionProps {
+  id?: string
+  activeIndex?: number
+  onSelectIndex?: (idx: number) => void
+  onDiscussDiscipline: (disciplineTitle: string) => void
+}
+
+export default function DisciplinesStackSection({
+  id = 'capabilities',
+  activeIndex: controlledIndex,
+  onSelectIndex,
+  onDiscussDiscipline,
+}: DisciplinesStackSectionProps) {
+  const { localizePath } = useI18n()
+  const reducedMotion = Boolean(useReducedMotion())
+  const [internalIndex, setInternalIndex] = useState(0)
+  const [isMobile, setIsMobile] = useState(false)
+
+  const activeIndex = typeof controlledIndex === 'number' ? controlledIndex % SEVEN_DISCIPLINES.length : internalIndex
+  const setActiveIndex = (next: number | ((prev: number) => number)) => {
+    const resolved = typeof next === 'function' ? next(activeIndex) : next
+    if (onSelectIndex) {
+      onSelectIndex(resolved)
+    } else {
+      setInternalIndex(resolved)
+    }
+  }
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 860)
+    check()
+    window.addEventListener('resize', check, { passive: true })
+    return () => window.removeEventListener('resize', check)
+  }, [])
+
+  const prevSlide = () => setActiveIndex((prev) => (prev - 1 + SEVEN_DISCIPLINES.length) % SEVEN_DISCIPLINES.length)
+  const nextSlide = () => setActiveIndex((prev) => (prev + 1) % SEVEN_DISCIPLINES.length)
+
+  return (
+    <section
+      className="ent-section surface-mist has-atmosphere ent-disciplines-section"
+      id={id}
+      aria-labelledby="disciplines-stack-heading"
+    >
+      <SectionAtmosphere variant="cobalt-horizon" />
+      <div className="ent-container">
+        <div className="ent-disc-header">
+          <span className="ent-partner-eyebrow">INTEGRATED ENGINEERING ECOSYSTEM</span>
+          <h2 id="disciplines-stack-heading">Solve the Right Problem. Build What Fits.</h2>
+          <p>
+            Seven engineering disciplines connected under one architectural standard, built to turn operational
+            bottlenecks into maintainable systems.
+          </p>
+        </div>
+
+        {/* Stacked Card Slider */}
+        <div
+          className="ent-stack-wrapper"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Seven engineering disciplines"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault()
+              prevSlide()
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault()
+              nextSlide()
+            }
+          }}
+        >
+          <button
+            type="button"
+            className="ent-stack-arrow is-prev"
+            onClick={prevSlide}
+            aria-label="Previous engineering discipline"
+            data-tooltip="Previous discipline"
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+
+          <div className="ent-stack-stage">
+            {SEVEN_DISCIPLINES.map((item, idx) => {
+              let offset = idx - activeIndex
+              if (offset > Math.floor(SEVEN_DISCIPLINES.length / 2)) offset -= SEVEN_DISCIPLINES.length
+              if (offset < -Math.floor(SEVEN_DISCIPLINES.length / 2)) offset += SEVEN_DISCIPLINES.length
+              const absOffset = Math.abs(offset)
+              const isCenter = offset === 0
+
+              const xValue = isMobile ? `${offset * 100}%` : offset * 108
+              const scale = isCenter ? 1 : absOffset === 1 ? 0.92 : absOffset === 2 ? 0.85 : 0.78
+              const opacity = isCenter ? 1 : isMobile ? 0 : absOffset === 1 ? 0.62 : absOffset === 2 ? 0.28 : 0
+              const zIndex = 10 - absOffset
+
+              return (
+                <motion.article
+                  key={item.slug}
+                  className={isCenter ? 'ent-stack-card is-center' : 'ent-stack-card'}
+                  aria-hidden={!isCenter}
+                  style={{ zIndex }}
+                  initial={false}
+                  animate={{
+                    x: xValue,
+                    scale,
+                    opacity,
+                  }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0.01 }
+                      : { type: 'spring', stiffness: 270, damping: 30, mass: 0.9 }
+                  }
+                  drag={isCenter ? 'x' : false}
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.18}
+                  onDragEnd={(_, info) => {
+                    if (info.offset.x < -55 || info.velocity.x < -300) {
+                      nextSlide()
+                    } else if (info.offset.x > 55 || info.velocity.x > 300) {
+                      prevSlide()
+                    }
+                  }}
+                  onClick={() => {
+                    if (!isCenter && absOffset <= 2) setActiveIndex(idx)
+                  }}
+                >
+                  <div className="ent-stack-card-media">
+                    <img
+                      src={item.image}
+                      alt={item.imageAlt}
+                      width={1200}
+                      height={896}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                    />
+                  </div>
+
+                  <div className="ent-stack-card-body">
+                    <div className="ent-stack-card-meta">
+                      <span className="ent-stack-num mono-text">DISCIPLINE {item.number}</span>
+                      <span className="ent-stack-index mono-text">
+                        {item.number} / 0{SEVEN_DISCIPLINES.length}
+                      </span>
+                    </div>
+
+                    <h3>{item.title}</h3>
+                    <p>{item.description}</p>
+
+                    <ul className="ent-stack-cap-list">
+                      {item.capabilities.map((cap) => (
+                        <li key={cap}>
+                          <CheckCircle2 size={15} aria-hidden="true" />
+                          <span>{cap}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="ent-stack-card-actions">
+                      <Link
+                        className="ent-pill-primary"
+                        to={localizePath(`/services/${item.slug}`)}
+                        tabIndex={isCenter ? 0 : -1}
+                      >
+                        <span>{item.ctaLabel}</span>
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        className="ent-pill-outline-dark"
+                        tabIndex={isCenter ? 0 : -1}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onDiscussDiscipline(item.title)
+                        }}
+                      >
+                        Discuss Scope
+                      </button>
+                    </div>
+                  </div>
+                </motion.article>
+              )
+            })}
+          </div>
+
+          <button
+            type="button"
+            className="ent-stack-arrow is-next"
+            onClick={nextSlide}
+            aria-label="Next engineering discipline"
+            data-tooltip="Next discipline"
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Pagination Dots */}
+        <div className="ent-stack-dots" aria-label="Discipline pagination">
+          {SEVEN_DISCIPLINES.map((item, idx) => (
+            <button
+              key={item.slug}
+              type="button"
+              className={idx === activeIndex ? 'ent-stack-dot is-active' : 'ent-stack-dot'}
+              aria-label={`Select Discipline ${item.number}: ${item.title}`}
+              data-tooltip={`${item.number}: ${item.title}`}
+              onClick={() => setActiveIndex(idx)}
+            />
+          ))}
+        </div>
+
+        {/* Subtle Architectural Standard Connector Diagram */}
+        <div className="ent-arch-connector" aria-label="Unified architectural standard connecting seven disciplines">
+          <svg
+            className="ent-arch-svg"
+            viewBox="0 0 980 78"
+            fill="none"
+            aria-hidden="true"
+            preserveAspectRatio="none"
+          >
+            {[70, 210, 350, 490, 630, 770, 910].map((x, idx) => (
+              <path
+                key={x}
+                d={`M ${x} 0 C ${x} 38, 490 36, 490 74`}
+                stroke={idx === activeIndex ? '#3457D5' : '#C8CED8'}
+                strokeWidth={idx === activeIndex ? '2' : '1.25'}
+                strokeDasharray={idx === activeIndex ? undefined : '4 4'}
+              />
+            ))}
+          </svg>
+
+          <div className="ent-arch-nodes" role="tablist" aria-label="Jump to discipline in architecture">
+            {SEVEN_DISCIPLINES.map((item, idx) => {
+              const isActive = idx === activeIndex
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={isActive ? 'ent-arch-node is-active' : 'ent-arch-node'}
+                  onClick={() => setActiveIndex(idx)}
+                >
+                  <span className="mono-text">{item.number}</span>
+                  <span>{item.shortLabel}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="ent-arch-standard-pill">
+            <span className="ent-arch-dot" aria-hidden="true" />
+            <strong>One Unified Architectural Standard</strong>
+            <span>Shared engineering principles · Interoperability · Maintainable systems</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
