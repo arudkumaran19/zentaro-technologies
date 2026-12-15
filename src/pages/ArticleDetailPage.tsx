@@ -426,6 +426,10 @@ export default function ArticleDetailPage() {
                     <img
                       src={article.featured_image_url}
                       alt={article.featured_image_alt || article.title}
+                      width={1280}
+                      height={720}
+                      loading="eager"
+                      fetchPriority="high"
                       decoding="async"
                     />
                   </div>
