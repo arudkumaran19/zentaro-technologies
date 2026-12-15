@@ -10,6 +10,7 @@ import {
   sendAcademyLaunchInterestEmails,
   sendCareerApplicationEmails,
   sendCollaborationEmails,
+  sendImpactInterestEmails,
   sendProjectEnquiryEmails,
 } from '../mailer.ts'
 import {
@@ -27,6 +28,7 @@ import { createRateLimiter, isPrivilegedCmsRole, resolveSessionUser } from '../m
 const router = Router()
 const enquiryLimiter = createRateLimiter(12, 15 * 60 * 1000)
 const academyInterestLimiter = createRateLimiter(12, 15 * 60 * 1000)
+const impactInterestLimiter = createRateLimiter(12, 15 * 60 * 1000)
 const privacyRequestLimiter = createRateLimiter(12, 15 * 60 * 1000)
 const analyticsLimiter = createRateLimiter(240, 60 * 1000)
 
@@ -1861,6 +1863,124 @@ router.post('/academy/launch-interest', academyInterestLimiter, async (req, res)
     message: mailResult.ok
       ? 'Launch interest registered. A confirmation has been sent to your email address.'
       : 'Launch interest saved, though confirmation email delivery could not be verified right now.',
+  })
+})
+
+const impactInterestSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your full name.').max(120),
+  email: z.string().trim().email('Enter a valid email address.').max(160),
+  areaOfInterest: z.enum([
+    'volunteering',
+    'educational-collaboration',
+    'nonprofit-partnerships',
+    'community-initiatives',
+    'general-enquiries',
+  ]),
+  organisation: z.string().trim().max(160).optional().default(''),
+  message: z.string().trim().max(1200).optional().default(''),
+  consentUpdates: z.literal(true, {
+    message: 'Please confirm consent to receive Zentaro Impact updates and acknowledge our privacy notice.',
+  }),
+  website: z.string().max(120).optional().default(''),
+  sourcePage: z.string().trim().max(180).optional().default('/impact'),
+})
+
+const IMPACT_AREA_LABELS: Record<string, string> = {
+  volunteering: 'Volunteering',
+  'educational-collaboration': 'Educational Collaboration',
+  'nonprofit-partnerships': 'Nonprofit Partnerships',
+  'community-initiatives': 'Community Initiatives',
+  'general-enquiries': 'General Enquiries',
+}
+
+router.post('/impact/interest', impactInterestLimiter, async (req, res) => {
+  const parsed = impactInterestSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({
+      error: parsed.error.issues[0]?.message || 'Please complete all required Stay Connected fields.',
+    })
+    return
+  }
+
+  const d = parsed.data
+  if (d.website.trim().length > 0) {
+    res.status(400).json({ error: 'Submission rejected.' })
+    return
+  }
+
+  const cleanFullName = sanitizePlainField(d.fullName)
+  const cleanEmail = d.email.trim().toLowerCase()
+  const areaLabel = IMPACT_AREA_LABELS[d.areaOfInterest] ?? 'General Enquiries'
+  const cleanOrg = sanitizePlainField(d.organisation)
+  const cleanMsg = sanitizePlainField(d.message)
+  const cleanSourcePage = sanitizePlainField(d.sourcePage) || '/impact'
+
+  const submissionHash = crypto
+    .createHash('sha256')
+    .update(`${cleanEmail}::${d.areaOfInterest}`)
+    .digest('hex')
+
+  const recentDuplicate = db
+    .prepare(
+      `SELECT id, reference_code FROM impact_interest
+       WHERE submission_hash = ? AND created_at >= datetime('now', '-15 minutes')
+       LIMIT 1`,
+    )
+    .get(submissionHash) as { id: number; reference_code: string } | undefined
+
+  if (recentDuplicate) {
+    res.status(409).json({
+      error: 'You have already submitted a Stay Connected enquiry for this area recently.',
+      referenceCode: recentDuplicate.reference_code,
+    })
+    return
+  }
+
+  const referenceCode = `ZNT-IMP-${Date.now().toString(36).toUpperCase().slice(-5)}-${crypto
+    .randomBytes(2)
+    .toString('hex')
+    .toUpperCase()}`
+  const submittedAt = new Date().toISOString()
+
+  const insertResult = db
+    .prepare(
+      `INSERT INTO impact_interest (
+        full_name, email, area_of_interest, organisation, message, consent_updates,
+        consent_version, submission_hash, reference_code, source_page, email_delivery_status
+      ) VALUES (?, ?, ?, ?, ?, 1, 'v1', ?, ?, ?, 'pending')`,
+    )
+    .run(cleanFullName, cleanEmail, areaLabel, cleanOrg, cleanMsg, submissionHash, referenceCode, cleanSourcePage)
+
+  const interestId = Number(insertResult.lastInsertRowid)
+  const mailResult = await sendImpactInterestEmails({
+    interestId,
+    referenceCode,
+    fullName: cleanFullName,
+    email: cleanEmail,
+    areaOfInterest: areaLabel,
+    organisation: cleanOrg,
+    message: cleanMsg,
+    consentUpdates: true,
+    sourcePage: cleanSourcePage,
+    submittedAt,
+  })
+
+  if (mailResult.ok) {
+    db.prepare(`UPDATE impact_interest SET email_delivery_status = 'sent' WHERE id = ?`).run(interestId)
+  } else {
+    db.prepare(`UPDATE impact_interest SET email_delivery_status = 'failed', email_error = ? WHERE id = ?`).run(
+      (mailResult.error ?? 'Delivery failed').slice(0, 300),
+      interestId,
+    )
+  }
+
+  res.status(201).json({
+    ok: true,
+    referenceCode,
+    emailSent: mailResult.ok,
+    message: mailResult.ok
+      ? 'Thank you for staying connected. A confirmation email has been sent to your address.'
+      : 'Your interest was recorded, though confirmation email delivery could not be verified right now.',
   })
 })
 
