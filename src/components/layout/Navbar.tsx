@@ -38,7 +38,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const { ui, services, industries, searchCatalog } = useLocalizedData()
 
   const [openMenu, setOpenMenu] = useState<MenuKey>(null)
-  const [hoveredNav, setHoveredNav] = useState<'capabilities' | 'industries' | 'company' | 'insights' | 'academy' | null>(null)
+  const [hoveredNav, setHoveredNav] = useState<'capabilities' | 'industries' | 'company' | 'insights' | 'academy' | 'impact' | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
@@ -143,6 +143,15 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
         priorityBoost: 18,
         searchText:
           'zentaro academy coming soon courses learning ai machine learning software engineering cybersecurity cloud design launch updates',
+      },
+      {
+        title: 'Zentaro Impact (Coming Soon)',
+        group: 'Social Impact',
+        detail: 'Planned initiatives in digital education, youth empowerment, technology for good, and community welfare.',
+        href: '/impact',
+        priorityBoost: 18,
+        searchText:
+          'zentaro impact coming soon social responsibility digital education youth empowerment technology for good community welfare',
       },
     ]
 
@@ -271,18 +280,25 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
   const panelMotion = reducedMotion
     ? { initial: { opacity: 1, y: 0 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } }
     : {
-        initial: { opacity: 0, y: -10, scale: 0.985 },
+        initial: {
+          opacity: 0,
+          y: -10,
+          scaleY: 0.96,
+          clipPath: 'inset(0% 0% 100% 0% round 0px 0px 18px 18px)',
+        },
         animate: {
           opacity: 1,
           y: 0,
-          scale: 1,
-          transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const },
+          scaleY: 1,
+          clipPath: 'inset(0% 0% 0% 0% round 0px 0px 18px 18px)',
+          transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] as const },
         },
         exit: {
           opacity: 0,
-          y: -6,
-          scale: 0.99,
-          transition: { duration: 0.14, ease: [0.4, 0, 1, 1] as const },
+          y: -8,
+          scaleY: 0.97,
+          clipPath: 'inset(0% 0% 100% 0% round 0px 0px 18px 18px)',
+          transition: { duration: 0.18, ease: [0.4, 0, 1, 1] as const },
         },
       }
 
@@ -434,7 +450,9 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                   ? 'insights'
                   : basePath.startsWith('/academy')
                     ? 'academy'
-                    : null)
+                    : basePath.startsWith('/impact')
+                      ? 'impact'
+                      : null)
             return (
               <>
                 <button
@@ -543,6 +561,25 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                     />
                   )}
                   <span className="ent-nav-label">{ui.nav.academy ?? 'Academy'}</span>
+                </Link>
+                <Link
+                  className={basePath.startsWith('/impact') ? 'ent-nav-link active' : 'ent-nav-link'}
+                  to={localizePath('/impact')}
+                  data-tooltip="Explore Zentaro Impact (Coming Soon)"
+                  data-tooltip-placement="bottom"
+                  onMouseEnter={() => setHoveredNav('impact')}
+                  onFocus={() => setHoveredNav('impact')}
+                  onClick={() => setOpenMenu(null)}
+                >
+                  {activeNavKey === 'impact' && !reducedMotion && (
+                    <motion.span
+                      layoutId="navbar-top-pill"
+                      className="ent-nav-sliding-pill"
+                      transition={SPRING_PILL}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="ent-nav-label">Impact</span>
                 </Link>
               </>
             )
@@ -920,6 +957,7 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
             <Link to={localizePath('/insights')} onClick={() => setMobileOpen(false)}>{ui.nav.insights}</Link>
             <Link to={localizePath('/careers')} onClick={() => setMobileOpen(false)}>{ui.nav.mega.company.careers}</Link>
             <Link to={localizePath('/academy')} onClick={() => setMobileOpen(false)}>{ui.nav.mega.company.academy ?? 'Zentaro Academy (Coming Soon)'}</Link>
+            <Link to={localizePath('/impact')} onClick={() => setMobileOpen(false)}>Zentaro Impact (Coming Soon)</Link>
           </div>
           <button type="button" className="ent-cta-pill ent-mobile-cta" onClick={() => jumpTo('#contact')}>
             {ui.nav.letsTalk} <ArrowRight size={16} aria-hidden="true" />
