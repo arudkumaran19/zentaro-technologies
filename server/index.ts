@@ -562,6 +562,47 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
     }
   }
 
+  if (basePath === '/impact') {
+    const canonicalUrl = `${baseUrl}${localePrefix}/impact`
+    return {
+      status: 200,
+      locale,
+      basePath,
+      title: 'Zentaro Impact | Technology for Positive Change',
+      description:
+        'Discover Zentaro Impact, a planned social-impact initiative focused on digital education, youth empowerment, technology accessibility and community development.',
+      canonicalUrl,
+      ogType: 'website',
+      ogImage: `${baseUrl}/images/impact/impact-hero.webp`,
+      noindex: false,
+      ssrHeading: 'Technology with Purpose. Progress for Everyone.',
+      ssrSummary:
+        'Beyond building technology, we envision using innovation, knowledge and collaboration to create opportunities, support communities and contribute to meaningful social progress.',
+      ssrExtraHtml:
+        '<p>Status: ZENTARO IMPACT IS COMING SOON. Initiatives and community programmes are currently in the planning stage and have not yet commenced.</p>',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'Zentaro Impact | Technology for Positive Change',
+          description:
+            'Discover Zentaro Impact, a planned social-impact initiative focused on digital education, youth empowerment, technology accessibility and community development.',
+          url: canonicalUrl,
+          isPartOf: { '@type': 'WebSite', '@id': `${baseUrl}/#website`, name: 'Zentaro Technologies' },
+          publisher: { '@type': 'Organization', '@id': orgId, name: 'Zentaro Technologies' },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}${localePrefix}/` },
+            { '@type': 'ListItem', position: 2, name: 'Zentaro Impact', item: canonicalUrl },
+          ],
+        },
+      ],
+    }
+  }
+
   if (basePath.startsWith('/academy/')) {
     const slug = decodeURIComponent(basePath.slice('/academy/'.length))
     const course = db
@@ -1173,6 +1214,7 @@ export function createApp() {
       `- [Authors Directory](${baseUrl}/authors)`,
       `- [Careers & Partnerships](${baseUrl}/careers)`,
       `- [Zentaro Academy (Coming Soon)](${baseUrl}/academy)`,
+      `- [Zentaro Impact (Coming Soon)](${baseUrl}/impact)`,
       `- [Privacy Policy](${baseUrl}/privacy-policy)`,
       `- [Cookie Policy](${baseUrl}/cookie-policy)`,
       `- [Website Terms of Use](${baseUrl}/terms-and-conditions)`,
@@ -1225,6 +1267,7 @@ export function createApp() {
       })),
       { loc: `${baseUrl}/careers`, basePath: '/careers', changefreq: 'monthly', priority: '0.6' },
       { loc: `${baseUrl}/academy`, basePath: '/academy', changefreq: 'weekly', priority: '0.8' },
+      { loc: `${baseUrl}/impact`, basePath: '/impact', changefreq: 'monthly', priority: '0.75' },
       { loc: `${baseUrl}/privacy-policy`, basePath: '/privacy-policy', changefreq: 'yearly', priority: '0.4' },
       { loc: `${baseUrl}/cookie-policy`, basePath: '/cookie-policy', changefreq: 'yearly', priority: '0.4' },
       { loc: `${baseUrl}/terms-and-conditions`, basePath: '/terms-and-conditions', changefreq: 'yearly', priority: '0.4' },
