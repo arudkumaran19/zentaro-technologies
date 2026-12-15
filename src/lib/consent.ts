@@ -1,7 +1,7 @@
 export const CONSENT_STORAGE_KEY = 'zentaro_consent_v1'
 export const LEGACY_ANALYTICS_KEY = 'zentaro_cookie_analytics'
 export const CONSENT_VERSION = 3
-export const POLICY_VERSION = '2026-12-10'
+export const POLICY_VERSION = '2026-12-15'
 export const CONSENT_RENEWAL_DAYS = 180
 
 export type ConsentAction =
