@@ -84,18 +84,19 @@ export default function EngineeringJourneySection({
     preloadImages(STAGE_VISUALS.map((v) => v.image))
   }, [])
 
-  // Viewport-gated scroll-to-advance on desktop so the entire section stays within one viewport
+  // Viewport-gated scroll-to-advance on desktop: only engages once the full section is framed inside the viewport
   useEffect(() => {
     const el = sectionRef.current
     if (!el || typeof window === 'undefined' || window.innerWidth < 960) return
 
     const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 18 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+      if (Math.abs(e.deltaY) < 16 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
 
       const rect = el.getBoundingClientRect()
       const vh = window.innerHeight
-      // Only engage once the section is cleanly framed inside the viewport
-      if (rect.top > 110 || rect.bottom < vh - 80) return
+      // Engage only when the section is cleanly framed within the viewport (no under/overflow hijack)
+      const isFramedInViewport = rect.top <= 92 && rect.top >= -48 && rect.bottom >= vh - 90
+      if (!isFramedInViewport) return
 
       const cur = activeRef.current
       const goingDown = e.deltaY > 0
@@ -106,7 +107,7 @@ export default function EngineeringJourneySection({
       e.preventDefault()
       const now = Date.now()
       if (now < wheelLockUntilRef.current) return
-      wheelLockUntilRef.current = now + 420
+      wheelLockUntilRef.current = now + 400
       setActiveIndex(goingDown ? cur + 1 : cur - 1)
     }
 
@@ -153,6 +154,7 @@ export default function EngineeringJourneySection({
           {/* Left Column: Heading + Compact 6-Stage Timeline + CTA */}
           <div className="ent-journey-left-col">
             <header className="ent-journey-header">
+              <span className="ent-partner-eyebrow">OUR ENGINEERING APPROACH</span>
               <h2 id="engineering-journey-heading">{heading}</h2>
               <p className="ent-journey-lead">{lead}</p>
             </header>
