@@ -13233,3 +13233,639 @@ blockquote {
     transition: none;
   }
 }
+
+/* ============================================================
+   PART 1: WHO WE PARTNER WITH (HORIZONTAL ACCORDION)
+   ============================================================ */
+.ent-partner-section {
+  padding: clamp(52px, 5vw, 80px) 0;
+}
+
+.ent-partner-head-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 32px;
+  align-items: end;
+  margin-bottom: 32px;
+}
+
+.ent-partner-eyebrow {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #3457d5;
+  margin-bottom: 8px;
+}
+
+.ent-partner-head-copy h2,
+.ent-disc-header h2 {
+  font-family: var(--font-display, 'Red Hat Text', sans-serif);
+  font-size: clamp(1.75rem, 3vw, 2.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #202b40;
+  margin: 0;
+}
+
+.ent-partner-subcopy,
+.ent-disc-header p {
+  font-size: 1rem;
+  line-height: 1.62;
+  color: #3b475e;
+  margin: 0;
+}
+
+.ent-haccordion {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  height: 460px;
+  width: 100%;
+}
+
+.ent-hacc-item {
+  flex: 0 0 74px;
+  min-width: 74px;
+  border-radius: 18px;
+  border: 1px solid #c8ced8;
+  background: #f5f2ea;
+  overflow: hidden;
+  transition: flex-grow 380ms cubic-bezier(0.2, 0, 0, 1), border-color 200ms ease, background-color 200ms ease;
+}
+
+.ent-hacc-item:hover:not(.is-active) {
+  border-color: rgba(52, 87, 213, 0.45);
+  background: #e9edf4;
+}
+
+.ent-hacc-item.is-active {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: #ffffff;
+  border-color: rgba(52, 87, 213, 0.35);
+  box-shadow: 0 22px 46px -22px rgba(32, 43, 64, 0.2);
+}
+
+.ent-hacc-collapsed-btn {
+  width: 100%;
+  height: 100%;
+  padding: 22px 12px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  color: #202b40;
+}
+
+.ent-hacc-vertical-title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.94rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #202b40;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 340px;
+}
+
+.ent-hacc-num-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #e9edf4;
+  border: 1px solid #c8ced8;
+  color: #202b40;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ent-hacc-num-badge.is-active {
+  background: #3457d5;
+  border-color: #3457d5;
+  color: #ffffff;
+}
+
+.ent-hacc-expanded {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  height: 100%;
+  gap: 24px;
+  padding: 28px;
+  align-items: stretch;
+}
+
+.ent-hacc-expanded-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ent-hacc-expanded-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ent-hacc-help-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9e7e53;
+}
+
+.ent-hacc-expanded-copy h3,
+.ent-partner-mobile-body h3 {
+  font-size: 1.48rem;
+  font-weight: 700;
+  color: #202b40;
+  margin: 0;
+}
+
+.ent-hacc-expanded-copy p,
+.ent-partner-mobile-body p {
+  font-size: 0.96rem;
+  line-height: 1.58;
+  color: #3b475e;
+  margin: 0;
+}
+
+.ent-hacc-tags {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ent-hacc-tags li {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #e9edf4;
+  border: 1px solid rgba(200, 206, 216, 0.8);
+  color: #202b40;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ent-hacc-actions {
+  margin-top: 4px;
+}
+
+.ent-hacc-expanded-media {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(200, 206, 216, 0.75);
+  background: #f5f2ea;
+}
+
+.ent-hacc-expanded-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ent-partner-mobile-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ent-partner-mobile-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ent-partner-mobile-tab {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #c8ced8;
+  background: #ffffff;
+  color: #202b40;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ent-partner-mobile-tab.is-active {
+  background: #3457d5;
+  border-color: #3457d5;
+  color: #ffffff;
+}
+
+.ent-partner-mobile-card {
+  background: #ffffff;
+  border: 1px solid rgba(200, 206, 216, 0.85);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 16px 34px -20px rgba(32, 43, 64, 0.16);
+}
+
+.ent-partner-mobile-media {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #f5f2ea;
+}
+
+.ent-partner-mobile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ent-partner-mobile-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ============================================================
+   PART 2: SOLVE THE RIGHT PROBLEM (STACKED CARD SLIDER)
+   ============================================================ */
+.ent-disciplines-section {
+  padding: clamp(52px, 5vw, 80px) 0;
+}
+
+.ent-disc-header {
+  max-width: 720px;
+  margin: 0 auto 30px;
+  text-align: center;
+}
+
+.ent-disc-header h2 {
+  margin-bottom: 10px;
+}
+
+.ent-stack-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+}
+
+.ent-stack-stage {
+  position: relative;
+  width: 100%;
+  min-height: 430px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: clip;
+  overflow-y: visible;
+  padding: 10px 0 18px;
+}
+
+.ent-stack-card {
+  position: absolute;
+  width: min(820px, calc(100% - 110px));
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  background: #faf9f6;
+  border: 1px solid #c8ced8;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 24px 52px -22px rgba(32, 43, 64, 0.22);
+  cursor: pointer;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+.ent-stack-card.is-center {
+  background: #ffffff;
+  border-color: rgba(52, 87, 213, 0.32);
+  box-shadow: 0 28px 64px -22px rgba(32, 43, 64, 0.25);
+  cursor: grab;
+}
+
+.ent-stack-card.is-center:active {
+  cursor: grabbing;
+}
+
+.ent-stack-card-media {
+  position: relative;
+  min-height: 340px;
+  background: #e9edf4;
+  overflow: hidden;
+}
+
+.ent-stack-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ent-stack-card-body {
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ent-stack-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ent-stack-num {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #3457d5;
+}
+
+.ent-stack-index {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #4b5a75;
+}
+
+.ent-stack-card-body h3 {
+  font-size: 1.38rem;
+  font-weight: 700;
+  color: #202b40;
+  margin: 0;
+}
+
+.ent-stack-card-body p {
+  font-size: 0.94rem;
+  line-height: 1.56;
+  color: #3b475e;
+  margin: 0;
+}
+
+.ent-stack-cap-list {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.ent-stack-cap-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: #202b40;
+  font-weight: 500;
+}
+
+.ent-stack-cap-list svg {
+  color: #3457d5;
+  flex-shrink: 0;
+}
+
+.ent-stack-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.ent-stack-arrow {
+  position: relative;
+  z-index: 15;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid #c8ced8;
+  background: #ffffff;
+  color: #202b40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -8px rgba(32, 43, 64, 0.18);
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 150ms ease-out;
+}
+
+.ent-stack-arrow:hover {
+  border-color: #3457d5;
+  background: #eef3ff;
+  color: #2345b8;
+}
+
+.ent-stack-arrow:active {
+  transform: scale(0.96);
+}
+
+.ent-stack-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ent-stack-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(32, 43, 64, 0.22);
+  cursor: pointer;
+  transition: width 220ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms ease;
+}
+
+.ent-stack-dot.is-active {
+  width: 28px;
+  background: #3457d5;
+}
+
+/* Architectural Standard Connector Diagram */
+.ent-arch-connector {
+  max-width: 980px;
+  margin: 26px auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ent-arch-nodes {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  order: -1;
+}
+
+.ent-arch-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid #c8ced8;
+  background: #faf9f6;
+  color: #3b475e;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.ent-arch-node:hover {
+  border-color: #3457d5;
+  color: #202b40;
+}
+
+.ent-arch-node.is-active {
+  border-color: #3457d5;
+  background: #eef3ff;
+  color: #2345b8;
+}
+
+.ent-arch-svg {
+  width: 100%;
+  height: 60px;
+  display: block;
+}
+
+.ent-arch-standard-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(184, 155, 114, 0.55);
+  box-shadow: 0 10px 24px -14px rgba(32, 43, 64, 0.16);
+  font-size: 0.84rem;
+  color: #202b40;
+  text-align: center;
+}
+
+.ent-arch-standard-pill span:last-child {
+  color: #4b5a75;
+  font-size: 0.8rem;
+}
+
+.ent-arch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #3457d5;
+}
+
+@media (max-width: 960px) {
+  .ent-partner-head-row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .ent-arch-nodes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ent-arch-svg {
+    display: none;
+  }
+
+  .ent-arch-standard-pill {
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 859px) {
+  .ent-stack-wrapper {
+    position: relative;
+  }
+
+  .ent-stack-stage {
+    min-height: 545px;
+  }
+
+  .ent-stack-card {
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+
+  .ent-stack-card-media {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+
+  .ent-stack-card-body {
+    padding: 20px;
+  }
+
+  .ent-stack-cap-list {
+    grid-template-columns: 1fr;
+  }
+
+  .ent-stack-arrow.is-prev,
+  .ent-stack-arrow.is-next {
+    position: absolute;
+    bottom: -46px;
+  }
+
+  .ent-stack-arrow.is-prev {
+    left: calc(50% - 54px);
+  }
+
+  .ent-stack-arrow.is-next {
+    right: calc(50% - 54px);
+  }
+
+  .ent-stack-dots {
+    margin-top: 58px;
+  }
+
+  .ent-arch-nodes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .impact-media-frame img,
+  .impact-pillar-card,
+  .impact-pillar-media img,
+  .impact-initiative-card,
+  .impact-method-card,
+  .impact-principle-card,
+  .ent-hacc-item,
+  .ent-stack-arrow,
+  .ent-stack-dot,
+  .ent-arch-node {
+    transition: none;
+  }
+}
