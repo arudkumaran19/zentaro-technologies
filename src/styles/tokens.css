@@ -106,12 +106,25 @@
   --radius-pill: 9999px;
 
   /* Apple-Inspired Premium Corner Geometry Tokens */
-  --radius-hero-feature: 44px;
-  --radius-feature-card: 40px;
-  --radius-standard-card: 32px;
+  --radius-major-feature: 52px;
+  --radius-hero-feature: 48px;
+  --radius-feature-card: 48px;
+  --radius-standard-card: 36px;
+  --radius-image-frame: 32px;
   --radius-secondary-panel: 24px;
   --radius-inner-container: 20px;
   --radius-interactive-sm: 16px;
+
+  /* Soft Neumorphic Surface Shadows & Edge Highlights */
+  --shadow-soft-neu:
+    0 28px 68px -26px rgba(32, 43, 64, 0.14),
+    0 10px 26px -12px rgba(32, 43, 64, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 1px 0 0 rgba(255, 255, 255, 0.65);
+  --shadow-soft-neu-subtle:
+    0 16px 38px -20px rgba(32, 43, 64, 0.11),
+    0 4px 14px -6px rgba(32, 43, 64, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
   --shadow-card: 0 10px 28px rgba(11, 13, 27, 0.05);
   --shadow-card-hover: 0 18px 42px rgba(11, 13, 27, 0.1);
   --shadow-navy-card: 0 18px 42px rgba(5, 7, 16, 0.34);
