@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
+import { preloadImages } from '../../lib/imagePreload'
 
 export interface PartnerCategory {
   number: string
@@ -10,6 +11,7 @@ export interface PartnerCategory {
   description: string
   focusTags: string[]
   image: string
+  imageSrcSet?: string
   imageAlt: string
 }
 
@@ -76,6 +78,7 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Security hardening',
     ],
     image: '/images/approach-engineering.webp',
+    imageSrcSet: '/images/approach-engineering-640w.webp 640w, /images/approach-engineering.webp 1200w',
     imageAlt: 'Engineers modernising core software and infrastructure for established business environments',
   },
   {
@@ -108,6 +111,7 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Change enablement',
     ],
     image: '/images/capabilities/software-engineering.webp',
+    imageSrcSet: '/images/capabilities/software-engineering-640w.webp 640w, /images/capabilities/software-engineering.webp 1200w',
     imageAlt: 'Structured software systems modernisation and cross-platform integration engineering',
   },
   {
@@ -143,6 +147,10 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
     check()
     window.addEventListener('resize', check, { passive: true })
     return () => window.removeEventListener('resize', check)
+  }, [])
+
+  useEffect(() => {
+    preloadImages(PARTNER_CATEGORIES.map((c) => c.image))
   }, [])
 
   const activeCategory = PARTNER_CATEGORIES[activeIndex] ?? PARTNER_CATEGORIES[0]
@@ -272,10 +280,13 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                       >
                         <img
                           src={cat.image}
+                          srcSet={cat.imageSrcSet}
+                          sizes="(max-width: 959px) 92vw, 480px"
                           alt={cat.imageAlt}
                           width={1200}
                           height={800}
-                          loading="lazy"
+                          loading="eager"
+                          fetchPriority="high"
                           decoding="async"
                         />
                       </motion.div>
@@ -310,10 +321,13 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
               <div className="ent-partner-mobile-media">
                 <img
                   src={activeCategory.image}
+                  srcSet={activeCategory.imageSrcSet}
+                  sizes="(max-width: 959px) 92vw, 480px"
                   alt={activeCategory.imageAlt}
                   width={1200}
                   height={800}
-                  loading="lazy"
+                  loading="eager"
+                  fetchPriority="high"
                   decoding="async"
                 />
               </div>
