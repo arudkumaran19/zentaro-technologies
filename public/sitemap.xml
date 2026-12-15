@@ -26,9 +26,9 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://zentarotechs.com/authors/arudkumaran-vengadeswaran</loc>
+    <loc>https://zentarotechs.com/leadership/arudkumaran-vengadeswaran</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://zentarotechs.com/authors/ravichandran-harini</loc>
@@ -123,7 +123,17 @@
   <url>
     <loc>https://zentarotechs.com/careers</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/academy</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zentarotechs.com/impact</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://zentarotechs.com/privacy-policy</loc>
