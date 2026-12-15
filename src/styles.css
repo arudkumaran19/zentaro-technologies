@@ -7842,30 +7842,40 @@ blockquote {
 }
 
 .ent-faq-frame {
-  border-radius: 16px;
-  border: 1px solid rgba(11, 13, 27, 0.11);
-  background: var(--color-soft-white);
-  box-shadow: 0 20px 48px rgba(11, 13, 27, 0.055);
-  overflow: hidden;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .ent-faq-accordion {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .ent-faq-card {
-  background: var(--color-soft-white);
-  border-bottom: 1px solid rgba(11, 13, 27, 0.075);
-  transition: background-color var(--duration-ui) var(--ease-ui), box-shadow var(--duration-ui) var(--ease-ui);
+  background: #faf9f6;
+  border: 1px solid rgba(200, 206, 216, 0.72);
+  border-radius: var(--radius-secondary-panel);
+  box-shadow: var(--shadow-soft-neu-subtle);
+  overflow: hidden;
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ent-faq-card:last-child {
-  border-bottom: 0;
+  border-bottom: 1px solid rgba(200, 206, 216, 0.72);
 }
 
 .ent-faq-card.open {
-  background: rgba(52, 87, 213, 0.024);
-  box-shadow: inset 3px 0 0 var(--color-cobalt);
+  background: #ffffff;
+  border-color: rgba(52, 87, 213, 0.32);
+  box-shadow: var(--shadow-soft-neu);
 }
 
 .ent-faq-trigger {
@@ -7874,25 +7884,29 @@ blockquote {
   grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-  padding: clamp(16px, 1.75vw, 20px) clamp(16px, 2vw, 24px);
+  padding: clamp(16px, 1.7vw, 20px) clamp(18px, 2.2vw, 24px);
   background: transparent;
   border: 0;
   text-align: left;
   cursor: pointer;
-  color: var(--text-primary);
-  transition: background-color var(--duration-ui) var(--ease-ui), color var(--duration-ui) var(--ease-ui);
+  color: #202b40;
+  transition: color 200ms ease;
+}
+
+.ent-faq-trigger:active {
+  transform: scale(0.995);
 }
 
 .ent-faq-num {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--text-muted);
-  transition: color var(--duration-ui) var(--ease-ui);
+  color: #9e7e53;
+  transition: color 200ms ease;
 }
 
 .ent-faq-card.open .ent-faq-num {
-  color: var(--color-cobalt-active);
+  color: #3457d5;
 }
 
 .ent-faq-q {
@@ -7905,41 +7919,45 @@ blockquote {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ent-faq-trigger:hover {
-    background: rgba(52, 87, 213, 0.03);
+  .ent-faq-card:hover:not(.open) {
+    border-color: rgba(52, 87, 213, 0.34);
+    transform: translateY(-1px);
   }
 }
 
 .ent-faq-card.open .ent-faq-q {
-  color: var(--color-cobalt-hover);
+  color: #2345b8;
 }
 
 .ent-faq-chevron-badge {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 1px solid rgba(11, 13, 27, 0.12);
-  background: var(--color-soft-white);
+  border: 1px solid rgba(200, 206, 216, 0.8);
+  background: #ffffff;
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  transition: background-color var(--duration-ui) var(--ease-ui), border-color var(--duration-ui) var(--ease-ui);
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ent-faq-chevron-badge.open {
-  background: rgba(52, 87, 213, 0.1);
-  border-color: rgba(52, 87, 213, 0.36);
+  background: #3457d5;
+  border-color: #3457d5;
 }
 
 .ent-faq-chevron {
   flex-shrink: 0;
-  color: var(--text-muted);
-  transition: transform var(--duration-panel) var(--ease-editorial), color var(--duration-ui) var(--ease-ui);
+  color: #4b5a75;
+  transition: transform var(--duration-panel) var(--ease-editorial), color 200ms ease;
 }
 
 .ent-faq-chevron.open {
   transform: rotate(180deg);
-  color: var(--color-cobalt-hover);
+  color: #ffffff;
 }
 
 .ent-faq-panel {
@@ -13970,7 +13988,15 @@ blockquote {
    SCROLL-DRIVEN ENGINEERING JOURNEY (UNDERSTAND FIRST)
    ============================================================ */
 .ent-journey-section {
-  padding: clamp(34px, 3.6vw, 54px) 0;
+  padding: clamp(28px, 3vw, 46px) 0;
+}
+
+@media (min-width: 960px) {
+  .ent-journey-section {
+    min-height: calc(100svh - 76px);
+    display: flex;
+    align-items: center;
+  }
 }
 
 .ent-journey-grid {
