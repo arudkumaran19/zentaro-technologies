@@ -28,6 +28,7 @@ import {
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import { SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
+import { preloadImages } from '../lib/imagePreload'
 import { ApiError, cmsApi } from '../lib/api'
 import { useI18n } from '../i18n/I18nContext'
 import { trackEvent } from '../lib/analytics'
@@ -238,6 +239,10 @@ export default function ImpactPage() {
     return () => window.removeEventListener('resize', checkViewport)
   }, [])
 
+  useEffect(() => {
+    preloadImages(PILLARS.map((p) => p.image))
+  }, [])
+
   // Observe whether #impact-pillars is in view for autoplay
   useEffect(() => {
     const el = pillarsSectionRef.current
@@ -410,6 +415,7 @@ export default function ImpactPage() {
               width={1280}
               height={720}
               loading="eager"
+              fetchPriority="high"
               decoding="async"
             />
             <div className="impact-hero-scrim" />
@@ -669,7 +675,8 @@ export default function ImpactPage() {
                         alt={pillar.alt}
                         width={1280}
                         height={720}
-                        loading="lazy"
+                        loading={absOffset <= 1 ? 'eager' : 'lazy'}
+                        fetchPriority={isCenter ? 'high' : 'auto'}
                         decoding="async"
                         draggable={false}
                       />
