@@ -504,6 +504,24 @@ CREATE TABLE IF NOT EXISTS academy_launch_interest (
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewed', 'archived')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS impact_interest (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  area_of_interest TEXT NOT NULL,
+  organisation TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  consent_updates INTEGER NOT NULL DEFAULT 1,
+  consent_version TEXT NOT NULL DEFAULT 'v1',
+  submission_hash TEXT NOT NULL DEFAULT '',
+  reference_code TEXT NOT NULL DEFAULT '',
+  source_page TEXT NOT NULL DEFAULT '/impact',
+  email_delivery_status TEXT NOT NULL DEFAULT 'pending',
+  email_error TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewed', 'archived')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `)
 
 for (const alterSql of [
