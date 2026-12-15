@@ -277,7 +277,7 @@ function renderBrandedShell(options: {
 }
 
 async function dispatchSubmissionAndAck(params: {
-  submissionType: 'enquiry' | 'career_application' | 'collaboration' | 'academy_launch_interest'
+  submissionType: 'enquiry' | 'career_application' | 'collaboration' | 'academy_launch_interest' | 'impact_interest'
   submissionId: number
   companyEmail: EmailMessage
   ackEmail: EmailMessage
@@ -726,6 +726,88 @@ export async function sendAcademyLaunchInterestEmails(params: {
 
   return dispatchSubmissionAndAck({
     submissionType: 'academy_launch_interest',
+    submissionId: params.interestId,
+    companyEmail: {
+      to: serverConfig.companyInboxEmail,
+      replyTo: params.email,
+      subject: companySubject,
+      html: companyHtml,
+      text: companyText,
+    },
+    ackEmail: {
+      to: params.email,
+      subject: ackSubject,
+      html: ackHtml,
+      text: ackText,
+    },
+  })
+}
+
+export async function sendImpactInterestEmails(params: {
+  interestId: number
+  referenceCode: string
+  fullName: string
+  email: string
+  areaOfInterest: string
+  organisation: string
+  message: string
+  consentUpdates: boolean
+  sourcePage: string
+  submittedAt: string
+}): Promise<MailDispatchResult> {
+  const companySubject = `[Zentaro Impact] Stay Connected: ${params.areaOfInterest} (${params.referenceCode})`
+  const rows = [
+    { label: 'Reference', value: params.referenceCode },
+    { label: 'Full Name', value: params.fullName },
+    { label: 'Email', value: params.email },
+    { label: 'Area of Interest', value: params.areaOfInterest },
+    ...(params.organisation ? [{ label: 'Organisation', value: params.organisation }] : []),
+    ...(params.message ? [{ label: 'Message', value: params.message }] : []),
+    { label: 'Updates Consent', value: params.consentUpdates ? 'Confirmed' : 'Not granted' },
+    { label: 'Source Page', value: params.sourcePage },
+    { label: 'Submitted At (UTC)', value: params.submittedAt },
+  ]
+
+  const companyHtml = renderBrandedShell({
+    eyebrow: 'Zentaro Impact · Pre-Launch Enquiry',
+    title: params.areaOfInterest,
+    intro: `${params.fullName} submitted a Stay Connected enquiry for Zentaro Impact via ${serverConfig.canonicalDomain}.`,
+    rows,
+    footerNote: 'Zentaro Technologies Internal Notification · Zentaro Impact is currently in its pre-launch planning stage.',
+  })
+
+  const companyText = [
+    `Zentaro Impact - Stay Connected (${params.referenceCode})`,
+    ...rows.map((r) => `${r.label}: ${r.value}`),
+  ].join('\n')
+
+  const ackSubject = `Zentaro Impact Stay Connected Confirmation (${params.referenceCode}) | Zentaro Technologies`
+  const ackHtml = renderBrandedShell({
+    eyebrow: 'Zentaro Impact · Coming Soon',
+    title: 'Thank you for staying connected',
+    intro: `Hello ${params.fullName}, thank you for connecting with Zentaro Impact regarding ${params.areaOfInterest}. Zentaro Impact is currently in its planning stage, and our community programmes have not yet commenced. Submitting an enquiry does not guarantee participation, and we will share updates responsibly as initiatives take shape.`,
+    rows: [
+      { label: 'Reference Code', value: params.referenceCode },
+      { label: 'Area of Interest', value: params.areaOfInterest },
+      ...(params.organisation ? [{ label: 'Organisation', value: params.organisation }] : []),
+      { label: 'Submitted At (UTC)', value: params.submittedAt },
+    ],
+    footerNote: `Zentaro Technologies · ${serverConfig.canonicalDomain}/impact`,
+  })
+
+  const ackText = [
+    `Hello ${params.fullName},`,
+    '',
+    `Thank you for connecting with Zentaro Impact regarding ${params.areaOfInterest}.`,
+    'Zentaro Impact is currently in its pre-launch planning stage. Submitting an enquiry does not guarantee participation.',
+    `Reference Code: ${params.referenceCode}`,
+    `Submitted At (UTC): ${params.submittedAt}`,
+    '',
+    `${serverConfig.canonicalDomain}/impact`,
+  ].join('\n')
+
+  return dispatchSubmissionAndAck({
+    submissionType: 'impact_interest',
     submissionId: params.interestId,
     companyEmail: {
       to: serverConfig.companyInboxEmail,
