@@ -84,7 +84,8 @@ export default function EngineeringJourneySection({
     preloadImages(STAGE_VISUALS.map((v) => v.image))
   }, [])
 
-  // Viewport-gated scroll-to-advance on desktop: prevents trackpad inertia leaks once framed in viewport
+  // Bidirectional full-viewport-gated scroll-to-advance:
+  // Ensures the entire section stays cleanly within the viewport (scrolling down OR up) before advancing stages.
   useEffect(() => {
     const el = sectionRef.current
     if (!el || typeof window === 'undefined' || window.innerWidth < 960) return
@@ -94,20 +95,36 @@ export default function EngineeringJourneySection({
 
       const rect = el.getBoundingClientRect()
       const vh = window.innerHeight
-      const visibleHeight = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0))
-      const isFramedInViewport =
-        visibleHeight >= Math.min(rect.height * 0.7, vh * 0.65) &&
-        rect.top <= 120 &&
-        rect.bottom >= vh * 0.55
-      if (!isFramedInViewport) return
-
+      const navTop = 76
+      const availableH = vh - navTop
       const cur = activeRef.current
       const goingDown = e.deltaY > 0
       const goingUp = e.deltaY < 0
       const canAdvance = (goingDown && cur < steps.length - 1) || (goingUp && cur > 0)
       if (!canAdvance) return
 
-      // Always prevent default inside active stage bounds so trackpad inertia cannot leak page scroll
+      const fitsInViewport = rect.height <= availableH + 8
+      const isFullyInViewport = fitsInViewport
+        ? rect.top >= navTop - 16 && rect.bottom <= vh + 16
+        : rect.top <= navTop + 20 && rect.bottom >= vh - 20
+
+      if (!isFullyInViewport) {
+        // Section is entering from below (scrolling down) or from above (scrolling up):
+        // smoothly bring the whole section into the viewport first before advancing stages.
+        const enteringDown = goingDown && rect.top > navTop - 16 && rect.top < vh * 0.72
+        const enteringUp = goingUp && rect.bottom < vh + 16 && rect.bottom > vh * 0.28
+        if (enteringDown || enteringUp) {
+          e.preventDefault()
+          e.stopPropagation()
+          const now = Date.now()
+          if (now < wheelLockUntilRef.current) return
+          wheelLockUntilRef.current = now + 420
+          el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+        }
+        return
+      }
+
+      // Section is fully framed in viewport: advance or reverse stages cleanly with zero page-scroll leak
       e.preventDefault()
       e.stopPropagation()
       if (Math.abs(e.deltaY) < 8) return
@@ -119,7 +136,7 @@ export default function EngineeringJourneySection({
 
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [steps.length])
+  }, [steps.length, reducedMotion])
 
   // Gentle auto-progression when visible and not hovered (paused when reducedMotion)
   useEffect(() => {
