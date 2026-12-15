@@ -5,6 +5,7 @@ import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-reac
 import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
 import { useI18n } from '../../i18n/I18nContext'
 import { preloadImages } from '../../lib/imagePreload'
+import { useViewportWheelStepper } from '../../lib/useViewportWheelStepper'
 
 interface DisciplineItem {
   number: string
@@ -166,8 +167,6 @@ export default function DisciplinesStackSection({
   const [isMobile, setIsMobile] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
-  const activeRef = useRef(0)
-  const wheelLockUntilRef = useRef(0)
 
   const activeIndex = typeof controlledIndex === 'number' ? controlledIndex % SEVEN_DISCIPLINES.length : internalIndex
   const setActiveIndex = (next: number | ((prev: number) => number)) => {
@@ -180,10 +179,6 @@ export default function DisciplinesStackSection({
   }
 
   useEffect(() => {
-    activeRef.current = activeIndex
-  }, [activeIndex])
-
-  useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 860)
     check()
     window.addEventListener('resize', check, { passive: true })
@@ -194,56 +189,15 @@ export default function DisciplinesStackSection({
     preloadImages(SEVEN_DISCIPLINES.map((d) => d.image))
   }, [])
 
-  // Bidirectional full-viewport-gated wheel-to-advance:
-  // Ensures the entire section stays within the viewport (scrolling down OR up) before cycling cards.
-  useEffect(() => {
-    const el = sectionRef.current
-    if (!el || isMobile) return
-
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-
-      const rect = el.getBoundingClientRect()
-      const vh = window.innerHeight
-      const navTop = 76
-      const availableH = vh - navTop
-      const cur = activeRef.current
-      const scrollingDown = e.deltaY > 0
-      const scrollingUp = e.deltaY < 0
-      const canAdvance = (scrollingDown && cur < SEVEN_DISCIPLINES.length - 1) || (scrollingUp && cur > 0)
-      if (!canAdvance) return
-
-      const fitsInViewport = rect.height <= availableH + 8
-      const isFullyInViewport = fitsInViewport
-        ? rect.top >= navTop - 16 && rect.bottom <= vh + 16
-        : rect.top <= navTop + 20 && rect.bottom >= vh - 20
-
-      if (!isFullyInViewport) {
-        const enteringDown = scrollingDown && rect.top > navTop - 16 && rect.top < vh * 0.72
-        const enteringUp = scrollingUp && rect.bottom < vh + 16 && rect.bottom > vh * 0.28
-        if (enteringDown || enteringUp) {
-          e.preventDefault()
-          e.stopPropagation()
-          const now = Date.now()
-          if (now < wheelLockUntilRef.current) return
-          wheelLockUntilRef.current = now + 420
-          el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
-        }
-        return
-      }
-
-      e.preventDefault()
-      e.stopPropagation()
-      if (Math.abs(e.deltaY) < 8) return
-      const now = Date.now()
-      if (now < wheelLockUntilRef.current) return
-      wheelLockUntilRef.current = now + 420
-      setActiveIndex(scrollingDown ? cur + 1 : cur - 1)
-    }
-
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [isMobile, reducedMotion])
+  useViewportWheelStepper({
+    sectionRef,
+    total: SEVEN_DISCIPLINES.length,
+    activeIndex,
+    onChangeIndex: setActiveIndex,
+    disabled: isMobile,
+    reducedMotion,
+    cooldownMs: 400,
+  })
 
   const prevSlide = () => setActiveIndex((prev) => (prev - 1 + SEVEN_DISCIPLINES.length) % SEVEN_DISCIPLINES.length)
   const nextSlide = () => setActiveIndex((prev) => (prev + 1) % SEVEN_DISCIPLINES.length)
