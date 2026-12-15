@@ -213,9 +213,13 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                       role="tabpanel"
                       aria-labelledby={tabId}
                       className="ent-hacc-expanded"
-                      initial={reducedMotion ? false : { opacity: 0.72 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.28, ease: [0.2, 0, 0, 1] }}
+                      initial={reducedMotion ? false : { opacity: 0, x: 10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={
+                        reducedMotion
+                          ? { duration: 0.01 }
+                          : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
+                      }
                     >
                       <div className="ent-hacc-expanded-copy">
                         <div className="ent-hacc-expanded-top">
@@ -227,8 +231,19 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                         <p>{cat.description}</p>
 
                         <ul className="ent-hacc-tags" aria-label={`Focus areas for ${cat.title}`}>
-                          {cat.focusTags.map((tag) => (
-                            <li key={tag}>{tag}</li>
+                          {cat.focusTags.map((tag, tagIdx) => (
+                            <motion.li
+                              key={tag}
+                              initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={
+                                reducedMotion
+                                  ? { duration: 0.01 }
+                                  : { duration: 0.22, delay: 0.04 + tagIdx * 0.025, ease: [0.2, 0, 0, 1] }
+                              }
+                            >
+                              {tag}
+                            </motion.li>
                           ))}
                         </ul>
 
@@ -245,7 +260,16 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                         </div>
                       </div>
 
-                      <div className="ent-hacc-expanded-media">
+                      <motion.div
+                        className="ent-hacc-expanded-media"
+                        initial={reducedMotion ? false : { opacity: 0, scale: 1.03 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={
+                          reducedMotion
+                            ? { duration: 0.01 }
+                            : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }
+                        }
+                      >
                         <img
                           src={cat.image}
                           alt={cat.imageAlt}
@@ -254,7 +278,7 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                           loading="lazy"
                           decoding="async"
                         />
-                      </div>
+                      </motion.div>
                     </motion.div>
                   )}
                 </div>
