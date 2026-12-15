@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -163,6 +163,10 @@ export default function DisciplinesStackSection({
   const reducedMotion = Boolean(useReducedMotion())
   const [internalIndex, setInternalIndex] = useState(0)
   const [isMobile, setIsMobile] = useState(false)
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const activeRef = useRef(0)
+  const wheelLockUntilRef = useRef(0)
 
   const activeIndex = typeof controlledIndex === 'number' ? controlledIndex % SEVEN_DISCIPLINES.length : internalIndex
   const setActiveIndex = (next: number | ((prev: number) => number)) => {
@@ -175,17 +179,63 @@ export default function DisciplinesStackSection({
   }
 
   useEffect(() => {
+    activeRef.current = activeIndex
+  }, [activeIndex])
+
+  useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 860)
     check()
     window.addEventListener('resize', check, { passive: true })
     return () => window.removeEventListener('resize', check)
   }, [])
 
+  // Viewport-gated wheel-to-advance: only captures scroll once the slider is framed inside the viewport
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || isMobile) return
+
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 14) return
+      const stageEl = stageRef.current
+      if (!stageEl) return
+
+      const stageRect = stageEl.getBoundingClientRect()
+      const vh = window.innerHeight
+      const cur = activeRef.current
+      const scrollingDown = e.deltaY > 0
+      const scrollingUp = e.deltaY < 0
+
+      if (scrollingDown) {
+        const readyDown = stageRect.bottom <= vh - 10 || stageRect.top <= 90
+        if (!readyDown || cur >= SEVEN_DISCIPLINES.length - 1) return
+        e.preventDefault()
+        e.stopPropagation()
+        const now = Date.now()
+        if (now < wheelLockUntilRef.current) return
+        wheelLockUntilRef.current = now + 420
+        setActiveIndex(cur + 1)
+      } else if (scrollingUp) {
+        const readyUp = stageRect.top >= 68 || stageRect.bottom >= vh - 90
+        if (!readyUp || cur <= 0) return
+        e.preventDefault()
+        e.stopPropagation()
+        const now = Date.now()
+        if (now < wheelLockUntilRef.current) return
+        wheelLockUntilRef.current = now + 420
+        setActiveIndex(cur - 1)
+      }
+    }
+
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [isMobile])
+
   const prevSlide = () => setActiveIndex((prev) => (prev - 1 + SEVEN_DISCIPLINES.length) % SEVEN_DISCIPLINES.length)
   const nextSlide = () => setActiveIndex((prev) => (prev + 1) % SEVEN_DISCIPLINES.length)
 
   return (
     <section
+      ref={sectionRef}
       className="ent-section surface-mist has-atmosphere ent-disciplines-section"
       id={id}
       aria-labelledby="disciplines-stack-heading"
@@ -228,7 +278,7 @@ export default function DisciplinesStackSection({
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
 
-          <div className="ent-stack-stage">
+          <div className="ent-stack-stage" ref={stageRef}>
             {SEVEN_DISCIPLINES.map((item, idx) => {
               let offset = idx - activeIndex
               if (offset > Math.floor(SEVEN_DISCIPLINES.length / 2)) offset -= SEVEN_DISCIPLINES.length
@@ -356,26 +406,8 @@ export default function DisciplinesStackSection({
           ))}
         </div>
 
-        {/* Subtle Architectural Standard Connector Diagram */}
-        <div className="ent-arch-connector" aria-label="Unified architectural standard connecting seven disciplines">
-          <svg
-            className="ent-arch-svg"
-            viewBox="0 0 980 78"
-            fill="none"
-            aria-hidden="true"
-            preserveAspectRatio="none"
-          >
-            {[70, 210, 350, 490, 630, 770, 910].map((x, idx) => (
-              <path
-                key={x}
-                d={`M ${x} 0 C ${x} 38, 490 36, 490 74`}
-                stroke={idx === activeIndex ? '#3457D5' : '#C8CED8'}
-                strokeWidth={idx === activeIndex ? '2' : '1.25'}
-                strokeDasharray={idx === activeIndex ? undefined : '4 4'}
-              />
-            ))}
-          </svg>
-
+        {/* 7-Discipline Quick Selector */}
+        <div className="ent-arch-connector">
           <div className="ent-arch-nodes" role="tablist" aria-label="Jump to discipline in architecture">
             {SEVEN_DISCIPLINES.map((item, idx) => {
               const isActive = idx === activeIndex
@@ -393,12 +425,6 @@ export default function DisciplinesStackSection({
                 </button>
               )
             })}
-          </div>
-
-          <div className="ent-arch-standard-pill">
-            <span className="ent-arch-dot" aria-hidden="true" />
-            <strong>One Unified Architectural Standard</strong>
-            <span>Shared engineering principles · Interoperability · Maintainable systems</span>
           </div>
         </div>
       </div>
