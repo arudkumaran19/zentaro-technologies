@@ -757,6 +757,11 @@ export default function Navbar({ onSelectCapability, onSelectIndustry }: NavbarP
                             <span className="ent-mega-item-title">{ui.nav.mega.company.academy ?? 'Zentaro Academy (Coming Soon)'}</span>
                           </button>
                         </li>
+                        <li>
+                          <button type="button" onClick={() => jumpTo('/impact')}>
+                            <span className="ent-mega-item-title">Zentaro Impact (Coming Soon)</span>
+                          </button>
+                        </li>
                       </ul>
                     </div>
                     <div className="ent-mega-col">
