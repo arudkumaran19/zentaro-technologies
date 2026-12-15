@@ -16,15 +16,15 @@ export interface PartnerCategory {
 const PARTNER_CATEGORIES: PartnerCategory[] = [
   {
     number: '01',
-    id: 'startups-founders',
-    title: 'Startups & Founders',
+    id: 'startups-entrepreneurs',
+    title: 'Startups & Entrepreneurs',
     description:
-      'From early-stage concepts to scalable digital products, we help founders transform ideas into reliable technology solutions.',
+      'Technology foundations, MVP development and digital product engineering to help turn ideas into practical solutions.',
     focusTags: [
-      'MVP engineering',
-      'Product development',
+      'Technology foundations',
+      'MVP development',
+      'Digital product engineering',
       'SaaS platforms',
-      'AI-powered products',
       'Technical architecture',
     ],
     image: '/images/partners/partner-startups.webp',
@@ -32,83 +32,99 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
   },
   {
     number: '02',
-    id: 'small-growing-businesses',
-    title: 'Small & Growing Businesses',
+    id: 'smes',
+    title: 'Small & Medium-sized Enterprises',
     description:
-      'We help growing businesses streamline operations, modernise their digital infrastructure and build technology that supports their next stage of growth.',
+      'Integrated technology solutions that improve operations, efficiency and digital capabilities.',
     focusTags: [
-      'Business process automation',
+      'Integrated technology',
+      'Operational efficiency',
       'Custom software',
-      'Websites and digital platforms',
+      'Digital platforms',
       'Cloud adoption',
-      'Operational systems',
     ],
     image: '/images/partners/partner-smb.webp',
-    imageAlt: 'Small business owner and operations lead reviewing digital workflow tools together',
+    imageAlt: 'Small and medium-sized enterprise leaders reviewing integrated operational tools together',
   },
   {
     number: '03',
-    id: 'mid-market-organisations',
-    title: 'Mid-Market Organisations',
+    id: 'growing-businesses',
+    title: 'Growing Businesses',
     description:
-      'We work with growing organisations to connect systems, improve operational efficiency and establish scalable technology foundations.',
+      'Scalable software, automation and infrastructure that support increasing operational demands.',
     focusTags: [
-      'System integration',
-      'Enterprise applications',
-      'Data and analytics',
+      'Scalable software',
       'Workflow automation',
-      'Infrastructure modernisation',
+      'Cloud infrastructure',
+      'Data & analytics',
+      'Operational systems',
     ],
     image: '/images/partners/partner-midmarket.webp',
-    imageAlt: 'Cross-functional engineering and operations leads aligning system architecture around a table',
+    imageAlt: 'Cross-functional engineering and operations leads aligning scalable architecture around a table',
   },
   {
     number: '04',
-    id: 'enterprises',
-    title: 'Enterprises',
+    id: 'established-organisations',
+    title: 'Established Organisations',
     description:
-      'We support complex technology environments through thoughtful engineering, integration, security and long-term architectural planning.',
+      'Reliable technology engineering, integration and modernisation for existing business environments.',
     focusTags: [
-      'Enterprise software',
-      'AI integration',
-      'Cloud architecture',
-      'Cybersecurity',
-      'Digital transformation',
+      'System integration',
+      'Legacy modernisation',
+      'Reliable engineering',
+      'Data governance',
+      'Security hardening',
     ],
-    image: '/images/partners/partner-enterprise.webp',
-    imageAlt: 'Senior enterprise technology architects discussing cloud and security strategy in a sunlit boardroom',
+    image: '/images/approach-engineering.webp',
+    imageAlt: 'Engineers modernising core software and infrastructure for established business environments',
   },
   {
     number: '05',
-    id: 'institutions-education',
-    title: 'Institutions & Education',
+    id: 'enterprise-teams',
+    title: 'Enterprise Teams',
     description:
-      'We aim to help educational and institutional organisations explore modern technology, improve digital operations and expand their capabilities.',
+      'Collaborative engineering, enterprise platforms and technology solutions designed around organisational requirements.',
     focusTags: [
-      'Learning platforms',
-      'Digital infrastructure',
-      'Custom institutional systems',
-      'Data management',
-      'Technology enablement',
+      'Enterprise platforms',
+      'AI integration',
+      'Cloud architecture',
+      'Cybersecurity',
+      'Collaborative delivery',
     ],
-    image: '/images/partners/partner-education.webp',
-    imageAlt: 'University faculty and institutional technology leads reviewing digital learning platform layouts',
+    image: '/images/partners/partner-enterprise.webp',
+    imageAlt: 'Senior enterprise technology architects discussing platform and security strategy in a sunlit boardroom',
   },
   {
     number: '06',
-    id: 'nonprofits-social',
-    title: 'Nonprofits & Social Organisations',
+    id: 'digital-transformation',
+    title: 'Digital Transformation Initiatives',
     description:
-      'We seek opportunities to help mission-driven organisations use technology to improve accessibility, operations and community outcomes.',
+      'Practical support for modernising processes, integrating systems and adopting appropriate technologies.',
     focusTags: [
-      'Digital platforms',
-      'Website development',
-      'Process automation',
-      'Technology accessibility',
-      'Digital transformation guidance',
+      'Process modernisation',
+      'System integration',
+      'Applied AI adoption',
+      'Architecture advisory',
+      'Change enablement',
+    ],
+    image: '/images/capabilities/software-engineering.webp',
+    imageAlt: 'Structured software systems modernisation and cross-platform integration engineering',
+  },
+  {
+    number: '07',
+    id: 'external-partners',
+    title: 'External Technology Partners',
+    description:
+      'Engineering collaboration, technical delivery and specialist development support for complementary technology teams.',
+    focusTags: [
+      'Engineering collaboration',
+      'Technical delivery',
+      'Specialist development',
+      'API & platform integration',
+      'Shared standards',
     ],
     image: '/images/partners/partner-nonprofit.webp',
-    imageAlt: 'Nonprofit programme coordinators and a software engineer planning accessible digital tools together',
+    imageAlt: 'Complementary engineering teams collaborating around architectural plans and a laptop',
   },
 ]
 
@@ -151,12 +167,12 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
     <div className={embedded ? 'ent-container ent-serves-band' : 'ent-container'} id={embedded ? 'who-zentaro-serves' : undefined}>
         <div className="ent-partner-head-row">
           <div className="ent-partner-head-copy">
-            <span className="ent-partner-eyebrow">PARTNER ECOSYSTEM</span>
-            <h2 id="partner-ecosystem-heading">Who We Partner With</h2>
+            <span className="ent-partner-eyebrow">WHO ZENTARO SERVES</span>
+            <h2 id="partner-ecosystem-heading">Technology for every stage of growth.</h2>
           </div>
           <p className="ent-partner-subcopy">
-            Every organisation has different challenges, ambitions and technical requirements. We collaborate with teams
-            at different stages of growth to design and deliver technology that fits their needs.
+            We work with organisations at different stages of growth, helping them navigate technology decisions, build
+            dependable digital solutions and strengthen their capabilities.
           </p>
         </div>
 
