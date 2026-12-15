@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
 import { useI18n } from '../../i18n/I18nContext'
+import { preloadImages } from '../../lib/imagePreload'
 
 interface DisciplineItem {
   number: string
@@ -189,6 +190,10 @@ export default function DisciplinesStackSection({
     return () => window.removeEventListener('resize', check)
   }, [])
 
+  useEffect(() => {
+    preloadImages(SEVEN_DISCIPLINES.map((d) => d.image))
+  }, [])
+
   // Viewport-gated wheel-to-advance: only captures scroll once the slider is framed inside the viewport
   useEffect(() => {
     const el = sectionRef.current
@@ -327,10 +332,13 @@ export default function DisciplinesStackSection({
                   <div className="ent-stack-card-media">
                     <motion.img
                       src={item.image}
+                      srcSet={`/images/capabilities/${item.slug}-640w.webp 640w, ${item.image} 1200w`}
+                      sizes="(max-width: 920px) 92vw, 480px"
                       alt={item.imageAlt}
                       width={1200}
                       height={896}
-                      loading="lazy"
+                      loading={absOffset <= 1 ? 'eager' : 'lazy'}
+                      fetchPriority={isCenter ? 'high' : 'auto'}
                       decoding="async"
                       draggable={false}
                       animate={
