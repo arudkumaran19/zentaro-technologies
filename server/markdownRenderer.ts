@@ -421,6 +421,45 @@ export function renderMarkdownForRoute(
     return { status: 200, canonicalUrl, markdown: md, tokenEstimate: estimateMarkdownTokens(md) }
   }
 
+  if (basePath === '/impact') {
+    const canonicalUrl = `${baseUrl}${localePrefix}/impact`
+    const md = [
+      `# Zentaro Impact — Technology with Purpose. Progress for Everyone. | ${COMPANY_KNOWLEDGE.name}`,
+      '',
+      `> Canonical URL: ${canonicalUrl}`,
+      '> Status: ZENTARO IMPACT IS COMING SOON (Planning & Pre-Launch Stage)',
+      '',
+      'At Zentaro, we believe technological progress should create opportunities for everyone. Through planned initiatives in digital education, technology accessibility, youth empowerment and community development, Zentaro Impact aims to contribute to a more inclusive and opportunity-driven future.',
+      '',
+      '## Pre-Launch Notice',
+      '- Zentaro Impact is currently in development. Our initiatives and community programmes are being planned and have not yet commenced.',
+      '- No philanthropic programmes, donations, beneficiaries, or completed impact statistics are claimed.',
+      '',
+      '## Four Planned Impact Pillars (Coming Soon)',
+      '- **Pillar 01: Digital Education & Accessibility (Planned Initiative):** Free introductory technology workshops, digital literacy and programming education, learning opportunities for students with limited resources, potential computer and learning-resource donation initiatives, and collaboration with educational institutions.',
+      '- **Pillar 02: Youth Empowerment (Planned Initiative):** Mentorship for aspiring developers, career guidance and technology awareness sessions, portfolio-building guidance, practical learning opportunities, and support for emerging innovators.',
+      '- **Pillar 03: Technology for Good (Planned Initiative):** Technology assistance for selected nonprofit organisations, website and digital platform development for eligible community organisations, digital transformation guidance, cybersecurity awareness, and technology solutions addressing relevant social challenges.',
+      '- **Pillar 04: Community Welfare (Planned Initiative):** Participation in selected community-support initiatives, potential food and essential-resource assistance programmes, disaster-relief support where appropriate, and collaboration with established charitable organisations.',
+      '',
+      '## Planned Initiatives (Coming Soon)',
+      '- **Code for Communities:** Planned free coding and digital-literacy learning opportunities.',
+      '- **Future Innovators:** Planned mentorship and guidance for aspiring technology students.',
+      '- **Tech for Nonprofits:** Planned technical assistance for selected nonprofit organisations.',
+      '- **Digital Access:** Planned efforts to improve access to computers and digital learning resources.',
+      '- **Community Care:** Planned participation in selected community welfare and support activities.',
+      '',
+      '## How We Intend to Create Impact',
+      '- **Financial Contributions:** Potential donations and sponsorships when resources permit.',
+      '- **Technical Contributions:** Using engineering expertise to help solve relevant problems.',
+      '- **Knowledge Sharing:** Educational workshops, mentoring and digital-skills development.',
+      '- **Partnerships:** Exploring collaboration with appropriate community organisations and institutions.',
+      '',
+      '## Future Impact Reporting',
+      '- Accountability Is Part of Our Vision: Once initiatives begin and verified data becomes available, Zentaro intends to publish transparent progress reporting.',
+    ].join('\n')
+    return { status: 200, canonicalUrl, markdown: md, tokenEstimate: estimateMarkdownTokens(md) }
+  }
+
   if (basePath === '/academy') {
     const canonicalUrl = `${baseUrl}${localePrefix}/academy`
     const categories = db
