@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Code2,
   Compass,
@@ -213,6 +215,18 @@ export default function ImpactPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [submitSuccess, setSubmitSuccess] = useState<{ referenceCode: string; message: string } | null>(null)
+  const [activePillarIndex, setActivePillarIndex] = useState(0)
+  const [isCompactViewport, setIsCompactViewport] = useState(false)
+
+  useEffect(() => {
+    const checkViewport = () => setIsCompactViewport(window.innerWidth < 860)
+    checkViewport()
+    window.addEventListener('resize', checkViewport, { passive: true })
+    return () => window.removeEventListener('resize', checkViewport)
+  }, [])
+
+  const prevPillar = () => setActivePillarIndex((prev) => (prev - 1 + PILLARS.length) % PILLARS.length)
+  const nextPillar = () => setActivePillarIndex((prev) => (prev + 1) % PILLARS.length)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -411,51 +425,188 @@ export default function ImpactPage() {
           </div>
         </section>
 
-        {/* 3. FOUR PLANNED IMPACT PILLARS */}
+        {/* 3. FOUR PLANNED IMPACT PILLARS (3D COVERFLOW CAROUSEL) */}
         <section className="ent-section surface-pearl has-atmosphere impact-pillars-section" id="impact-pillars">
           <SectionAtmosphere variant="pearl-grid" />
           <div className="ent-container impact-container">
-            <div className="impact-section-head">
-              <span className="impact-eyebrow">A VISION FOR POSITIVE CHANGE</span>
-              <h2>Four Planned Impact Pillars</h2>
-              <p>
-                Our planned initiatives focus on four complementary areas where technology, education and community
-                collaboration can create lasting value. None of these programmes have launched yet.
-              </p>
+            <div className="impact-coverflow-head-row">
+              <div className="impact-section-head">
+                <span className="impact-eyebrow">A VISION FOR POSITIVE CHANGE</span>
+                <h2>Four Planned Impact Pillars</h2>
+                <p>
+                  Our planned initiatives focus on four complementary areas where technology, education and community
+                  collaboration can create lasting value. None of these programmes have launched yet.
+                </p>
+              </div>
+
+              <div className="impact-coverflow-nav" aria-label="Impact pillars carousel controls">
+                <span className="impact-coverflow-counter mono-text">
+                  0{activePillarIndex + 1} / 0{PILLARS.length}
+                </span>
+                <button
+                  type="button"
+                  className="impact-coverflow-arrow"
+                  onClick={prevPillar}
+                  aria-label="Previous impact pillar"
+                  data-tooltip="Previous planned pillar"
+                >
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="impact-coverflow-arrow"
+                  onClick={nextPillar}
+                  aria-label="Next impact pillar"
+                  data-tooltip="Next planned pillar"
+                >
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
-            <div className="impact-pillars-grid">
-              {PILLARS.map((pillar) => (
-                <article key={pillar.number} className="impact-pillar-card">
-                  <div className="impact-pillar-media">
-                    <img
-                      src={pillar.image}
-                      alt={pillar.alt}
-                      width={1280}
-                      height={720}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span className="impact-status-badge">Planned Initiative · Coming Soon</span>
-                  </div>
+            <div className="impact-pillar-tabs" role="tablist" aria-label="Select planned impact pillar">
+              {PILLARS.map((pillar, idx) => {
+                const isActive = idx === activePillarIndex
+                return (
+                  <button
+                    key={pillar.number}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={isActive ? 'impact-pillar-tab is-active' : 'impact-pillar-tab'}
+                    data-tooltip={`Focus Pillar ${pillar.number}: ${pillar.title}`}
+                    onClick={() => setActivePillarIndex(idx)}
+                  >
+                    {isActive && !reducedMotion && (
+                      <motion.span
+                        layoutId="impact-pillar-tab-bg"
+                        className="impact-pillar-tab-bg"
+                        transition={{ type: 'spring', duration: 0.38, bounce: 0 }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="impact-pillar-tab-label">
+                      <span className="mono-text">{pillar.number}</span>
+                      <span>{pillar.title}</span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
 
-                  <div className="impact-pillar-body">
-                    <div className="impact-pillar-meta">
-                      <span className="mono-text">PILLAR {pillar.number}</span>
-                    </div>
-                    <h3>{pillar.title}</h3>
-                    <p className="impact-pillar-purpose">{pillar.purpose}</p>
+            <div
+              className="impact-coverflow-stage"
+              role="region"
+              aria-roledescription="carousel"
+              aria-label="Four Planned Impact Pillars"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault()
+                  prevPillar()
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault()
+                  nextPillar()
+                }
+              }}
+            >
+              {PILLARS.map((pillar, idx) => {
+                let offset = idx - activePillarIndex
+                if (offset > PILLARS.length / 2) offset -= PILLARS.length
+                if (offset < -PILLARS.length / 2) offset += PILLARS.length
+                const absOffset = Math.abs(offset)
+                const isCenter = offset === 0
 
-                    <div className="impact-pillar-activities">
-                      <span className="impact-activities-label">Planned activities</span>
-                      <ul>
-                        {pillar.activities.map((activity) => (
-                          <li key={activity}>{activity}</li>
-                        ))}
-                      </ul>
+                const xTranslate = isCompactViewport ? offset * 104 : offset * 310
+                const scale = isCenter ? 1 : absOffset === 1 ? (isCompactViewport ? 0.92 : 0.84) : 0.72
+                const rotateY = reducedMotion || isCompactViewport ? 0 : offset * -18
+                const opacity = isCenter ? 1 : absOffset === 1 ? (isCompactViewport ? 0 : 0.62) : 0
+                const zIndex = 10 - absOffset
+
+                return (
+                  <motion.article
+                    key={pillar.number}
+                    className={isCenter ? 'impact-coverflow-card is-center' : 'impact-coverflow-card'}
+                    aria-hidden={!isCenter}
+                    style={{ zIndex }}
+                    initial={false}
+                    animate={
+                      reducedMotion
+                        ? {
+                            x: isCompactViewport ? `${offset * 100}%` : xTranslate,
+                            scale,
+                            opacity,
+                          }
+                        : {
+                            x: isCompactViewport ? `${offset * 100}%` : xTranslate,
+                            scale,
+                            rotateY,
+                            opacity,
+                          }
+                    }
+                    transition={
+                      reducedMotion
+                        ? { duration: 0.01 }
+                        : { type: 'spring', stiffness: 260, damping: 28, mass: 0.9 }
+                    }
+                    drag={isCenter ? 'x' : false}
+                    dragConstraints={{ left: 0, right: 0 }}
+                    dragElastic={0.18}
+                    onDragEnd={(_, info) => {
+                      if (info.offset.x < -55 || info.velocity.x < -300) {
+                        nextPillar()
+                      } else if (info.offset.x > 55 || info.velocity.x > 300) {
+                        prevPillar()
+                      }
+                    }}
+                    onClick={() => {
+                      if (!isCenter) setActivePillarIndex(idx)
+                    }}
+                  >
+                    <div className="impact-pillar-media">
+                      <img
+                        src={pillar.image}
+                        alt={pillar.alt}
+                        width={1280}
+                        height={720}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                      />
+                      <span className="impact-status-badge">Planned Initiative · Coming Soon</span>
                     </div>
-                  </div>
-                </article>
+
+                    <div className="impact-pillar-body">
+                      <div className="impact-pillar-meta">
+                        <span className="mono-text">PILLAR {pillar.number}</span>
+                      </div>
+                      <h3>{pillar.title}</h3>
+                      <p className="impact-pillar-purpose">{pillar.purpose}</p>
+
+                      <div className="impact-pillar-activities">
+                        <span className="impact-activities-label">Planned activities</span>
+                        <ul>
+                          {pillar.activities.map((activity) => (
+                            <li key={activity}>{activity}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </motion.article>
+                )
+              })}
+            </div>
+
+            <div className="impact-coverflow-dots" aria-label="Pillar pagination">
+              {PILLARS.map((pillar, idx) => (
+                <button
+                  key={pillar.number}
+                  type="button"
+                  className={idx === activePillarIndex ? 'impact-coverflow-dot is-active' : 'impact-coverflow-dot'}
+                  aria-label={`View Pillar ${pillar.number}: ${pillar.title}`}
+                  data-tooltip={`Pillar ${pillar.number}: ${pillar.title}`}
+                  onClick={() => setActivePillarIndex(idx)}
+                />
               ))}
             </div>
           </div>
