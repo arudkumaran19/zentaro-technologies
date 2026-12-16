@@ -371,7 +371,7 @@ export default function DisciplinesStackSection({
                         tabIndex={isCenter ? 0 : -1}
                         onClick={(e) => {
                           e.stopPropagation()
-                          onDiscussDiscipline(item.title)
+                          onDiscussDiscipline(item.slug)
                         }}
                       >
                         Discuss Scope
