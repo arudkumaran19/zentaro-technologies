@@ -851,13 +851,36 @@ export default function HomePage({
               </div>
 
               <blockquote className="ent-philosophy-statement gsap-reveal-text">
-                <p>{ui.principlesSection.quote}</p>
+                {(() => {
+                  const raw = ui.principlesSection.quote.trim()
+                  const splitAt = raw.indexOf('. ')
+                  if (splitAt > 0 && splitAt < raw.length - 4) {
+                    const lead = raw.slice(0, splitAt + 1)
+                    const rest = raw.slice(splitAt + 2)
+                    return (
+                      <>
+                        <p className="ent-philosophy-lead">{lead}</p>
+                        <p className="ent-philosophy-sub">{rest}</p>
+                      </>
+                    )
+                  }
+                  return <p>{raw}</p>
+                })()}
+                <span className="ent-philosophy-label">OUR PHILOSOPHY</span>
               </blockquote>
 
               <div className="ent-identity-banner gsap-reveal-group" id="vision-mission">
                 <div className="ent-identity-lead">
                   <span className="ent-box-tag mono-text">{ui.principlesSection.standsForTag}</span>
-                  <h3>{ui.principlesSection.standsForTitle}</h3>
+                  <h3>
+                    {ui.principlesSection.standsForTitle
+                      .split(/(?<=\.)\s+/)
+                      .map((part, idx) => (
+                        <span key={idx} className="ent-stands-line">
+                          {part}
+                        </span>
+                      ))}
+                  </h3>
                 </div>
 
                 <div className="ent-identity-vm">
