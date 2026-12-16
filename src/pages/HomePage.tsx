@@ -864,12 +864,10 @@ export default function HomePage({
                   <div className="ent-vm-item">
                     <span className="ent-box-tag mono-text">{ui.principlesSection.visionTag}</span>
                     <h4>{ui.principlesSection.visionTitle}</h4>
-                    <p>{ui.principlesSection.visionBody}</p>
                   </div>
                   <div className="ent-vm-item">
                     <span className="ent-box-tag mono-text">{ui.principlesSection.missionTag}</span>
                     <h4>{ui.principlesSection.missionTitle}</h4>
-                    <p>{ui.principlesSection.missionBody}</p>
                   </div>
                 </div>
               </div>
@@ -1138,10 +1136,12 @@ export default function HomePage({
             <SectionAtmosphere variant="mist-matrix" />
             <div className="ent-container ent-faq-layout">
               <div className="ent-faq-intro gsap-reveal-head">
-                <div className="ent-faq-rule" aria-hidden="true" />
-                <span className="mono-text ent-faq-kicker">{ui.contactSection.faqKicker}</span>
-                <h2 id="faq-section-heading">{ui.nav.mega.company.faq}</h2>
-                <p>{ui.contactSection.faqSubtitle || ui.contactSection.intro}</p>
+                <div className="ent-faq-intro-copy">
+                  <div className="ent-faq-rule" aria-hidden="true" />
+                  <span className="mono-text ent-faq-kicker">{ui.contactSection.faqKicker}</span>
+                  <h2 id="faq-section-heading">{ui.nav.mega.company.faq}</h2>
+                  <p>{ui.contactSection.faqSubtitle || ui.contactSection.intro}</p>
+                </div>
 
                 <div className="ent-faq-intro-actions">
                   <a
