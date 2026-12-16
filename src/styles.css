@@ -6284,11 +6284,14 @@ blockquote {
 
   .ent-faq-intro {
     position: static;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 20px 40px;
+  }
+
+  .ent-faq-intro-copy {
+    min-width: 0;
   }
 
   .ent-faq-intro p {
@@ -6506,7 +6509,17 @@ blockquote {
   }
 
   .ent-lang-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ent-lang-option {
+    padding: 10px 11px;
+    gap: 4px;
+  }
+
+  .ent-lang-sub {
+    display: none;
   }
 
   .ent-lang-trigger {
@@ -7920,14 +7933,16 @@ blockquote {
   margin-bottom: 16px;
 }
 
-.ent-faq-kicker {
+.ent-faq-kicker,
+.ent-box-tag {
   display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-cobalt-active);
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #3457d5;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .ent-faq-intro h2 {
@@ -8098,11 +8113,14 @@ blockquote {
 
   .ent-faq-intro {
     position: static;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 20px 40px;
+  }
+
+  .ent-faq-intro-copy {
+    min-width: 0;
   }
 
   .ent-faq-intro p {
@@ -9726,11 +9744,14 @@ blockquote {
 
   .ent-faq-intro {
     position: static;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 20px 40px;
+  }
+
+  .ent-faq-intro-copy {
+    min-width: 0;
   }
 
   .ent-faq-intro p {
@@ -13527,6 +13548,7 @@ blockquote {
 
 .ent-partner-eyebrow {
   display: inline-block;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -14897,14 +14919,26 @@ blockquote {
     padding-top: 20px;
   }
 
+  .ent-partner-mobile-tabs {
+    padding-right: 28px;
+    -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+  }
+
   .ent-partner-mobile-media {
-    aspect-ratio: 16 / 9;
-    max-height: 176px;
+    width: 100%;
+    height: 184px;
+    aspect-ratio: auto;
+    max-height: none;
+    border-radius: 0;
   }
 
   .ent-partner-mobile-media img {
+    width: 100%;
     height: 100%;
-    max-height: 176px;
+    max-height: none;
+    object-fit: cover;
+    object-position: center 25%;
   }
 
   .ent-partner-mobile-body {
@@ -14984,8 +15018,25 @@ blockquote {
     line-height: 1.5;
   }
 
+  .ent-philosophy-statement {
+    margin: 18px 0 14px;
+    padding: 18px 18px 16px;
+    background: rgba(52, 87, 213, 0.045);
+    border: 1px solid rgba(52, 87, 213, 0.16);
+    border-radius: 20px;
+    max-width: none;
+    text-align: center;
+  }
+
+  .ent-philosophy-statement p {
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.54;
+    color: var(--ink-blue, #202b40);
+  }
+
   .ent-identity-banner {
-    margin-top: 16px;
+    margin-top: 10px;
     padding: 0;
     gap: 12px;
     background: transparent;
@@ -14994,35 +15045,48 @@ blockquote {
     box-shadow: none;
   }
 
+  .ent-identity-lead {
+    padding: 4px 2px;
+  }
+
+  .ent-identity-lead h3 {
+    font-size: 1.25rem;
+    line-height: 1.24;
+  }
+
+  .ent-identity-vm {
+    gap: 10px;
+  }
+
   .ent-identity-quote {
-    background: #ffffff;
-    border: 1px solid rgba(200, 206, 216, 0.72);
-    border-radius: 24px;
-    box-shadow: var(--shadow-soft-neu-subtle);
-    padding: 18px 16px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 2px 2px 4px;
   }
 
   .ent-identity-quote h3 {
-    font-size: 17.5px;
-    line-height: 1.3;
+    font-size: 17px;
+    line-height: 1.26;
   }
 
   .ent-identity-quote blockquote {
     font-size: 13.5px;
-    line-height: 1.52;
+    line-height: 1.5;
   }
 
   .ent-vm-stack {
-    gap: 12px;
+    gap: 10px;
   }
 
   .ent-vm-item {
     background: #ffffff;
     border: 1px solid rgba(200, 206, 216, 0.72);
     border-left: 1px solid rgba(200, 206, 216, 0.72);
-    border-radius: 26px;
-    box-shadow: var(--shadow-soft-neu-subtle);
-    padding: 18px 16px;
+    border-radius: 24px;
+    box-shadow: 0 8px 20px -14px rgba(11, 13, 27, 0.1);
+    padding: 16px;
   }
 
   #why-zentaro {
@@ -15040,16 +15104,20 @@ blockquote {
   }
 
   .ent-diff-grid {
-    gap: 10px;
+    gap: 0;
   }
 
   .ent-diff-item {
     background: rgba(255, 255, 255, 0.85);
     border: 1px solid rgba(200, 206, 216, 0.72);
-    border-radius: 20px;
+    border-radius: 2px;
     box-shadow: none;
     padding: 14px 16px;
     gap: 10px;
+  }
+
+  .ent-diff-item + .ent-diff-item {
+    margin-top: -1px;
   }
 
   .ent-diff-item p {
@@ -15069,84 +15137,24 @@ blockquote {
 
   .ent-journey-stage-card {
     padding: 13px 15px;
-    border-radius: 18px;
+    border-radius: 2px;
+    box-shadow: none;
   }
 
-  /* 8. Technical Expertise (#technology): thin-line bordered cards on dark navy */
+  /* 8. Technical Expertise (#technology): preserve previous card styling on mobile */
   .ent-tech-header {
     margin-bottom: 14px;
   }
 
   .ent-tech-grid {
-    gap: 10px;
-  }
-
-  .ent-tech-card {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 20px;
-    box-shadow: none;
-    padding: 15px 16px;
-    gap: 6px;
-  }
-
-  .ent-tech-card h4 {
-    font-size: 15.5px;
-  }
-
-  .ent-tech-summary {
-    font-size: 13px;
-    line-height: 1.45;
-  }
-
-  .ent-tech-tags {
-    gap: 5px;
-  }
-
-  .ent-tech-tags span {
-    font-size: 11px;
-    padding: 3px 8px;
-  }
-
-  /* 9. Meet the Team (Leadership): eliminate overlapping avatar cutout & remove Area of Focus on mobile */
-  .ent-leadership-grid {
     gap: 12px;
-    row-gap: 12px;
-    padding-top: 0;
   }
 
-  .ent-leader-card {
-    padding: 18px 16px;
-    border-radius: 26px;
-    gap: 10px;
-    background: var(--color-porcelain-elevated);
-    border: 1px solid rgba(200, 206, 216, 0.72);
-    box-shadow: var(--shadow-soft-neu-subtle);
-    filter: none;
-  }
-
-  .ent-leader-svg-surface {
-    display: none;
-  }
-
-  .ent-leader-avatar-overlap {
-    position: static;
-    top: auto;
-    right: auto;
-    width: 68px;
-    height: 68px;
-    margin-bottom: 4px;
-    padding: 3px;
-    border-width: 1.5px;
-    box-shadow: none;
-  }
-
-  .ent-leader-role {
-    max-width: 100%;
-  }
-
-  .ent-leader-name-block {
-    margin-top: 6px;
+  /* 9. Meet the Team (Leadership): preserve notched SVG card styling, prevent overlap, hide Area of Focus */
+  .ent-leadership-grid {
+    gap: 16px;
+    row-gap: 44px;
+    padding-top: 30px;
   }
 
   .ent-leader-focus {
@@ -15176,17 +15184,22 @@ blockquote {
     overflow: hidden;
   }
 
-  /* 11. FAQ */
+  /* 11. FAQ: thin-line minimalistic square boxes on mobile */
   .ent-faq-layout {
     gap: 16px;
   }
 
   .ent-faq-accordion {
-    gap: 8px;
+    gap: 0;
   }
 
   .ent-faq-card {
-    border-radius: 18px;
+    border-radius: 2px;
+    box-shadow: none;
+  }
+
+  .ent-faq-card + .ent-faq-card {
+    margin-top: -1px;
   }
 
   .ent-faq-trigger {
@@ -15198,28 +15211,68 @@ blockquote {
     font-size: 14.5px;
   }
 
-  /* 12. Contact: hide inline form on mobile homepage and show CTA linking to /contact */
+  /* 12. Contact: enterprise dark-navy CTA card on mobile with compact pill linking to /contact */
   .ent-contact-grid {
     gap: 16px;
   }
 
-  .ent-contact-channels {
-    gap: 10px;
+  #contact .ent-contact-copy {
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(155deg, #0b0d1b 0%, #151b32 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 26px;
+    padding: 24px 20px;
+    color: #faf9f6;
+    box-shadow: 0 20px 44px -18px rgba(11, 13, 27, 0.32);
+    gap: 14px;
   }
 
-  .ent-channel-card {
-    padding: 12px 14px;
-    border-radius: 18px;
+  #contact .ent-contact-copy h2 {
+    color: #faf9f6;
+    font-size: 1.55rem;
+    line-height: 1.18;
+    margin-bottom: 8px;
+  }
+
+  #contact .ent-contact-copy p {
+    color: rgba(233, 237, 244, 0.84);
+    font-size: 14px;
+    line-height: 1.55;
+    margin-bottom: 0;
   }
 
   .ent-contact-mobile-cta {
+    order: 2;
     display: flex;
-    margin-top: 6px;
+    margin-top: 2px;
   }
 
   .ent-contact-mobile-cta .ent-pill-primary {
-    width: 100%;
-    justify-content: center;
+    width: auto;
+    align-self: flex-start;
+  }
+
+  .ent-contact-channels {
+    order: 3;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  #contact .ent-channel-card {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+    color: #faf9f6;
+  }
+
+  #contact .ent-channel-card span,
+  #contact .ent-channel-card strong,
+  #contact .ent-channel-card svg {
+    color: #faf9f6;
   }
 
   #contact .ent-contact-desktop-form {
@@ -15282,22 +15335,70 @@ blockquote {
     gap: 8px;
   }
 
-  /* 14. Sub-routes (Academy, Impact, Careers, Insights) mobile heroes & sections */
-  .academy-hero {
-    padding: 12px 0 24px;
-    gap: 14px;
+  /* 14. Sub-routes (Academy, Impact, Careers, Insights) mobile-native full-bleed heroes & sections */
+  .academy-hero-section,
+  .impact-hero-section {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 460px;
+    padding: 148px 0 28px;
+    gap: 0;
+    overflow: hidden;
+    background: #faf9f6;
   }
 
   .academy-hero-backdrop,
   .impact-hero-backdrop {
-    aspect-ratio: 16 / 9;
-    border-radius: 22px;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
   }
 
-  .impact-hero-section {
-    padding-top: 12px;
-    padding-bottom: 24px;
-    gap: 14px;
+  .academy-hero-backdrop img,
+  .impact-hero-backdrop img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+  }
+
+  .academy-hero-scrim,
+  .impact-hero-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(10, 14, 26, 0.34) 0%,
+      rgba(14, 20, 36, 0.14) 18%,
+      rgba(250, 249, 246, 0.88) 38%,
+      rgba(250, 249, 246, 0.96) 68%,
+      #faf9f6 100%
+    );
+    pointer-events: none;
+  }
+
+  .impact-coming-soon-pill,
+  .academy-coming-soon-pill {
+    background: rgba(250, 249, 246, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .academy-hero-section .academy-container,
+  .impact-hero-section .impact-container {
+    position: relative;
+    z-index: 2;
   }
 
   .academy-catalog-section,
