@@ -18,6 +18,7 @@ const AdminPage = lazy(() => import('./pages/AdminPage'))
 const ServiceDetailPage = lazy(() => import('./pages/ServiceDetailPage'))
 const AcademyPage = lazy(() => import('./pages/AcademyPage'))
 const ImpactPage = lazy(() => import('./pages/ImpactPage'))
+const ContactPage = lazy(() => import('./pages/ContactPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 function AnalyticsRouteTracker() {
@@ -75,6 +76,7 @@ function PublicRouteTree({
       <Route path="academy" element={<AcademyPage />} />
       <Route path="academy/:slug" element={<AcademyPage />} />
       <Route path="impact" element={<ImpactPage />} />
+      <Route path="contact" element={<ContactPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
@@ -138,6 +140,7 @@ function App() {
             <Route path="/academy" element={<AcademyPage />} />
             <Route path="/academy/:slug" element={<AcademyPage />} />
             <Route path="/impact" element={<ImpactPage />} />
+            <Route path="/contact" element={<ContactPage />} />
             <Route path="/:locale/*" element={<LocaleScopedRoutes {...sharedProps} />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
