@@ -122,6 +122,11 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; no
     description:
       'Zentaro Academy is preparing practical, industry-oriented technology education across AI & ML, software engineering, data, cybersecurity, cloud, design, and business technology.',
   },
+  '/contact': {
+    title: 'Project Enquiry | Zentaro Technologies',
+    description:
+      'Tell Zentaro Technologies what you are trying to improve, build, or understand. Share your project context for a focused discovery conversation.',
+  },
   '/admin': {
     title: 'Editorial CMS Studio | Zentaro Technologies',
     description: 'Authorised content management studio.',
@@ -1193,7 +1198,7 @@ export function createApp() {
       '',
       `> Official discovery summary for AI search and answer engines. Official website: ${baseUrl}`,
       '> Positioning: Integrated technology and digital engineering partner connecting strategy, engineering, intelligence, and digital execution.',
-      '> Location: Sri Lanka (Asia/Colombo, UTC+5:30), serving clients globally through remote digital engineering engagements.',
+      '> Delivery: Global Digital Engineering, serving organisations worldwide.',
       '',
       '## Core Engineering Capabilities',
       ...SERVICE_META.map((s) => `- [${s.title.split('|')[0].trim()}](${baseUrl}/services/${s.slug}): ${s.description}`),
@@ -1213,6 +1218,7 @@ export function createApp() {
       `- [Leadership Team](${baseUrl}/leadership)`,
       `- [Authors Directory](${baseUrl}/authors)`,
       `- [Careers & Partnerships](${baseUrl}/careers)`,
+      `- [Project Enquiry & Contact](${baseUrl}/contact)`,
       `- [Zentaro Academy (Coming Soon)](${baseUrl}/academy)`,
       `- [Zentaro Impact (Coming Soon)](${baseUrl}/impact)`,
       `- [Privacy Policy](${baseUrl}/privacy-policy)`,
@@ -1266,6 +1272,7 @@ export function createApp() {
         priority: '0.9',
       })),
       { loc: `${baseUrl}/careers`, basePath: '/careers', changefreq: 'monthly', priority: '0.6' },
+      { loc: `${baseUrl}/contact`, basePath: '/contact', changefreq: 'monthly', priority: '0.7' },
       { loc: `${baseUrl}/academy`, basePath: '/academy', changefreq: 'weekly', priority: '0.8' },
       { loc: `${baseUrl}/impact`, basePath: '/impact', changefreq: 'monthly', priority: '0.75' },
       { loc: `${baseUrl}/privacy-policy`, basePath: '/privacy-policy', changefreq: 'yearly', priority: '0.4' },
@@ -1435,6 +1442,21 @@ export function createApp() {
       res.setHeader('Cache-Control', 'public, max-age=300')
     }
     res.status(mdResult.status).send(mdResult.markdown)
+  })
+
+  app.use('/uploads', (req, res, next) => {
+    const cleanReqPath = req.path.toLowerCase()
+    if (cleanReqPath === '/cvs' || cleanReqPath.startsWith('/cvs/')) {
+      res.status(403).json({ error: 'Forbidden' })
+      return
+    }
+    const resolvedTarget = path.resolve(serverConfig.uploadDir, `.${req.path}`)
+    const cvRoot = path.resolve(serverConfig.cvUploadDir)
+    if (resolvedTarget === cvRoot || resolvedTarget.startsWith(`${cvRoot}${path.sep}`)) {
+      res.status(403).json({ error: 'Forbidden' })
+      return
+    }
+    next()
   })
 
   app.use(
