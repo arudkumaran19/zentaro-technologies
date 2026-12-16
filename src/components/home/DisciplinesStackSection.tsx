@@ -167,10 +167,13 @@ export default function DisciplinesStackSection({
   const [isMobile, setIsMobile] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const manualLockUntilRef = useRef(0)
+  const activeIndexRef = useRef(0)
 
   const activeIndex = typeof controlledIndex === 'number' ? controlledIndex % SEVEN_DISCIPLINES.length : internalIndex
+  activeIndexRef.current = activeIndex
   const setActiveIndex = (next: number | ((prev: number) => number)) => {
-    const resolved = typeof next === 'function' ? next(activeIndex) : next
+    const resolved = typeof next === 'function' ? next(activeIndexRef.current) : next
     if (onSelectIndex) {
       onSelectIndex(resolved)
     } else {
@@ -199,8 +202,51 @@ export default function DisciplinesStackSection({
     cooldownMs: 400,
   })
 
-  const prevSlide = () => setActiveIndex((prev) => (prev - 1 + SEVEN_DISCIPLINES.length) % SEVEN_DISCIPLINES.length)
-  const nextSlide = () => setActiveIndex((prev) => (prev + 1) % SEVEN_DISCIPLINES.length)
+  // Mobile-only passive scroll-progress sync: naturally advances capability cards as the user scrolls vertically without trapping scroll
+  useEffect(() => {
+    if (!isMobile || reducedMotion || typeof window === 'undefined') return
+    const el = sectionRef.current
+    if (!el) return
+
+    let rafId = 0
+    const syncFromScroll = () => {
+      rafId = 0
+      if (Date.now() < manualLockUntilRef.current) return
+      const rect = el.getBoundingClientRect()
+      const vh = window.innerHeight
+      // Only advance while the section is actively passing through the viewport
+      if (rect.bottom <= 80 || rect.top >= vh - 80) return
+      const totalTravel = Math.max(1, rect.height + vh * 0.45)
+      const progressed = Math.min(totalTravel, Math.max(0, vh * 0.68 - rect.top))
+      const ratio = progressed / totalTravel
+      const nextIdx = Math.min(
+        SEVEN_DISCIPLINES.length - 1,
+        Math.max(0, Math.floor(ratio * SEVEN_DISCIPLINES.length)),
+      )
+      if (nextIdx !== activeIndexRef.current) {
+        setActiveIndex(nextIdx)
+      }
+    }
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncFromScroll)
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [isMobile, reducedMotion])
+
+  const prevSlide = () => {
+    manualLockUntilRef.current = Date.now() + 2400
+    setActiveIndex((prev) => (prev - 1 + SEVEN_DISCIPLINES.length) % SEVEN_DISCIPLINES.length)
+  }
+  const nextSlide = () => {
+    manualLockUntilRef.current = Date.now() + 2400
+    setActiveIndex((prev) => (prev + 1) % SEVEN_DISCIPLINES.length)
+  }
 
   return (
     <section
