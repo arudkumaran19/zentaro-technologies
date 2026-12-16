@@ -8,7 +8,7 @@ import { SectionAtmosphere } from '../components/backgrounds/SectionAtmosphere'
 import { useI18n } from '../i18n/I18nContext'
 import { useLocalizedData } from '../i18n/useLocalizedData'
 import { trackEvent } from '../lib/analytics'
-import { buildWebPageJsonLd, useSeoMeta } from '../lib/seo'
+import { buildBreadcrumbJsonLd, buildWebPageJsonLd, useSeoMeta } from '../lib/seo'
 
 export default function ContactPage() {
   const location = useLocation()
@@ -38,6 +38,10 @@ export default function ContactPage() {
         path: localizePath('/contact'),
         inLanguage: locale,
       }),
+      buildBreadcrumbJsonLd([
+        { name: ui.common.backToHome.replace(/^Back to /i, ''), path: localizePath('/') },
+        { name: ui.contactSection.formTitle, path: localizePath('/contact') },
+      ]),
     ],
   })
 
