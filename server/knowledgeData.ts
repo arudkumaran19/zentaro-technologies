@@ -22,7 +22,7 @@ export const COMPANY_KNOWLEDGE = {
   supportingTagline: 'Everything Digital. One Technology Partner.',
   valueProposition:
     'One technology partner connecting strategy, engineering, intelligence and digital execution.',
-  location: 'Sri Lanka (Asia/Colombo, UTC+5:30), serving clients globally through remote digital engineering engagements.',
+  location: 'Global Digital Engineering, serving organisations worldwide.',
   contactEmail: 'arudkumaranv@gmail.com',
   whoWeServe: [
     'Startups & entrepreneurs',
