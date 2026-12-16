@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  CheckCircle2,
   ChevronDown,
   Clock,
   Linkedin,
@@ -227,7 +226,6 @@ export default function HomePage({
     industries,
     principles,
     whyChooseZentaro,
-    companyObjectives,
     engagementTypes,
     approachSteps,
     technologyGroups,
@@ -1038,29 +1036,41 @@ export default function HomePage({
                 </div>
               </div>
 
-              <div className="ent-diff-objectives-split gsap-reveal-group">
-                <article className="ent-diff-column">
-                  <span className="ent-box-tag mono-text">{ui.principlesSection.diffTag}</span>
-                  <h3>{ui.principlesSection.diffTitle}</h3>
-                  <ul className="ent-diff-list gsap-reveal-list">
-                    {ui.principlesSection.diffPoints.map((point) => (
-                      <li key={point}>
-                        <CheckCircle2 size={16} aria-hidden="true" />
-                        <span>{point}</span>
+              <div className="ent-diff-band gsap-reveal-group">
+                <div className="ent-diff-head">
+                  <div>
+                    <span className="ent-box-tag mono-text">{ui.principlesSection.diffTag}</span>
+                    <h3>{ui.principlesSection.diffTitle}</h3>
+                  </div>
+                  <a
+                    className="ent-pill-outline-dark"
+                    href="#approach"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      scrollToSection('#approach', reducedMotion)
+                    }}
+                  >
+                    <span>{ui.approachSection.heading}</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </a>
+                </div>
+                <ul className="ent-diff-grid gsap-reveal-list">
+                  {ui.principlesSection.diffPoints.map((point, idx) => {
+                    const sepIdx = point.indexOf(':')
+                    const hasLabel = sepIdx > 0 && sepIdx < 48
+                    const label = hasLabel ? point.slice(0, sepIdx).trim() : `Principle 0${idx + 1}`
+                    const body = hasLabel ? point.slice(sepIdx + 1).trim() : point
+                    return (
+                      <li key={point} className="ent-diff-item">
+                        <span className="ent-diff-num mono-text">0{idx + 1}</span>
+                        <div>
+                          <h4>{label}</h4>
+                          <p>{body}</p>
+                        </div>
                       </li>
-                    ))}
-                  </ul>
-                </article>
-
-                <article className="ent-objectives-column">
-                  <span className="ent-box-tag mono-text">{ui.principlesSection.objectivesTag}</span>
-                  <h3>{ui.principlesSection.objectivesTitle}</h3>
-                  <ol className="ent-objectives-list gsap-reveal-list">
-                    {companyObjectives.map((goal) => (
-                      <li key={goal}>{goal}</li>
-                    ))}
-                  </ol>
-                </article>
+                    )
+                  })}
+                </ul>
               </div>
             </div>
           </section>
