@@ -14,6 +14,7 @@ export const siteConfig = {
   analytics: {
     plausibleDomain: import.meta.env.VITE_PLAUSIBLE_DOMAIN ?? '',
     gaMeasurementId: import.meta.env.VITE_GA_MEASUREMENT_ID ?? '',
+    gtmContainerId: import.meta.env.VITE_GTM_ID ?? '',
   },
   // Verified public contact channels (keep unverified channels empty until supplied)
   contactEmail: 'arudkumaranv@gmail.com',
