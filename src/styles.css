@@ -6276,6 +6276,38 @@ blockquote {
   }
 }
 
+@media (min-width: 981px) {
+  .ent-faq-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .ent-faq-intro {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 32px;
+  }
+
+  .ent-faq-intro p {
+    margin-bottom: 0;
+    max-width: 58ch;
+  }
+
+  .ent-faq-accordion {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+}
+
+.ent-contact-mobile-cta {
+  display: none;
+}
+
 @media (max-width: 980px) {
   .ent-nav,
   .ent-topbar-right .ent-cta-pill,
@@ -8058,6 +8090,38 @@ blockquote {
   color: var(--text-secondary);
 }
 
+@media (min-width: 981px) {
+  .ent-faq-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .ent-faq-intro {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 32px;
+  }
+
+  .ent-faq-intro p {
+    margin-bottom: 0;
+    max-width: 58ch;
+  }
+
+  .ent-faq-accordion {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+}
+
+.ent-contact-mobile-cta {
+  display: none;
+}
+
 @media (max-width: 980px) {
   .ent-faq-layout {
     grid-template-columns: 1fr;
@@ -9654,6 +9718,38 @@ blockquote {
 }
 
 /* Final responsive cascade guards (placed cleanly after section base definitions) */
+@media (min-width: 981px) {
+  .ent-faq-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .ent-faq-intro {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 32px;
+  }
+
+  .ent-faq-intro p {
+    margin-bottom: 0;
+    max-width: 58ch;
+  }
+
+  .ent-faq-accordion {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+}
+
+.ent-contact-mobile-cta {
+  display: none;
+}
+
 @media (max-width: 980px) {
   .service-hero-grid {
     grid-template-columns: 1fr;
@@ -14856,25 +14952,27 @@ blockquote {
     gap: 5px;
   }
 
-  /* 6. Principles, Vision/Mission, Why Zentaro & Engineering Principles:
-     Convert 14 heavy boxed cards into clean hairline-separated editorial rows on mobile */
+  /* 6. Principles (Apple squircle boxes), Vision & Mission (separate boxes),
+     hide "What Working With Zentaro Means" on mobile, and thin-line Engineering Principles */
   .ent-pillars-grid {
-    gap: 0;
-    margin-top: 12px;
+    gap: 12px;
+    margin-top: 14px;
   }
 
   .ent-pillar-card {
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(200, 206, 216, 0.6);
-    border-radius: 0;
-    box-shadow: none;
-    padding: 14px 2px;
-    gap: 6px;
+    background: #ffffff;
+    border: 1px solid rgba(200, 206, 216, 0.72);
+    border-radius: 28px;
+    box-shadow: var(--shadow-soft-neu-subtle);
+    padding: 18px 16px;
+    gap: 8px;
   }
 
-  .ent-pillar-card:last-child {
-    border-bottom: none;
+  @supports (corner-shape: squircle) {
+    .ent-pillar-card,
+    .ent-vm-item {
+      corner-shape: squircle;
+    }
   }
 
   .ent-pillar-card h3 {
@@ -14887,11 +14985,21 @@ blockquote {
   }
 
   .ent-identity-banner {
-    margin-top: 14px;
-    padding: 16px;
-    gap: 14px;
-    border-radius: 22px;
+    margin-top: 16px;
+    padding: 0;
+    gap: 12px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
     box-shadow: none;
+  }
+
+  .ent-identity-quote {
+    background: #ffffff;
+    border: 1px solid rgba(200, 206, 216, 0.72);
+    border-radius: 24px;
+    box-shadow: var(--shadow-soft-neu-subtle);
+    padding: 18px 16px;
   }
 
   .ent-identity-quote h3 {
@@ -14908,39 +15016,17 @@ blockquote {
     gap: 12px;
   }
 
-  .ent-why-band {
-    margin-top: 18px;
+  .ent-vm-item {
+    background: #ffffff;
+    border: 1px solid rgba(200, 206, 216, 0.72);
+    border-left: 1px solid rgba(200, 206, 216, 0.72);
+    border-radius: 26px;
+    box-shadow: var(--shadow-soft-neu-subtle);
+    padding: 18px 16px;
   }
 
-  .ent-why-head {
-    margin-bottom: 10px;
-  }
-
-  .ent-commitments-grid {
-    gap: 0;
-  }
-
-  .ent-commitment-cell {
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(200, 206, 216, 0.55);
-    border-radius: 0;
-    box-shadow: none;
-    padding: 13px 2px;
-    gap: 4px;
-  }
-
-  .ent-commitment-cell:last-child {
-    border-bottom: none;
-  }
-
-  .ent-commitment-cell h4 {
-    font-size: 15.5px;
-  }
-
-  .ent-commitment-cell p {
-    font-size: 13.5px;
-    line-height: 1.48;
+  #why-zentaro {
+    display: none;
   }
 
   .ent-diff-band {
@@ -14949,26 +15035,21 @@ blockquote {
   }
 
   .ent-diff-head {
-    margin-bottom: 10px;
+    margin-bottom: 12px;
     gap: 8px;
   }
 
   .ent-diff-grid {
-    gap: 0;
-  }
-
-  .ent-diff-item {
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(200, 206, 216, 0.5);
-    border-radius: 0;
-    box-shadow: none;
-    padding: 12px 2px;
     gap: 10px;
   }
 
-  .ent-diff-item:last-child {
-    border-bottom: none;
+  .ent-diff-item {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(200, 206, 216, 0.72);
+    border-radius: 20px;
+    box-shadow: none;
+    padding: 14px 16px;
+    gap: 10px;
   }
 
   .ent-diff-item p {
@@ -14976,9 +15057,14 @@ blockquote {
     line-height: 1.46;
   }
 
-  /* 7. Engineering Approach */
+  /* 7. Engineering Approach: clean vertical timeline without large contextual images on mobile */
   .ent-journey-section {
     padding: 22px 0 26px;
+  }
+
+  .ent-journey-visual-col,
+  .ent-journey-mobile-media {
+    display: none;
   }
 
   .ent-journey-stage-card {
@@ -14986,27 +15072,22 @@ blockquote {
     border-radius: 18px;
   }
 
-  /* 8. Technical Expertise (#technology): clean hairline rows on dark navy */
+  /* 8. Technical Expertise (#technology): thin-line bordered cards on dark navy */
   .ent-tech-header {
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
 
   .ent-tech-grid {
-    gap: 0;
+    gap: 10px;
   }
 
   .ent-tech-card {
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 0;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 20px;
     box-shadow: none;
-    padding: 14px 2px;
+    padding: 15px 16px;
     gap: 6px;
-  }
-
-  .ent-tech-card:last-child {
-    border-bottom: none;
   }
 
   .ent-tech-card h4 {
@@ -15027,28 +15108,49 @@ blockquote {
     padding: 3px 8px;
   }
 
-  /* 9. Leadership */
+  /* 9. Meet the Team (Leadership): eliminate overlapping avatar cutout & remove Area of Focus on mobile */
   .ent-leadership-grid {
     gap: 12px;
+    row-gap: 12px;
+    padding-top: 0;
   }
 
   .ent-leader-card {
-    padding: 16px;
-    border-radius: 24px;
-    gap: 12px;
+    padding: 18px 16px;
+    border-radius: 26px;
+    gap: 10px;
+    background: var(--color-porcelain-elevated);
+    border: 1px solid rgba(200, 206, 216, 0.72);
+    box-shadow: var(--shadow-soft-neu-subtle);
+    filter: none;
   }
 
-  .ent-leader-photo-wrap {
-    max-height: 210px;
-    aspect-ratio: 4 / 3;
-    border-radius: 18px;
-    overflow: hidden;
+  .ent-leader-svg-surface {
+    display: none;
   }
 
-  .ent-leader-photo {
-    height: 100%;
-    object-fit: cover;
-    object-position: center 20%;
+  .ent-leader-avatar-overlap {
+    position: static;
+    top: auto;
+    right: auto;
+    width: 68px;
+    height: 68px;
+    margin-bottom: 4px;
+    padding: 3px;
+    border-width: 1.5px;
+    box-shadow: none;
+  }
+
+  .ent-leader-role {
+    max-width: 100%;
+  }
+
+  .ent-leader-name-block {
+    margin-top: 6px;
+  }
+
+  .ent-leader-focus {
+    display: none;
   }
 
   /* 10. Insights */
@@ -15096,9 +15198,9 @@ blockquote {
     font-size: 14.5px;
   }
 
-  /* 12. Contact */
+  /* 12. Contact: hide inline form on mobile homepage and show CTA linking to /contact */
   .ent-contact-grid {
-    gap: 20px;
+    gap: 16px;
   }
 
   .ent-contact-channels {
@@ -15110,13 +15212,18 @@ blockquote {
     border-radius: 18px;
   }
 
-  .ent-engagement-chips {
-    gap: 6px;
+  .ent-contact-mobile-cta {
+    display: flex;
+    margin-top: 6px;
   }
 
-  .ent-engagement-chip {
-    font-size: 12px;
-    padding: 5px 10px;
+  .ent-contact-mobile-cta .ent-pill-primary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  #contact .ent-contact-desktop-form {
+    display: none;
   }
 
   .ent-contact-form {
