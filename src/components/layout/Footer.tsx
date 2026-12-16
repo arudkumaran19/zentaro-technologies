@@ -200,7 +200,7 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
         <div className="ent-footer-bottom">
           <div>
             <span>© {new Date().getFullYear()} {ui.footer.rights}</span>
-            <span> · {ui.footer.colomboLocation}</span>
+            <span> · Global Digital Engineering</span>
           </div>
 
           <div className="ent-footer-legal">
@@ -214,7 +214,6 @@ export default function Footer({ onSelectCapability: _onSelectCapability }: Foot
             >
               {ui.footer.cookiePreferences}
             </button>
-            <span className="mono-text">{ui.footer.timezoneChip}</span>
             <button
               type="button"
               className="ent-back-top"
