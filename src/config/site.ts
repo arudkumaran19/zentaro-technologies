@@ -5,7 +5,7 @@ export const siteConfig = {
   domain: 'zentarotechs.com',
   canonicalOrigin: 'https://zentarotechs.com',
   alternateNames: ['Zentaro', 'ZENTARO Technologies'],
-  locationLabel: 'Sri Lanka (UTC+5:30) · Worldwide Remote Consulting',
+  locationLabel: 'Global Digital Engineering · Worldwide Remote Consulting',
   primaryTagline: "Engineering Intelligence. Building What's Next.",
   supportingTagline: 'Everything Digital. One Technology Partner.',
   valueProposition: 'One technology partner connecting strategy, engineering, intelligence and digital execution.',
