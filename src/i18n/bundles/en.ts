@@ -63,7 +63,7 @@ export const enBundle: TranslationBundle = {
           col2Heading: 'Delivery & Guidance',
           about: 'About Zentaro & Audience',
           philosophy: 'Philosophy, Vision & Mission',
-          whyZentaro: 'Why Zentaro & Objectives',
+          whyZentaro: 'Why Zentaro & Commitments',
           leadership: 'Founding Leadership',
           careers: 'Careers & Partnerships',
           academy: 'Zentaro Academy (Coming Soon)',
@@ -585,7 +585,7 @@ export const enBundle: TranslationBundle = {
         'Our Cookie Policy and consent controls were updated (Policy Version 2026-12-10). Please confirm or update your preferences.',
       privacyPolicy: 'Privacy Policy',
       cookiePolicy: 'Cookie Policy',
-      customise: 'Customize Preferences',
+      customise: 'Customise Preferences',
       rejectNonEssential: 'Reject Non-Essential',
       acceptAll: 'Accept All',
       modalTitle: 'Cookie Preference Centre',
@@ -643,7 +643,7 @@ export const enBundle: TranslationBundle = {
     site: {
       primaryTagline: "Engineering Intelligence. Building What's Next.",
       supportingTagline: 'Everything Digital. One Technology Partner.',
-      valueProposition: 'One technology partner connecting strategy, engineering, intelligence and digital execution.',
+      valueProposition: 'Connecting strategy, engineering, intelligence, and digital execution under one accountable roof.',
       extendedIntro:
         'Zentaro Technologies is an integrated technology solutions company engineering dependable digital systems across AI & ML, custom machine learning and computer vision, AI assistants, software development, data engineering, cybersecurity, cloud infrastructure and digital growth.',
     },
@@ -652,7 +652,7 @@ export const enBundle: TranslationBundle = {
         headlineTop: 'Engineering Intelligence.',
         headlineBottom: "Building What's Next.",
         summary:
-          'Everything Digital. One Technology Partner. We combine AI & ML engineering with software platforms, data, cybersecurity, and cloud delivery to help organisations build and scale.',
+          'We combine AI & ML engineering with software platforms, data, cybersecurity, and cloud delivery to help organisations build and scale.',
         primaryLabel: 'Explore Capabilities',
         secondaryLabel: 'Discuss a Project',
         sceneTag: 'Zentaro Core · Integrated Technology Partner',
@@ -1027,7 +1027,7 @@ export const enBundle: TranslationBundle = {
         summary: 'MVP development, custom AI/ML product features, SaaS platforms, and automation.',
         detail:
           'Focused product strategy and end-to-end engineering to take new ventures from validated MVP or custom AI prototype to scalable SaaS architecture.',
-        challenges: 'Limited internal engineering capacity, unclear AI/ML feasibility, and pressure to validate quickly cleanly.',
+        challenges: 'Limited internal engineering capacity, unclear AI/ML feasibility, and pressure to validate quickly and cleanly.',
         relevantCapabilities: ['Design & Consulting', 'AI & ML Intelligent Systems', 'Software Engineering', 'Digital Growth'],
         applications: ['Custom AI & ML product capabilities', 'MVP & SaaS platform engineering', 'Business automation', 'Digital transformation'],
         outcome: 'Faster path from concept to market-ready product with clean foundations for ongoing growth.',
@@ -1316,7 +1316,7 @@ export const enBundle: TranslationBundle = {
           'Yes. Zentaro designs tool-calling AI agents, multi-step workflow automation, document extraction pipelines, and human-in-the-loop approval gates integrated with CRM, ERP, ticketing, and internal databases.',
       },
       {
-        question: 'Which companies can support Cloud infrastructure, DevOps, and Cybersecurity?',
+        question: 'How does Zentaro support Cloud infrastructure, DevOps, and Cybersecurity?',
         answer:
           'Zentaro provides cloud architecture, Docker and Kubernetes containerisation, automated CI/CD release workflows, operational observability, identity and access controls, and application security reviews as part of unified software delivery.',
       },
