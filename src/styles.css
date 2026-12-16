@@ -6561,7 +6561,8 @@ blockquote {
 
 @media (max-width: 479px) {
   .ent-footer-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 14px;
   }
 
   .ent-vision-pair,
@@ -14673,5 +14674,484 @@ blockquote {
   .impact-prelaunch-note,
   .impact-connect-notes {
     corner-shape: squircle;
+  }
+}
+
+/* ============================================================================
+   MOBILE-ONLY SCROLLING, PERFORMANCE & RESPONSIVE UX OPTIMISATION (<= 767px)
+   Strictly scoped to mobile viewports; desktop & tablet remain unchanged.
+   ============================================================================ */
+@media (max-width: 767px) {
+  /* 1. Compact section rhythm & off-screen paint deferral */
+  .ent-section,
+  .ent-thesis-section,
+  .ent-chapter-stage,
+  .ent-chapter-industries {
+    padding: 28px 0;
+  }
+
+  #industries,
+  #principles,
+  #approach,
+  #technology,
+  #leadership,
+  #insights,
+  #faq,
+  #contact {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+
+  .ent-center-head,
+  .ent-disc-header,
+  .ent-partner-head-row {
+    margin-bottom: 18px;
+  }
+
+  .ent-center-head h2,
+  .ent-disc-header h2,
+  .ent-partner-head-copy h2,
+  .ent-thesis-center h2 {
+    font-size: clamp(1.5rem, 6.2vw, 1.85rem);
+    line-height: 1.18;
+    margin-bottom: 10px;
+  }
+
+  /* 2. Homepage Hero: keep headline, CTA & 3D sculpture balanced above the fold */
+  .ent-hero {
+    padding: 10px 0 22px;
+  }
+
+  .ent-hero-inner {
+    gap: 10px;
+  }
+
+  .ent-hero-title {
+    font-size: clamp(1.9rem, 7.6vw, 2.35rem);
+    line-height: 1.08;
+    margin-bottom: 10px;
+  }
+
+  .ent-hero-summary {
+    font-size: 14.5px;
+    line-height: 1.52;
+    margin-bottom: 14px;
+  }
+
+  .hero-scene {
+    height: clamp(230px, 58vw, 280px);
+  }
+
+  .ent-hero-controls {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    transform: none;
+    margin: 12px auto 0;
+  }
+
+  /* 3. Thesis & Who Zentaro Serves */
+  .ent-thesis-center {
+    gap: 10px;
+  }
+
+  .ent-thesis-lead {
+    font-size: 15.5px;
+    line-height: 1.48;
+  }
+
+  .ent-thesis-body {
+    font-size: 14px;
+    line-height: 1.56;
+  }
+
+  .ent-serves-band {
+    margin-top: 20px;
+    padding-top: 20px;
+  }
+
+  .ent-partner-mobile-media {
+    aspect-ratio: 16 / 9;
+    max-height: 176px;
+  }
+
+  .ent-partner-mobile-media img {
+    height: 100%;
+    max-height: 176px;
+  }
+
+  .ent-partner-mobile-body {
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .ent-hacc-tags {
+    gap: 6px;
+  }
+
+  .ent-hacc-tags li {
+    font-size: 11.5px;
+    padding: 4px 10px;
+  }
+
+  /* 4. Industries accordion */
+  .ent-industries-split {
+    gap: 20px;
+  }
+
+  .ent-industries-accordion {
+    gap: 8px;
+  }
+
+  .ent-ind-trigger {
+    padding: 13px 14px;
+  }
+
+  /* 5. Disciplines Stacked Slider */
+  .ent-disciplines-section {
+    padding: 26px 0 30px;
+  }
+
+  .ent-stack-card-media {
+    max-height: 180px;
+  }
+
+  .ent-stack-card-body {
+    padding: 16px;
+    gap: 8px;
+  }
+
+  .ent-stack-cap-list {
+    gap: 5px;
+  }
+
+  /* 6. Principles, Vision/Mission, Why Zentaro & Engineering Principles (major scroll reduction) */
+  .ent-pillars-grid {
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .ent-pillar-card {
+    padding: 16px;
+    border-radius: 22px;
+    gap: 8px;
+  }
+
+  .ent-pillar-card h3 {
+    font-size: 17px;
+  }
+
+  .ent-pillar-card p {
+    font-size: 13.5px;
+    line-height: 1.52;
+  }
+
+  .ent-identity-banner {
+    margin-top: 18px;
+    padding: 18px 16px;
+    gap: 16px;
+    border-radius: 24px;
+  }
+
+  .ent-identity-quote h3 {
+    font-size: 18px;
+    line-height: 1.3;
+  }
+
+  .ent-identity-quote blockquote {
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  .ent-vm-stack {
+    gap: 14px;
+  }
+
+  .ent-why-band {
+    margin-top: 22px;
+  }
+
+  .ent-why-head {
+    margin-bottom: 14px;
+  }
+
+  .ent-commitments-grid {
+    gap: 10px;
+  }
+
+  .ent-commitment-cell {
+    padding: 16px;
+    border-radius: 20px;
+    gap: 6px;
+  }
+
+  .ent-commitment-cell h4 {
+    font-size: 15.5px;
+  }
+
+  .ent-commitment-cell p {
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .ent-diff-band {
+    margin-top: 22px;
+    padding-top: 18px;
+  }
+
+  .ent-diff-head {
+    margin-bottom: 14px;
+    gap: 10px;
+  }
+
+  .ent-diff-grid {
+    gap: 10px;
+  }
+
+  .ent-diff-item {
+    padding: 14px;
+    border-radius: 18px;
+    gap: 10px;
+  }
+
+  .ent-diff-item p {
+    font-size: 13px;
+    line-height: 1.48;
+  }
+
+  /* 7. Engineering Approach */
+  .ent-journey-section {
+    padding: 24px 0 28px;
+  }
+
+  .ent-journey-stage-card {
+    padding: 14px 16px;
+    border-radius: 18px;
+  }
+
+  /* 8. Technical Expertise (#technology) */
+  .ent-tech-header {
+    margin-bottom: 16px;
+  }
+
+  .ent-tech-grid {
+    gap: 10px;
+  }
+
+  .ent-tech-card {
+    padding: 16px;
+    border-radius: 20px;
+    gap: 8px;
+  }
+
+  .ent-tech-card h4 {
+    font-size: 16px;
+  }
+
+  .ent-tech-summary {
+    font-size: 13.5px;
+    line-height: 1.48;
+  }
+
+  .ent-tech-tags {
+    gap: 6px;
+  }
+
+  .ent-tech-tags span {
+    font-size: 11.5px;
+    padding: 4px 9px;
+  }
+
+  /* 9. Leadership */
+  .ent-leadership-grid {
+    gap: 12px;
+  }
+
+  .ent-leader-card {
+    padding: 16px;
+    border-radius: 24px;
+    gap: 12px;
+  }
+
+  .ent-leader-photo-wrap {
+    max-height: 210px;
+    aspect-ratio: 4 / 3;
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .ent-leader-photo {
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+
+  /* 10. Insights */
+  .ent-insights-section-head {
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+
+  .ent-cms-home-grid,
+  .ent-insights-grid {
+    gap: 12px;
+  }
+
+  .ent-cms-card {
+    padding: 14px;
+    gap: 10px;
+    border-radius: 22px;
+  }
+
+  .ent-cms-card-thumb {
+    max-height: 168px;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  /* 11. FAQ */
+  .ent-faq-layout {
+    gap: 16px;
+  }
+
+  .ent-faq-accordion {
+    gap: 8px;
+  }
+
+  .ent-faq-card {
+    border-radius: 18px;
+  }
+
+  .ent-faq-trigger {
+    padding: 13px 14px;
+    gap: 10px;
+  }
+
+  .ent-faq-q {
+    font-size: 14.5px;
+  }
+
+  /* 12. Contact */
+  .ent-contact-grid {
+    gap: 20px;
+  }
+
+  .ent-contact-channels {
+    gap: 10px;
+  }
+
+  .ent-channel-card {
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+
+  .ent-engagement-chips {
+    gap: 6px;
+  }
+
+  .ent-engagement-chip {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .ent-contact-form {
+    padding: 18px 16px;
+    gap: 12px;
+    border-radius: 24px;
+  }
+
+  /* 13. Compact 2-Column Mobile Footer (saves ~600px on every page) */
+  .ent-footer {
+    padding: 28px 0 22px;
+  }
+
+  .ent-footer-lead {
+    gap: 22px;
+  }
+
+  .ent-footer-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 14px;
+  }
+
+  .ent-footer-col h2 {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+
+  .ent-footer-col ul {
+    gap: 5px;
+  }
+
+  .ent-footer-col a,
+  .ent-footer-col button {
+    font-size: 13px;
+    line-height: 1.35;
+    padding: 3px 0;
+  }
+
+  .ent-footer-col a[href^='mailto:'] {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .ent-footer-bottom {
+    margin-top: 20px;
+    padding-top: 16px;
+    gap: 10px;
+  }
+
+  /* 14. Sub-routes (Academy, Impact, Careers, Insights) mobile heroes & sections */
+  .academy-hero {
+    padding: 12px 0 24px;
+    gap: 14px;
+  }
+
+  .academy-hero-backdrop,
+  .impact-hero-backdrop {
+    aspect-ratio: 16 / 9;
+    border-radius: 22px;
+  }
+
+  .impact-hero-section {
+    padding-top: 12px;
+    padding-bottom: 24px;
+    gap: 14px;
+  }
+
+  .academy-catalog-section,
+  .academy-delivery-section,
+  .academy-verification-section,
+  .academy-updates-section {
+    padding: 32px 0;
+  }
+
+  .impact-purpose-section,
+  .impact-pillars-section,
+  .impact-initiatives-section,
+  .impact-methods-section,
+  .impact-principles-section,
+  .impact-reporting-section,
+  .impact-connect-section {
+    padding: 32px 0;
+  }
+
+  .ent-careers-hero {
+    padding: 28px 0 24px;
+  }
+
+  .ent-careers-section {
+    padding: 28px 0;
+  }
+}
+
+@media (max-width: 359px) {
+  .ent-footer-columns {
+    gap: 16px 10px;
+  }
+
+  .ent-hero-title {
+    font-size: 1.75rem;
   }
 }
