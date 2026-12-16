@@ -613,15 +613,25 @@ export default function HomePage({
     }
   }
 
-  const preselectAndScrollToContact = (serviceTitle: string) => {
-    setSelectedService(serviceTitle)
+  const preselectAndScrollToContact = (serviceIdOrTitle: string) => {
+    const matchedCapability = services.find((s) => s.id === serviceIdOrTitle || s.title === serviceIdOrTitle)
+    const resolvedTitle = matchedCapability?.title ?? ''
+    setSelectedService(resolvedTitle)
     setFieldErrors((prev) => ({ ...prev, service: undefined }))
-    const matchedCapability = services.find((s) => s.title === serviceTitle)
     trackEvent('cta_click', {
-      label: `preselect:${serviceTitle}`,
+      label: `preselect:${resolvedTitle || serviceIdOrTitle}`,
       category: 'enquiry',
       capabilitySlug: matchedCapability?.id,
       section: 'capabilities',
+    })
+    scrollToSection('#contact', reducedMotion)
+  }
+
+  const explorePartnerAndScrollToContact = (categoryTitle: string) => {
+    trackEvent('cta_click', {
+      label: `partner:${categoryTitle}`,
+      category: 'enquiry',
+      section: 'who-zentaro-serves',
     })
     scrollToSection('#contact', reducedMotion)
   }
@@ -862,7 +872,7 @@ export default function HomePage({
 
             <PartnerEcosystemSection
               embedded
-              onExplorePartner={(categoryTitle) => preselectAndScrollToContact(categoryTitle)}
+              onExplorePartner={(categoryTitle) => explorePartnerAndScrollToContact(categoryTitle)}
             />
           </section>
 
