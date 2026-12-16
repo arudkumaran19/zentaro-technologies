@@ -77,9 +77,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Data governance',
       'Security hardening',
     ],
-    image: '/images/approach-engineering.webp',
-    imageSrcSet: '/images/approach-engineering-640w.webp 640w, /images/approach-engineering.webp 1200w',
-    imageAlt: 'Engineers modernising core software and infrastructure for established business environments',
+    image: '/images/art/insight-connected-ops.webp',
+    imageAlt: 'Modernised enterprise operations and connected software systems architecture',
   },
   {
     number: '05',
@@ -110,9 +109,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Architecture advisory',
       'Change enablement',
     ],
-    image: '/images/capabilities/software-engineering.webp',
-    imageSrcSet: '/images/capabilities/software-engineering-640w.webp 640w, /images/capabilities/software-engineering.webp 1200w',
-    imageAlt: 'Structured software systems modernisation and cross-platform integration engineering',
+    image: '/images/art/insight-modular-growth.webp',
+    imageAlt: 'Modular process modernisation and cross-platform system integration engineering',
   },
   {
     number: '07',
@@ -127,8 +125,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'API & platform integration',
       'Shared standards',
     ],
-    image: '/images/partners/partner-nonprofit.webp',
-    imageAlt: 'Complementary engineering teams collaborating around architectural plans and a laptop',
+    image: '/images/art/insight-integrated-partner.webp',
+    imageAlt: 'Complementary engineering teams collaborating on API and platform integration',
   },
 ]
 
