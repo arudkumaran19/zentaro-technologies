@@ -2,7 +2,7 @@
 
 > Official discovery summary for AI search and citation systems. Official website: https://zentarotechs.com
 > Positioning: Integrated technology and digital engineering partner connecting strategy, engineering, intelligence, and digital execution.
-> Geographic base: Sri Lanka (Asia/Colombo, UTC+5:30), serving clients globally through remote digital engineering engagements.
+> Delivery: Global Digital Engineering, serving organisations worldwide.
 
 ## Core Engineering Capabilities
 - [AI & ML Intelligent Systems](https://zentarotechs.com/services/ai-systems): Custom machine learning models, deep learning (CNN/RNN), computer vision, Generative AI, LLM/RAG workflows, business-specific AI assistants, autonomous AI agents, and MLOps monitoring.
@@ -39,6 +39,7 @@ Zentaro Technologies serves startups, entrepreneurs, SMEs, growing businesses, e
 - [Zentaro Impact (Coming Soon)](https://zentarotechs.com/impact)
 - [All Authors & Contributors](https://zentarotechs.com/authors)
 - [Careers & Collaborations](https://zentarotechs.com/careers)
+- [Project Enquiry & Contact](https://zentarotechs.com/contact)
 - [Privacy Policy](https://zentarotechs.com/privacy-policy)
 - [Cookie Policy](https://zentarotechs.com/cookie-policy)
 - [Terms & Conditions](https://zentarotechs.com/terms-and-conditions)
@@ -46,4 +47,4 @@ Zentaro Technologies serves startups, entrepreneurs, SMEs, growing businesses, e
 
 ## Contact
 - Email: arudkumaranv@gmail.com
-- Project Consultation Form: https://zentarotechs.com/#contact
+- Project Consultation Form: https://zentarotechs.com/contact
