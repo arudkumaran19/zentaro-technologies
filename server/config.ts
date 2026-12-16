@@ -31,7 +31,7 @@ export const serverConfig = {
   usingDefaultAdminPassword: !process.env.ADMIN_PASSWORD,
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   maxUploadBytes: 5 * 1024 * 1024,
-  cvUploadDir: path.resolve(process.cwd(), process.env.CV_UPLOAD_DIR ?? 'server/uploads/cvs'),
+  cvUploadDir: path.resolve(process.cwd(), process.env.CV_UPLOAD_DIR ?? 'server/private/cvs'),
   companyInboxEmail: (process.env.COMPANY_INBOX_EMAIL ?? process.env.CONTACT_INBOX_EMAIL ?? 'arudkumaranv@gmail.com').trim(),
   careersInboxEmail: (process.env.CAREERS_INBOX_EMAIL ?? process.env.COMPANY_INBOX_EMAIL ?? process.env.CONTACT_INBOX_EMAIL ?? 'arudkumaranv@gmail.com').trim(),
   collabInboxEmail: (process.env.COLLAB_INBOX_EMAIL ?? process.env.COMPANY_INBOX_EMAIL ?? process.env.CONTACT_INBOX_EMAIL ?? 'arudkumaranv@gmail.com').trim(),
