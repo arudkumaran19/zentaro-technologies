@@ -200,8 +200,8 @@ export default function EngineeringJourneySection({
                         <span className="ent-journey-step-desc">{step.desc}</span>
                       </button>
 
-                      {/* Inline compact visual for mobile (< 860px) */}
-                      {isActive && (
+                      {/* Inline compact visual omitted on mobile (<= 767px) for a clean vertical timeline; shown 768px-959px */}
+                      {isActive && !isCompactViewport && (
                         <div className="ent-journey-mobile-media">
                           <img
                             src={visual.image}
