@@ -73,6 +73,9 @@ interface ReplayFramePayload {
 
 const PLAUSIBLE_DOMAIN = import.meta.env.VITE_PLAUSIBLE_DOMAIN?.trim() || ''
 const GA_MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim() || ''
+const GTM_CONTAINER_ID = /^GTM-[A-Z0-9]{4,16}$/i.test(import.meta.env.VITE_GTM_ID?.trim() || '')
+  ? (import.meta.env.VITE_GTM_ID?.trim() || '')
+  : ''
 const CLARITY_PROJECT_ID = import.meta.env.VITE_CLARITY_PROJECT_ID?.trim() || ''
 
 const VISITOR_STORAGE_KEY = 'zentaro_vid_v1'
@@ -354,7 +357,7 @@ function ensureExternalAnalyticsLoaded() {
   }
 
   if (externalLoaded) return
-  if (!PLAUSIBLE_DOMAIN && !GA_MEASUREMENT_ID && !CLARITY_PROJECT_ID) return
+  if (!PLAUSIBLE_DOMAIN && !GA_MEASUREMENT_ID && !GTM_CONTAINER_ID && !CLARITY_PROJECT_ID) return
   externalLoaded = true
 
   if (PLAUSIBLE_DOMAIN) {
@@ -380,6 +383,16 @@ function ensureExternalAnalyticsLoaded() {
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
     })
+  }
+
+  if (GTM_CONTAINER_ID) {
+    window.dataLayer = window.dataLayer || []
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' })
+    const gtmScript = document.createElement('script')
+    gtmScript.async = true
+    gtmScript.dataset.zentaroAnalytics = 'true'
+    gtmScript.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GTM_CONTAINER_ID)}`
+    document.head.appendChild(gtmScript)
   }
 
   if (CLARITY_PROJECT_ID) {
