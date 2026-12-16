@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
@@ -139,6 +139,11 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
   const reducedMotion = Boolean(useReducedMotion())
   const [activeIndex, setActiveIndex] = useState(0)
   const [isMobile, setIsMobile] = useState(false)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const manualLockUntilRef = useRef(0)
+  const activeIndexRef = useRef(0)
+
+  activeIndexRef.current = activeIndex
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 960)
@@ -150,6 +155,42 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
   useEffect(() => {
     preloadImages(PARTNER_CATEGORIES.map((c) => c.image))
   }, [])
+
+  // Mobile-only passive scroll-progress sync: advances Who Zentaro Serves smoothly as the user scrolls vertically
+  useEffect(() => {
+    if (!isMobile || reducedMotion || typeof window === 'undefined') return
+    const el = containerRef.current
+    if (!el) return
+
+    let rafId = 0
+    const syncFromScroll = () => {
+      rafId = 0
+      if (Date.now() < manualLockUntilRef.current) return
+      const rect = el.getBoundingClientRect()
+      const vh = window.innerHeight
+      if (rect.bottom <= 80 || rect.top >= vh - 80) return
+      const totalTravel = Math.max(1, rect.height + vh * 0.4)
+      const progressed = Math.min(totalTravel, Math.max(0, vh * 0.68 - rect.top))
+      const ratio = progressed / totalTravel
+      const nextIdx = Math.min(
+        PARTNER_CATEGORIES.length - 1,
+        Math.max(0, Math.floor(ratio * PARTNER_CATEGORIES.length)),
+      )
+      if (nextIdx !== activeIndexRef.current) {
+        setActiveIndex(nextIdx)
+      }
+    }
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncFromScroll)
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [isMobile, reducedMotion])
 
   const activeCategory = PARTNER_CATEGORIES[activeIndex] ?? PARTNER_CATEGORIES[0]
 
@@ -170,7 +211,11 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
   }
 
   const innerContent = (
-    <div className={embedded ? 'ent-container ent-serves-band' : 'ent-container'} id={embedded ? 'who-zentaro-serves' : undefined}>
+    <div
+      ref={containerRef}
+      className={embedded ? 'ent-container ent-serves-band' : 'ent-container'}
+      id={embedded ? 'who-zentaro-serves' : undefined}
+    >
         <div className="ent-partner-head-row">
           <div className="ent-partner-head-copy">
             <span className="ent-partner-eyebrow">WHO ZENTARO SERVES</span>
@@ -208,6 +253,7 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                       className="ent-hacc-collapsed-btn"
                       data-tooltip={`View how we can help ${cat.title}`}
                       onClick={(e) => {
+                      manualLockUntilRef.current = Date.now() + 2400
                       setActiveIndex(idx)
                       e.currentTarget.scrollIntoView({
                         behavior: reducedMotion ? 'auto' : 'smooth',
@@ -314,6 +360,7 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                     aria-selected={isActive}
                     className={isActive ? 'ent-partner-mobile-tab is-active' : 'ent-partner-mobile-tab'}
                     onClick={(e) => {
+                      manualLockUntilRef.current = Date.now() + 2400
                       setActiveIndex(idx)
                       e.currentTarget.scrollIntoView({
                         behavior: reducedMotion ? 'auto' : 'smooth',
