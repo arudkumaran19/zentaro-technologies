@@ -2600,6 +2600,52 @@ blockquote {
   color: var(--color-ink);
 }
 
+.ent-philosophy-statement .ent-philosophy-lead {
+  font-weight: 700;
+  color: var(--ink-blue, #202b40);
+}
+
+.ent-philosophy-statement .ent-philosophy-sub {
+  margin-top: 10px;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+  font-size: clamp(14.5px, 1.15vw, 17px);
+  font-weight: 400;
+  line-height: 1.56;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+}
+
+.ent-philosophy-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted, #5c667a);
+}
+
+.ent-philosophy-label::before,
+.ent-philosophy-label::after {
+  content: '';
+  display: block;
+  width: 34px;
+  height: 1px;
+  background: var(--color-champagne, #b89b72);
+  opacity: 0.72;
+}
+
+.ent-stands-line {
+  display: inline;
+}
+
+.ent-stands-line + .ent-stands-line::before {
+  content: ' ';
+}
+
 /* Editorial Corporate Identity & Why Zentaro Experience */
 .ent-identity-banner {
   margin-top: clamp(16px, 2.2vw, 28px);
@@ -15018,27 +15064,75 @@ blockquote {
     line-height: 1.5;
   }
 
+  /* Centered mobile section headers for visual clarity on relevant sections */
+  #industries .ent-industries-left,
+  #approach .ent-journey-header,
+  #technology .ent-tech-header,
+  #insights .ent-insights-section-head,
+  #principles .ent-diff-head {
+    text-align: center;
+    align-items: center;
+  }
+
+  #industries .ent-industries-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #industries .ent-industries-left p,
+  #approach .ent-journey-header .ent-journey-lead,
+  #technology .ent-tech-header p,
+  #insights .ent-insights-section-head p {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  #insights .ent-insights-section-head {
+    flex-direction: column;
+    align-items: center;
+  }
+
   .ent-philosophy-statement {
-    margin: 18px 0 14px;
-    padding: 18px 18px 16px;
-    background: rgba(52, 87, 213, 0.045);
-    border: 1px solid rgba(52, 87, 213, 0.16);
-    border-radius: 20px;
-    max-width: none;
+    margin: 14px auto 8px;
+    padding: 18px 8px 20px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(200, 206, 216, 0.55);
+    border-radius: 0;
+    max-width: 36ch;
     text-align: center;
   }
 
-  .ent-philosophy-statement p {
-    font-size: 14.5px;
-    font-weight: 500;
-    line-height: 1.54;
+  .ent-philosophy-statement::before {
+    width: 38px;
+    height: 3px;
+    margin: 0 auto 14px;
+  }
+
+  .ent-philosophy-statement .ent-philosophy-lead {
+    font-size: 1.18rem;
+    font-weight: 700;
+    line-height: 1.32;
     color: var(--ink-blue, #202b40);
   }
 
+  .ent-philosophy-statement .ent-philosophy-sub {
+    margin-top: 8px;
+    font-size: 13.8px;
+    line-height: 1.54;
+    color: var(--text-secondary);
+  }
+
+  .ent-philosophy-label {
+    margin-top: 14px;
+    font-size: 10.5px;
+  }
+
   .ent-identity-banner {
-    margin-top: 10px;
+    margin-top: 14px;
     padding: 0;
-    gap: 12px;
+    gap: 14px;
     background: transparent;
     border: none;
     border-radius: 0;
@@ -15047,11 +15141,20 @@ blockquote {
 
   .ent-identity-lead {
     padding: 4px 2px;
+    text-align: center;
   }
 
   .ent-identity-lead h3 {
-    font-size: 1.25rem;
-    line-height: 1.24;
+    font-size: 1.28rem;
+    line-height: 1.26;
+  }
+
+  .ent-stands-line {
+    display: block;
+  }
+
+  .ent-stands-line + .ent-stands-line::before {
+    content: none;
   }
 
   .ent-identity-vm {
@@ -15150,11 +15253,57 @@ blockquote {
     gap: 12px;
   }
 
-  /* 9. Meet the Team (Leadership): preserve notched SVG card styling, prevent overlap, hide Area of Focus */
+  /* 9. Meet the Team (Leadership): top-center profile circle, clean mobile-native card, hide Area of Focus */
   .ent-leadership-grid {
     gap: 16px;
-    row-gap: 44px;
-    padding-top: 30px;
+    row-gap: 54px;
+    padding-top: 44px;
+  }
+
+  .ent-leader-svg-surface {
+    display: none;
+  }
+
+  .ent-leader-card {
+    background: var(--color-porcelain-elevated);
+    border: 1px solid rgba(200, 206, 216, 0.72);
+    border-radius: 26px;
+    box-shadow: var(--shadow-soft-neu-subtle);
+    filter: none;
+    padding: 54px 20px 20px;
+    text-align: center;
+    align-items: center;
+  }
+
+  .ent-leader-avatar-overlap {
+    top: -44px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: 88px;
+    height: 88px;
+    padding: 4px;
+  }
+
+  .ent-leader-top-text {
+    align-items: center;
+  }
+
+  .ent-leader-role {
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  .ent-leader-name-block {
+    margin-top: 10px;
+  }
+
+  .ent-leader-divider {
+    margin: 8px auto 0;
+  }
+
+  .ent-leader-actions {
+    justify-content: center;
   }
 
   .ent-leader-focus {
@@ -15184,9 +15333,13 @@ blockquote {
     overflow: hidden;
   }
 
-  /* 11. FAQ: thin-line minimalistic square boxes on mobile */
+  /* 11. FAQ: thin-line minimalistic square boxes on mobile, hide redundant Let's Talk CTA */
   .ent-faq-layout {
     gap: 16px;
+  }
+
+  .ent-faq-intro-actions {
+    display: none;
   }
 
   .ent-faq-accordion {
