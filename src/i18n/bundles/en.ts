@@ -164,27 +164,27 @@ export const enBundle: TranslationBundle = {
         'Four enduring engineering values define how Zentaro improves, crafts reliable systems, builds trust, and stays resilient.',
       visionTag: 'OUR VISION',
       visionTitle:
-        'To become a trusted technology partner recognised for engineering intelligent solutions that create meaningful progress for businesses and society.',
+        'A future where growing organisations adopt intelligent, secure, and dependable technology without unnecessary complexity.',
       visionBody:
-        'Everything Digital. One Technology Partner, connecting strategy, engineering, intelligence, and digital execution for startups, SMEs, and enterprise teams.',
+        'We aim to be a trusted long-term engineering partner recognised for practical digital systems that create lasting operational and social progress.',
       missionTag: 'OUR MISSION',
       missionTitle:
-        'To help organisations solve complex challenges through thoughtful engineering, intelligent technology and reliable digital solutions.',
+        'Design and engineer connected software, AI, data, cloud, and security systems shaped around real business requirements.',
       missionBody:
-        'We approach technology by understanding real business requirements, delivering practical solutions, and evolving systems as your organisation grows.',
+        'We translate operational bottlenecks into clear architectural scopes, build in reviewable steps, and support systems as organisations evolve.',
       standsForTag: 'WHAT ZENTARO STANDS FOR',
-      standsForTitle: 'Strategy, engineering, intelligence, and responsible execution under one partner',
-      whyTag: 'WHY CHOOSE ZENTARO',
-      whyTitle: 'Business commitments built into every engagement',
+      standsForTitle: 'One technology partner. Connected thinking. Responsible engineering.',
+      whyTag: 'WHAT WORKING WITH ZENTARO MEANS',
+      whyTitle: 'Tangible engagement principles built into every project',
       whyIntro:
-        'Clients turn to Zentaro when they need one dependable technology partner to connect business clarity with software engineering, applied AI, data, cloud, and cybersecurity.',
-      diffTag: 'WHAT MAKES OUR APPROACH DIFFERENT',
+        'Organisations work with Zentaro when they need one accountable engineering partner connecting business clarity with software, AI, data, cloud, and security.',
+      diffTag: 'ENGINEERING PRINCIPLES',
       diffTitle: 'Grounded engineering before complexity',
       diffPoints: [
-        'We frame the business problem and feasibility before writing code.',
-        'Multiple technical disciplines collaborate under one shared architecture.',
-        'Security-conscious design is built into workflows from day one.',
-        'Solutions are structured in manageable steps built to evolve over time.',
+        'Understand Before Building: Frame business constraints, workflows, and feasibility before writing code.',
+        'Design for the Real Requirement: Choose practical, maintainable architecture over unnecessary technical complexity.',
+        'Engineer for Reliability: Build identity boundaries, input validation, and resilient defaults into every module from day one.',
+        'Improve Beyond Deployment: Structure systems in manageable steps so they evolve cleanly as your organisation grows.',
       ],
       objectivesTag: 'OUR OBJECTIVES',
       objectivesTitle: 'Practical goals guiding long-term delivery',
@@ -1065,28 +1065,28 @@ export const enBundle: TranslationBundle = {
     ],
     whyChooseZentaro: [
       {
-        title: 'Integrated capabilities',
-        desc: 'Multiple technology disciplines connected through one technology partner.',
+        title: 'One Connected Technology Partner',
+        desc: 'Software, applied AI, data, cloud, and cybersecurity are planned under one architectural standard instead of fragmented across disconnected vendors.',
       },
       {
-        title: 'Business-oriented engineering',
-        desc: 'Solutions begin with understanding the actual business challenge.',
+        title: 'Problem Before Technology',
+        desc: 'Every engagement begins by mapping operational bottlenecks, constraints, and feasibility before selecting tools or writing code.',
       },
       {
-        title: 'Practical innovation',
-        desc: 'Technology is selected and implemented to solve meaningful problems.',
+        title: 'Architecture With Intent',
+        desc: 'Systems are built with clear module boundaries, clean APIs, and readable documentation so your internal team can maintain them confidently.',
       },
       {
-        title: 'Scalable foundations',
-        desc: 'Solutions are developed with maintainability, growth and future requirements in mind.',
+        title: 'Security Considered Early',
+        desc: 'Input validation, identity boundaries, data minimisation, and secure deployment defaults are designed into workflows from day one.',
       },
       {
-        title: 'Security-conscious development',
-        desc: 'Security and responsible engineering are considered throughout implementation.',
+        title: 'Transparent Engineering & Delivery',
+        desc: 'Work progresses in agreed, reviewable milestones with clear technical trade-offs and direct communication with the engineers building it.',
       },
       {
-        title: 'Continuous improvement',
-        desc: 'Solutions can evolve as organisations, processes and technology change.',
+        title: 'Systems Designed to Evolve',
+        desc: 'Foundations are structured to adapt as your workflows, data volume, and business requirements grow without costly rewrites.',
       },
     ],
     companyObjectives: [
