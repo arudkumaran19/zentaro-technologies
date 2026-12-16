@@ -14681,13 +14681,43 @@ blockquote {
    MOBILE-ONLY SCROLLING, PERFORMANCE & RESPONSIVE UX OPTIMISATION (<= 767px)
    Strictly scoped to mobile viewports; desktop & tablet remain unchanged.
    ============================================================================ */
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  [role='button'],
+  [role='tab'],
+  a {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role='button'],
+  [role='tab'] {
+    user-select: none;
+  }
+
+  .ent-stack-wrapper,
+  .ent-partner-mobile-tabs,
+  .impact-coverflow-stage {
+    touch-action: pan-y;
+  }
+}
+
 @media (max-width: 767px) {
-  /* 1. Compact section rhythm & off-screen paint deferral */
+  /* 1. Compact section rhythm, lightweight atmosphere & off-screen paint deferral */
   .ent-section,
   .ent-thesis-section,
   .ent-chapter-stage,
   .ent-chapter-industries {
-    padding: 28px 0;
+    padding: 24px 0;
+  }
+
+  .ent-section-atmosphere {
+    opacity: 0.45;
   }
 
   #industries,
@@ -14699,37 +14729,37 @@ blockquote {
   #faq,
   #contact {
     content-visibility: auto;
-    contain-intrinsic-size: auto 480px;
+    contain-intrinsic-size: auto 420px;
   }
 
   .ent-center-head,
   .ent-disc-header,
   .ent-partner-head-row {
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }
 
   .ent-center-head h2,
   .ent-disc-header h2,
   .ent-partner-head-copy h2,
   .ent-thesis-center h2 {
-    font-size: clamp(1.5rem, 6.2vw, 1.85rem);
+    font-size: clamp(1.45rem, 1.05rem + 2.1vw, 1.85rem);
     line-height: 1.18;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   /* 2. Homepage Hero: keep headline, CTA & 3D sculpture balanced above the fold */
   .ent-hero {
-    padding: 10px 0 22px;
+    padding: 8px 0 20px;
   }
 
   .ent-hero-inner {
-    gap: 10px;
+    gap: 8px;
   }
 
   .ent-hero-title {
-    font-size: clamp(1.9rem, 7.6vw, 2.35rem);
+    font-size: clamp(1.8rem, 1.2rem + 2.8vw, 2.3rem);
     line-height: 1.08;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   .ent-hero-summary {
@@ -14826,64 +14856,82 @@ blockquote {
     gap: 5px;
   }
 
-  /* 6. Principles, Vision/Mission, Why Zentaro & Engineering Principles (major scroll reduction) */
+  /* 6. Principles, Vision/Mission, Why Zentaro & Engineering Principles:
+     Convert 14 heavy boxed cards into clean hairline-separated editorial rows on mobile */
   .ent-pillars-grid {
-    gap: 10px;
-    margin-top: 16px;
+    gap: 0;
+    margin-top: 12px;
   }
 
   .ent-pillar-card {
-    padding: 16px;
-    border-radius: 22px;
-    gap: 8px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(200, 206, 216, 0.6);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px 2px;
+    gap: 6px;
+  }
+
+  .ent-pillar-card:last-child {
+    border-bottom: none;
   }
 
   .ent-pillar-card h3 {
-    font-size: 17px;
+    font-size: 16.5px;
   }
 
   .ent-pillar-card p {
     font-size: 13.5px;
-    line-height: 1.52;
+    line-height: 1.5;
   }
 
   .ent-identity-banner {
-    margin-top: 18px;
-    padding: 18px 16px;
-    gap: 16px;
-    border-radius: 24px;
+    margin-top: 14px;
+    padding: 16px;
+    gap: 14px;
+    border-radius: 22px;
+    box-shadow: none;
   }
 
   .ent-identity-quote h3 {
-    font-size: 18px;
+    font-size: 17.5px;
     line-height: 1.3;
   }
 
   .ent-identity-quote blockquote {
     font-size: 13.5px;
-    line-height: 1.55;
+    line-height: 1.52;
   }
 
   .ent-vm-stack {
-    gap: 14px;
+    gap: 12px;
   }
 
   .ent-why-band {
-    margin-top: 22px;
+    margin-top: 18px;
   }
 
   .ent-why-head {
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
 
   .ent-commitments-grid {
-    gap: 10px;
+    gap: 0;
   }
 
   .ent-commitment-cell {
-    padding: 16px;
-    border-radius: 20px;
-    gap: 6px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(200, 206, 216, 0.55);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 13px 2px;
+    gap: 4px;
+  }
+
+  .ent-commitment-cell:last-child {
+    border-bottom: none;
   }
 
   .ent-commitment-cell h4 {
@@ -14892,75 +14940,91 @@ blockquote {
 
   .ent-commitment-cell p {
     font-size: 13.5px;
-    line-height: 1.5;
+    line-height: 1.48;
   }
 
   .ent-diff-band {
-    margin-top: 22px;
-    padding-top: 18px;
+    margin-top: 18px;
+    padding-top: 16px;
   }
 
   .ent-diff-head {
-    margin-bottom: 14px;
-    gap: 10px;
+    margin-bottom: 10px;
+    gap: 8px;
   }
 
   .ent-diff-grid {
-    gap: 10px;
+    gap: 0;
   }
 
   .ent-diff-item {
-    padding: 14px;
-    border-radius: 18px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(200, 206, 216, 0.5);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 12px 2px;
     gap: 10px;
+  }
+
+  .ent-diff-item:last-child {
+    border-bottom: none;
   }
 
   .ent-diff-item p {
     font-size: 13px;
-    line-height: 1.48;
+    line-height: 1.46;
   }
 
   /* 7. Engineering Approach */
   .ent-journey-section {
-    padding: 24px 0 28px;
+    padding: 22px 0 26px;
   }
 
   .ent-journey-stage-card {
-    padding: 14px 16px;
+    padding: 13px 15px;
     border-radius: 18px;
   }
 
-  /* 8. Technical Expertise (#technology) */
+  /* 8. Technical Expertise (#technology): clean hairline rows on dark navy */
   .ent-tech-header {
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
 
   .ent-tech-grid {
-    gap: 10px;
+    gap: 0;
   }
 
   .ent-tech-card {
-    padding: 16px;
-    border-radius: 20px;
-    gap: 8px;
-  }
-
-  .ent-tech-card h4 {
-    font-size: 16px;
-  }
-
-  .ent-tech-summary {
-    font-size: 13.5px;
-    line-height: 1.48;
-  }
-
-  .ent-tech-tags {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px 2px;
     gap: 6px;
   }
 
+  .ent-tech-card:last-child {
+    border-bottom: none;
+  }
+
+  .ent-tech-card h4 {
+    font-size: 15.5px;
+  }
+
+  .ent-tech-summary {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .ent-tech-tags {
+    gap: 5px;
+  }
+
   .ent-tech-tags span {
-    font-size: 11.5px;
-    padding: 4px 9px;
+    font-size: 11px;
+    padding: 3px 8px;
   }
 
   /* 9. Leadership */
@@ -15061,34 +15125,43 @@ blockquote {
     border-radius: 24px;
   }
 
-  /* 13. Compact 2-Column Mobile Footer (saves ~600px on every page) */
+  /* 13. Compact 2-Column Mobile Footer with safe-area bottom inset */
   .ent-footer {
-    padding: 28px 0 22px;
+    padding: 24px 0 calc(20px + env(safe-area-inset-bottom, 0px));
   }
 
   .ent-footer-lead {
-    gap: 22px;
+    gap: 18px;
+  }
+
+  .ent-footer-brand-block {
+    gap: 8px;
+  }
+
+  .ent-footer-positioning {
+    font-size: 13px;
+    line-height: 1.45;
   }
 
   .ent-footer-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px 14px;
+    gap: 16px 14px;
   }
 
   .ent-footer-col h2 {
-    font-size: 12px;
-    margin-bottom: 8px;
+    font-size: 11.5px;
+    margin-bottom: 6px;
   }
 
   .ent-footer-col ul {
-    gap: 5px;
+    gap: 4px;
   }
 
   .ent-footer-col a,
   .ent-footer-col button {
     font-size: 13px;
     line-height: 1.35;
-    padding: 3px 0;
+    padding: 4px 0;
   }
 
   .ent-footer-col a[href^='mailto:'] {
@@ -15097,9 +15170,9 @@ blockquote {
   }
 
   .ent-footer-bottom {
-    margin-top: 20px;
-    padding-top: 16px;
-    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    gap: 8px;
   }
 
   /* 14. Sub-routes (Academy, Impact, Careers, Insights) mobile heroes & sections */
