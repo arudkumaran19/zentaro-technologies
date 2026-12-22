@@ -480,7 +480,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           (art) =>
             `<li><a href="${escapeHtmlAttr(`${localePrefix}/insights/${encodeURIComponent(art.slug)}`)}">${escapeHtmlAttr(art.title)}</a> by ${escapeHtmlAttr(art.author_name)}</li>`,
         )
-        .join('')}</ul><p><a href="${escapeHtmlAttr(`${localePrefix}/insights`)}">Browse All Zentaro Insights</a> | <a href="${escapeHtmlAttr(`${localePrefix}/authors`)}">Leadership &amp; Authors</a></p></section>`
+        .join('')}</ul><p><a href="${escapeHtmlAttr(`${localePrefix}/insights`)}">Browse All Zentaro Insights</a> | <a href="${escapeHtmlAttr(`${localePrefix}/leadership`)}">Founding Leadership</a> | <a href="${escapeHtmlAttr(`${localePrefix}/authors`)}">Authors Directory</a></p></section>`
     } else if (basePath === '/insights') {
       ssrExtraHtml = `<section><h2>Published Engineering Guides &amp; Articles</h2><ul>${publishedSummaryRows
         .map(
@@ -498,7 +498,12 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           `<li><a href="${escapeHtmlAttr(`${localePrefix}/services/${s.slug}`)}">${escapeHtmlAttr(s.title.split('|')[0].trim())}</a>: ${escapeHtmlAttr(s.description)}</li>`,
       ).join('')}</ul></section>`
     } else if (basePath === '/authors' || basePath === '/leadership') {
-      ssrExtraHtml = `<section><h2>Verified Contributors &amp; Founding Leadership</h2><ul>${authorRows
+      const isLeadershipDir = basePath === '/leadership'
+      const dirAuthors = isLeadershipDir ? founderRows : authorRows
+      const list = dirAuthors.length > 0 ? dirAuthors : authorRows
+      ssrExtraHtml = `<section><h2>${
+        isLeadershipDir ? 'Founding Leadership Team' : 'Verified Contributors &amp; Founding Leadership'
+      }</h2><ul>${list
         .map(
           (a) =>
             `<li><a href="${escapeHtmlAttr(`${localePrefix}/${a.is_leadership ? 'leadership' : 'authors'}/${encodeURIComponent(a.slug)}`)}">${escapeHtmlAttr(a.name)}</a> - ${escapeHtmlAttr(a.designation)} (${escapeHtmlAttr(a.expertise)})</li>`,
@@ -728,6 +733,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
           '@type': 'ProfilePage',
           '@id': `${canonicalUrl}#webpage`,
           url: canonicalUrl,
+          inLanguage: locale,
           isPartOf: { '@id': webId },
           mainEntity: {
             '@type': 'Person',
@@ -735,6 +741,7 @@ function resolveRouteSeo(req: Request, baseUrl: string): RouteResolution {
             name: author.name,
             jobTitle: author.designation,
             description: author.biography,
+            image: author.avatar_url ? `${baseUrl}${author.avatar_url}` : `${baseUrl}/images/zentaro-mark.webp`,
             url: canonicalUrl,
             ...(knowsAbout.length > 0 ? { knowsAbout } : {}),
             ...(author.linkedin_url ? { sameAs: [author.linkedin_url] } : {}),
