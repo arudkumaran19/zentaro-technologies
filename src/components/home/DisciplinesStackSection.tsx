@@ -202,7 +202,7 @@ export default function DisciplinesStackSection({
     cooldownMs: 400,
   })
 
-  // Mobile-only passive scroll-progress sync: naturally advances capability cards as the user scrolls vertically without trapping scroll
+  // Mobile-only passive scroll-progress sync: stages progression cleanly once the section is centered, without jitter or trapping scroll
   useEffect(() => {
     if (!isMobile || reducedMotion || typeof window === 'undefined') return
     const el = sectionRef.current
@@ -213,17 +213,17 @@ export default function DisciplinesStackSection({
       rafId = 0
       if (Date.now() < manualLockUntilRef.current) return
       const rect = el.getBoundingClientRect()
-      const vh = window.innerHeight
-      // Only advance while the section is actively passing through the viewport
-      if (rect.bottom <= 80 || rect.top >= vh - 80) return
-      const totalTravel = Math.max(1, rect.height + vh * 0.45)
-      const progressed = Math.min(totalTravel, Math.max(0, vh * 0.68 - rect.top))
-      const ratio = progressed / totalTravel
-      const nextIdx = Math.min(
-        SEVEN_DISCIPLINES.length - 1,
-        Math.max(0, Math.floor(ratio * SEVEN_DISCIPLINES.length)),
-      )
-      if (nextIdx !== activeIndexRef.current) {
+      const vh = window.visualViewport?.height || window.innerHeight
+      // Wait until the section meaningfully enters view before advancing
+      if (rect.bottom <= vh * 0.2 || rect.top >= vh * 0.62) return
+      const totalTravel = Math.max(1, rect.height * 0.92 + vh * 0.24)
+      const progressed = Math.min(totalTravel, Math.max(0, vh * 0.56 - rect.top))
+      const rawIdx = (progressed / totalTravel) * SEVEN_DISCIPLINES.length
+      const current = activeIndexRef.current
+      // Small deadband (±0.18) prevents flickering when resting on a card boundary
+      if (Math.abs(rawIdx - (current + 0.5)) < 0.68) return
+      const nextIdx = Math.min(SEVEN_DISCIPLINES.length - 1, Math.max(0, Math.floor(rawIdx)))
+      if (nextIdx !== current) {
         setActiveIndex(nextIdx)
       }
     }
@@ -240,11 +240,11 @@ export default function DisciplinesStackSection({
   }, [isMobile, reducedMotion])
 
   const prevSlide = () => {
-    manualLockUntilRef.current = Date.now() + 2400
+    manualLockUntilRef.current = Date.now() + 3500
     setActiveIndex((prev) => (prev - 1 + SEVEN_DISCIPLINES.length) % SEVEN_DISCIPLINES.length)
   }
   const nextSlide = () => {
-    manualLockUntilRef.current = Date.now() + 2400
+    manualLockUntilRef.current = Date.now() + 3500
     setActiveIndex((prev) => (prev + 1) % SEVEN_DISCIPLINES.length)
   }
 
@@ -326,17 +326,21 @@ export default function DisciplinesStackSection({
                       : { type: 'spring', stiffness: 280, damping: 30, mass: 0.88 }
                   }
                   drag={isCenter ? 'x' : false}
+                  dragDirectionLock
                   dragConstraints={{ left: 0, right: 0 }}
-                  dragElastic={0.18}
+                  dragElastic={0.16}
                   onDragEnd={(_, info) => {
-                    if (info.offset.x < -55 || info.velocity.x < -300) {
+                    if (info.offset.x < -48 || info.velocity.x < -280) {
                       nextSlide()
-                    } else if (info.offset.x > 55 || info.velocity.x > 300) {
+                    } else if (info.offset.x > 48 || info.velocity.x > 280) {
                       prevSlide()
                     }
                   }}
                   onClick={() => {
-                    if (!isCenter && absOffset <= 2) setActiveIndex(idx)
+                    if (!isCenter && absOffset <= 2) {
+                      manualLockUntilRef.current = Date.now() + 3500
+                      setActiveIndex(idx)
+                    }
                   }}
                 >
                   <div className="ent-stack-card-media">
