@@ -175,7 +175,7 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
     preloadImages(PARTNER_CATEGORIES.map((c) => c.image))
   }, [])
 
-  // Mobile-only passive scroll-progress sync: advances Who Zentaro Serves smoothly as the user scrolls vertically
+  // Mobile-only passive scroll-progress sync: stages Who Zentaro Serves smoothly once centered, with hysteresis to prevent jitter
   useEffect(() => {
     if (!isMobile || reducedMotion || typeof window === 'undefined') return
     const el = containerRef.current
@@ -186,16 +186,15 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
       rafId = 0
       if (Date.now() < manualLockUntilRef.current) return
       const rect = el.getBoundingClientRect()
-      const vh = window.innerHeight
-      if (rect.bottom <= 80 || rect.top >= vh - 80) return
-      const totalTravel = Math.max(1, rect.height + vh * 0.4)
-      const progressed = Math.min(totalTravel, Math.max(0, vh * 0.68 - rect.top))
-      const ratio = progressed / totalTravel
-      const nextIdx = Math.min(
-        PARTNER_CATEGORIES.length - 1,
-        Math.max(0, Math.floor(ratio * PARTNER_CATEGORIES.length)),
-      )
-      if (nextIdx !== activeIndexRef.current) {
+      const vh = window.visualViewport?.height || window.innerHeight
+      if (rect.bottom <= vh * 0.2 || rect.top >= vh * 0.62) return
+      const totalTravel = Math.max(1, rect.height * 0.92 + vh * 0.24)
+      const progressed = Math.min(totalTravel, Math.max(0, vh * 0.56 - rect.top))
+      const rawIdx = (progressed / totalTravel) * PARTNER_CATEGORIES.length
+      const current = activeIndexRef.current
+      if (Math.abs(rawIdx - (current + 0.5)) < 0.68) return
+      const nextIdx = Math.min(PARTNER_CATEGORIES.length - 1, Math.max(0, Math.floor(rawIdx)))
+      if (nextIdx !== current) {
         setActiveIndex(nextIdx)
       }
     }
@@ -271,15 +270,10 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                       aria-controls={panelId}
                       className="ent-hacc-collapsed-btn"
                       data-tooltip={`View how we can help ${cat.title}`}
-                      onClick={(e) => {
-                      manualLockUntilRef.current = Date.now() + 2400
-                      setActiveIndex(idx)
-                      e.currentTarget.scrollIntoView({
-                        behavior: reducedMotion ? 'auto' : 'smooth',
-                        inline: 'center',
-                        block: 'nearest',
-                      })
-                    }}
+                      onClick={() => {
+                        manualLockUntilRef.current = Date.now() + 3500
+                        setActiveIndex(idx)
+                      }}
                       onKeyDown={(e) => handleKeyDown(e, idx)}
                     >
                       <span className="ent-hacc-vertical-title">{cat.title}</span>
@@ -435,6 +429,19 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
                 key={activeCategory.id}
                 className="ent-partner-mobile-card"
                 role="tabpanel"
+                drag="x"
+                dragDirectionLock
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.14}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x < -48 || info.velocity.x < -280) {
+                    manualLockUntilRef.current = Date.now() + 3500
+                    setActiveIndex((prev) => Math.min(PARTNER_CATEGORIES.length - 1, prev + 1))
+                  } else if (info.offset.x > 48 || info.velocity.x > 280) {
+                    manualLockUntilRef.current = Date.now() + 3500
+                    setActiveIndex((prev) => Math.max(0, prev - 1))
+                  }
+                }}
                 initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
