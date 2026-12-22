@@ -2741,29 +2741,25 @@ blockquote {
 .ent-commitments-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: clamp(20px, 2.5vw, 30px) clamp(20px, 2.6vw, 36px);
 }
 
 .ent-commitment-cell {
-  padding: clamp(22px, 2.2vw, 28px);
-  border: 1px solid rgba(200, 206, 216, 0.72);
-  border-radius: 28px;
-  background: #ffffff;
-  box-shadow: var(--shadow-soft-neu-subtle);
+  padding: 18px 0 4px;
+  border: none;
+  border-top: 1px solid rgba(200, 206, 216, 0.68);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   display: grid;
   gap: 8px;
   align-content: start;
-  transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    box-shadow 220ms ease;
+  transition: border-color 220ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ent-commitment-cell:hover {
-    transform: translateY(-2px);
-    border-color: rgba(52, 87, 213, 0.32);
-    box-shadow: var(--shadow-soft-neu);
+    border-top-color: rgba(52, 87, 213, 0.45);
   }
 }
 
@@ -6344,13 +6340,6 @@ blockquote {
     margin-bottom: 0;
     max-width: 58ch;
   }
-
-  .ent-faq-accordion {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    align-items: start;
-  }
 }
 
 .ent-contact-mobile-cta {
@@ -7993,12 +7982,12 @@ blockquote {
 
 .ent-faq-intro h2 {
   font-family: var(--font-display);
-  font-size: var(--text-h2);
+  font-size: var(--text-section-h2);
   font-weight: 600;
   line-height: 1.13;
   letter-spacing: -0.024em;
   color: var(--text-primary);
-  margin: 0 0 14px;
+  margin: 0;
 }
 
 .ent-faq-intro p {
@@ -8018,39 +8007,44 @@ blockquote {
 
 .ent-faq-frame {
   border-radius: 0;
-  border: 0;
+  border: none;
   background: transparent;
   box-shadow: none;
   overflow: visible;
 }
 
-.ent-faq-accordion {
+.ent-faq-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.ent-faq-col {
+  border-radius: 4px;
+  border: 1px solid rgba(200, 206, 216, 0.85);
+  background: transparent;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .ent-faq-card {
-  background: #faf9f6;
-  border: 1px solid rgba(200, 206, 216, 0.72);
-  border-radius: var(--radius-secondary-panel);
-  box-shadow: var(--shadow-soft-neu-subtle);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(200, 206, 216, 0.55);
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
-  transition:
-    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ent-faq-card:last-child {
-  border-bottom: 1px solid rgba(200, 206, 216, 0.72);
+  border-bottom: none;
 }
 
 .ent-faq-card.open {
-  background: #ffffff;
-  border-color: rgba(52, 87, 213, 0.32);
-  box-shadow: var(--shadow-soft-neu);
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .ent-faq-trigger {
@@ -8095,8 +8089,7 @@ blockquote {
 
 @media (hover: hover) and (pointer: fine) {
   .ent-faq-card:hover:not(.open) {
-    border-color: rgba(52, 87, 213, 0.34);
-    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.6);
   }
 }
 
@@ -8105,23 +8098,20 @@ blockquote {
 }
 
 .ent-faq-chevron-badge {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: 1px solid rgba(200, 206, 216, 0.8);
-  background: #ffffff;
+  border: none;
+  background: transparent;
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  transition:
-    background-color 220ms ease,
-    border-color 220ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ent-faq-chevron-badge.open {
-  background: #3457d5;
-  border-color: #3457d5;
+  background: transparent;
+  border: none;
 }
 
 .ent-faq-chevron {
@@ -8132,7 +8122,7 @@ blockquote {
 
 .ent-faq-chevron.open {
   transform: rotate(180deg);
-  color: #ffffff;
+  color: #3457d5;
 }
 
 .ent-faq-panel {
@@ -8173,17 +8163,14 @@ blockquote {
     margin-bottom: 0;
     max-width: 58ch;
   }
-
-  .ent-faq-accordion {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    align-items: start;
-  }
 }
 
 .ent-contact-mobile-cta {
   display: none;
+}
+
+.ent-faq-columns .ent-faq-card {
+  border-radius: 0;
 }
 
 @media (max-width: 980px) {
@@ -8194,6 +8181,26 @@ blockquote {
 
   .ent-faq-intro {
     position: static;
+  }
+
+  .ent-faq-columns {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-radius: 4px;
+    border: 1px solid rgba(200, 206, 216, 0.78);
+    background: rgba(255, 255, 255, 0.82);
+    overflow: hidden;
+  }
+
+  .ent-faq-col {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ent-faq-col + .ent-faq-col {
+    border-top: 1px solid rgba(200, 206, 216, 0.5);
   }
 }
 
@@ -9803,13 +9810,6 @@ blockquote {
   .ent-faq-intro p {
     margin-bottom: 0;
     max-width: 58ch;
-  }
-
-  .ent-faq-accordion {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    align-items: start;
   }
 }
 
@@ -13809,18 +13809,65 @@ blockquote {
   transform: scale(0.98);
 }
 
+.ent-partner-mobile-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
 .ent-partner-mobile-tabs {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 2px 24px 8px 2px;
+  padding: 2px 24px 2px 2px;
   scroll-padding-inline: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
   -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
   mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+}
+
+.ent-partner-mobile-arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ent-partner-mobile-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 206, 216, 0.85);
+  background: #ffffff;
+  color: #202b40;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, opacity 180ms ease;
+}
+
+.ent-partner-mobile-arrow:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.ent-partner-mobile-arrow:not(:disabled):active {
+  transform: scale(0.94);
+  background: #f5f2ea;
+}
+
+.ent-partner-mobile-counter {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b677d;
+  min-width: 36px;
+  text-align: center;
 }
 
 .ent-partner-mobile-tabs::-webkit-scrollbar {
@@ -14702,7 +14749,6 @@ blockquote {
 .ent-leader-card,
 .ent-channel-card,
 .ent-ind-item,
-.ent-faq-card,
 .ent-tech-card,
 .ent-mega-card,
 .archive-article-card,
@@ -14788,7 +14834,6 @@ blockquote {
   .ent-leader-card,
   .ent-channel-card,
   .ent-ind-item,
-  .ent-faq-card,
   .ent-tech-card,
   .ent-mega-card,
   .ent-hacc-item,
@@ -14911,29 +14956,32 @@ blockquote {
     margin-bottom: 8px;
   }
 
-  /* 2. Homepage Hero: keep headline, CTA & 3D sculpture balanced above the fold */
+  /* 2. Homepage Hero: keep headline, CTA & 3D sculpture strictly within mobile viewport */
   .ent-hero {
-    padding: 8px 0 20px;
+    min-height: calc(100svh - 64px);
+    max-height: calc(100svh - 64px);
+    padding: 12px 0 14px;
+    justify-content: space-between;
   }
 
   .ent-hero-inner {
-    gap: 8px;
+    gap: 6px;
   }
 
   .ent-hero-title {
-    font-size: clamp(1.8rem, 1.2rem + 2.8vw, 2.3rem);
-    line-height: 1.08;
-    margin-bottom: 8px;
+    font-size: clamp(1.62rem, 1.15rem + 2.3vw, 2.05rem);
+    line-height: 1.07;
+    margin-bottom: 6px;
   }
 
   .ent-hero-summary {
-    font-size: 14.5px;
-    line-height: 1.52;
-    margin-bottom: 14px;
+    font-size: 13.5px;
+    line-height: 1.46;
+    margin-bottom: 10px;
   }
 
   .hero-scene {
-    height: clamp(230px, 58vw, 280px);
+    height: clamp(185px, 32svh, 245px);
   }
 
   .ent-hero-controls {
@@ -14942,7 +14990,7 @@ blockquote {
     right: auto;
     bottom: auto;
     transform: none;
-    margin: 12px auto 0;
+    margin: 6px auto 0;
   }
 
   /* 3. Thesis & Who Zentaro Serves */
@@ -15066,7 +15114,6 @@ blockquote {
 
   /* Centered mobile section headers for visual clarity on relevant sections */
   #industries .ent-industries-left,
-  #approach .ent-journey-header,
   #technology .ent-tech-header,
   #insights .ent-insights-section-head,
   #principles .ent-diff-head {
@@ -15081,7 +15128,6 @@ blockquote {
   }
 
   #industries .ent-industries-left p,
-  #approach .ent-journey-header .ent-journey-lead,
   #technology .ent-tech-header p,
   #insights .ent-insights-section-head p {
     margin-left: auto;
@@ -15184,12 +15230,21 @@ blockquote {
   }
 
   .ent-vm-item {
-    background: #ffffff;
-    border: 1px solid rgba(200, 206, 216, 0.72);
-    border-left: 1px solid rgba(200, 206, 216, 0.72);
-    border-radius: 24px;
-    box-shadow: 0 8px 20px -14px rgba(11, 13, 27, 0.1);
-    padding: 16px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 12px 2px 4px;
+  }
+
+  .ent-vm-item::before {
+    content: '';
+    display: block;
+    width: 28px;
+    height: 2.5px;
+    border-radius: 999px;
+    background: var(--color-cobalt);
+    margin-bottom: 10px;
   }
 
   #why-zentaro {
@@ -15204,6 +15259,10 @@ blockquote {
   .ent-diff-head {
     margin-bottom: 12px;
     gap: 8px;
+  }
+
+  .ent-diff-head .ent-pill-outline-dark {
+    display: none;
   }
 
   .ent-diff-grid {
@@ -15228,20 +15287,73 @@ blockquote {
     line-height: 1.46;
   }
 
-  /* 7. Engineering Approach: clean vertical timeline without large contextual images on mobile */
+  /* 7. Engineering Approach: unified thin-line editorial container on mobile */
   .ent-journey-section {
     padding: 22px 0 26px;
   }
 
   .ent-journey-visual-col,
-  .ent-journey-mobile-media {
+  .ent-journey-mobile-media,
+  .ent-journey-track,
+  .ent-journey-node {
     display: none;
   }
 
-  .ent-journey-stage-card {
-    padding: 13px 15px;
-    border-radius: 2px;
+  .ent-journey-timeline-wrap {
+    padding-left: 0;
+    border: 1px solid rgba(200, 206, 216, 0.78);
+    background: rgba(255, 255, 255, 0.76);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .ent-journey-list {
+    gap: 0;
+  }
+
+  .ent-journey-step-btn {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 4px;
+    padding: 14px 16px;
+    border: none;
+    border-bottom: 1px solid rgba(200, 206, 216, 0.45);
+    border-radius: 0;
+    background: transparent;
     box-shadow: none;
+    text-align: left;
+  }
+
+  .ent-journey-step:last-child .ent-journey-step-btn {
+    border-bottom: none;
+  }
+
+  .ent-journey-step.is-active .ent-journey-step-btn {
+    background: rgba(52, 87, 213, 0.035);
+    border-color: rgba(200, 206, 216, 0.45);
+    box-shadow: none;
+  }
+
+  .ent-journey-step-num {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-champagne, #b89b72);
+    line-height: 1.3;
+  }
+
+  .ent-journey-step-title {
+    grid-column: 2;
+    font-size: 16.5px;
+    line-height: 1.28;
+  }
+
+  .ent-journey-step-desc {
+    grid-column: 2;
+    font-size: 13.5px;
+    line-height: 1.48;
   }
 
   /* 8. Technical Expertise (#technology): preserve previous card styling on mobile */
@@ -15253,24 +15365,24 @@ blockquote {
     gap: 12px;
   }
 
-  /* 9. Meet the Team (Leadership): top-center profile circle, clean mobile-native card, hide Area of Focus */
+  /* 9. Meet the Team (Leadership): desktop-identical notched SVG card with centered portrait, no Area of Focus, LinkedIn icon only */
   .ent-leadership-grid {
     gap: 16px;
-    row-gap: 54px;
+    row-gap: 48px;
     padding-top: 44px;
   }
 
   .ent-leader-svg-surface {
-    display: none;
+    display: block;
   }
 
   .ent-leader-card {
-    background: var(--color-porcelain-elevated);
-    border: 1px solid rgba(200, 206, 216, 0.72);
-    border-radius: 26px;
-    box-shadow: var(--shadow-soft-neu-subtle);
-    filter: none;
-    padding: 54px 20px 20px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    filter: drop-shadow(0 14px 30px rgba(11, 13, 27, 0.055));
+    padding: 54px 18px 16px;
     text-align: center;
     align-items: center;
   }
@@ -15285,6 +15397,10 @@ blockquote {
     padding: 4px;
   }
 
+  .ent-leader-body {
+    gap: 8px;
+  }
+
   .ent-leader-top-text {
     align-items: center;
   }
@@ -15295,15 +15411,46 @@ blockquote {
   }
 
   .ent-leader-name-block {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .ent-leader-divider {
-    margin: 8px auto 0;
+    margin: 6px auto 0;
+  }
+
+  .ent-leader-intro {
+    margin: 0;
+    line-height: 1.48;
   }
 
   .ent-leader-actions {
+    width: 100%;
+    justify-content: flex-end;
+    border-top: none;
+    padding-top: 2px;
+  }
+
+  .ent-leader-linkedin {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 9px;
+    background: rgba(52, 87, 213, 0.06);
+    border: 1px solid rgba(52, 87, 213, 0.18);
+    color: var(--color-cobalt);
     justify-content: center;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  }
+
+  .ent-leader-linkedin:hover,
+  .ent-leader-linkedin:focus-visible {
+    background: rgba(52, 87, 213, 0.12);
+    border-color: rgba(52, 87, 213, 0.34);
+    color: var(--color-cobalt-deep);
+  }
+
+  .ent-leader-linkedin-label {
+    display: none;
   }
 
   .ent-leader-focus {
@@ -15333,7 +15480,7 @@ blockquote {
     overflow: hidden;
   }
 
-  /* 11. FAQ: thin-line minimalistic square boxes on mobile, hide redundant Let's Talk CTA */
+  /* 11. FAQ: unified thin-line container on mobile, hide redundant Let's Talk CTA */
   .ent-faq-layout {
     gap: 16px;
   }
@@ -15342,22 +15489,43 @@ blockquote {
     display: none;
   }
 
+  .ent-faq-frame {
+    border: none;
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+  }
+
   .ent-faq-accordion {
     gap: 0;
   }
 
   .ent-faq-card {
-    border-radius: 2px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(200, 206, 216, 0.5);
+    border-radius: 0;
     box-shadow: none;
   }
 
-  .ent-faq-card + .ent-faq-card {
-    margin-top: -1px;
+  .ent-faq-card:last-child {
+    border-bottom: none;
   }
 
   .ent-faq-trigger {
-    padding: 13px 14px;
+    padding: 14px 15px;
     gap: 10px;
+  }
+
+  .ent-faq-num {
+    color: var(--color-champagne, #b89b72);
+  }
+
+  .ent-faq-chevron-badge {
+    background: transparent;
+    border: none;
+    width: auto;
+    height: auto;
   }
 
   .ent-faq-q {
