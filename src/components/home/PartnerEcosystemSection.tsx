@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SectionAtmosphere } from '../backgrounds/SectionAtmosphere'
 import { preloadImages } from '../../lib/imagePreload'
 
@@ -29,8 +29,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'SaaS platforms',
       'Technical architecture',
     ],
-    image: '/images/partners/partner-startups.webp',
-    imageAlt: 'Startup founders and a lead engineer collaborating over architectural sketches and a laptop',
+    image: '/images/art/insight-software.webp',
+    imageAlt: 'Foundational architectural blocks with cobalt structural seams representing MVP and product engineering',
   },
   {
     number: '02',
@@ -45,8 +45,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Digital platforms',
       'Cloud adoption',
     ],
-    image: '/images/partners/partner-smb.webp',
-    imageAlt: 'Small and medium-sized enterprise leaders reviewing integrated operational tools together',
+    image: '/images/art/insight-partner-evaluation.webp',
+    imageAlt: 'Precision glass prisms connected by brass and cobalt nodes representing integrated SME systems',
   },
   {
     number: '03',
@@ -61,8 +61,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Data & analytics',
       'Operational systems',
     ],
-    image: '/images/partners/partner-midmarket.webp',
-    imageAlt: 'Cross-functional engineering and operations leads aligning scalable architecture around a table',
+    image: '/images/art/insight-data.webp',
+    imageAlt: 'Layered glass planes with cobalt data contours representing scalable automation and infrastructure',
   },
   {
     number: '04',
@@ -93,8 +93,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Cybersecurity',
       'Collaborative delivery',
     ],
-    image: '/images/partners/partner-enterprise.webp',
-    imageAlt: 'Senior enterprise technology architects discussing platform and security strategy in a sunlit boardroom',
+    image: '/images/art/insight-privacy-governance.webp',
+    imageAlt: 'Concentric frosted cobalt glass and stone architecture representing enterprise platforms and security',
   },
   {
     number: '06',
@@ -140,10 +140,29 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
   const [activeIndex, setActiveIndex] = useState(0)
   const [isMobile, setIsMobile] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const mobileTabsRef = useRef<HTMLDivElement | null>(null)
+  const mobileTabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const manualLockUntilRef = useRef(0)
   const activeIndexRef = useRef(0)
 
   activeIndexRef.current = activeIndex
+
+  // Keep the active mobile category tab centered in the horizontal tab strip
+  // whenever activeIndex advances (via scroll sync, tap, or prev/next controls).
+  useEffect(() => {
+    if (!isMobile) return
+    const strip = mobileTabsRef.current
+    const activeTab = mobileTabRefs.current[activeIndex]
+    if (!strip || !activeTab) return
+    const targetLeft = Math.max(
+      0,
+      activeTab.offsetLeft - strip.clientWidth / 2 + activeTab.clientWidth / 2,
+    )
+    strip.scrollTo({
+      left: targetLeft,
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    })
+  }, [activeIndex, isMobile, reducedMotion])
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 960)
@@ -349,69 +368,138 @@ export default function PartnerEcosystemSection({ onExplorePartner, embedded = f
           </div>
         ) : (
           <div className="ent-partner-mobile">
-            <div className="ent-partner-mobile-tabs" role="tablist" aria-label="Partner organisation categories">
-              {PARTNER_CATEGORIES.map((cat, idx) => {
-                const isActive = idx === activeIndex
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    className={isActive ? 'ent-partner-mobile-tab is-active' : 'ent-partner-mobile-tab'}
-                    onClick={(e) => {
-                      manualLockUntilRef.current = Date.now() + 2400
-                      setActiveIndex(idx)
-                      e.currentTarget.scrollIntoView({
-                        behavior: reducedMotion ? 'auto' : 'smooth',
-                        inline: 'center',
-                        block: 'nearest',
-                      })
-                    }}
-                  >
-                    <span className="mono-text">{cat.number}</span>
-                    <span>{cat.title}</span>
-                  </button>
-                )
-              })}
-            </div>
-
-            <article className="ent-partner-mobile-card" role="tabpanel">
-              <div className="ent-partner-mobile-media">
-                <img
-                  src={activeCategory.image}
-                  srcSet={activeCategory.imageSrcSet}
-                  sizes="(max-width: 959px) 92vw, 480px"
-                  alt={activeCategory.imageAlt}
-                  width={1200}
-                  height={800}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                />
+            <div className="ent-partner-mobile-nav-row">
+              <div
+                ref={mobileTabsRef}
+                className="ent-partner-mobile-tabs"
+                role="tablist"
+                aria-label="Partner organisation categories"
+              >
+                {PARTNER_CATEGORIES.map((cat, idx) => {
+                  const isActive = idx === activeIndex
+                  return (
+                    <button
+                      key={cat.id}
+                      ref={(el) => {
+                        mobileTabRefs.current[idx] = el
+                      }}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={isActive ? 'ent-partner-mobile-tab is-active' : 'ent-partner-mobile-tab'}
+                      onClick={() => {
+                        manualLockUntilRef.current = Date.now() + 2400
+                        setActiveIndex(idx)
+                      }}
+                    >
+                      <span className="mono-text">{cat.number}</span>
+                      <span>{cat.title}</span>
+                    </button>
+                  )
+                })}
               </div>
-              <div className="ent-partner-mobile-body">
-                <div className="ent-hacc-expanded-top">
-                  <span className="ent-hacc-num-badge is-active mono-text">{activeCategory.number}</span>
-                  <span className="ent-hacc-help-label">How we can help</span>
-                </div>
-                <h3>{activeCategory.title}</h3>
-                <p>{activeCategory.description}</p>
-                <ul className="ent-hacc-tags">
-                  {activeCategory.focusTags.map((tag) => (
-                    <li key={tag}>{tag}</li>
-                  ))}
-                </ul>
+
+              <div className="ent-partner-mobile-arrows" aria-label="Step partner categories">
                 <button
                   type="button"
-                  className="ent-pill-primary"
-                  onClick={() => onExplorePartner(activeCategory.title)}
+                  className="ent-partner-mobile-arrow"
+                  aria-label="Previous partner category"
+                  disabled={activeIndex === 0}
+                  onClick={() => {
+                    manualLockUntilRef.current = Date.now() + 2400
+                    setActiveIndex((prev) => Math.max(0, prev - 1))
+                  }}
                 >
-                  <span>Explore How We Help</span>
-                  <ArrowRight size={15} aria-hidden="true" />
+                  <ChevronLeft size={15} aria-hidden="true" />
+                </button>
+                <span className="ent-partner-mobile-counter mono-text">
+                  {activeCategory.number}/{String(PARTNER_CATEGORIES.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  className="ent-partner-mobile-arrow"
+                  aria-label="Next partner category"
+                  disabled={activeIndex === PARTNER_CATEGORIES.length - 1}
+                  onClick={() => {
+                    manualLockUntilRef.current = Date.now() + 2400
+                    setActiveIndex((prev) => Math.min(PARTNER_CATEGORIES.length - 1, prev + 1))
+                  }}
+                >
+                  <ChevronRight size={15} aria-hidden="true" />
                 </button>
               </div>
-            </article>
+            </div>
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.article
+                key={activeCategory.id}
+                className="ent-partner-mobile-card"
+                role="tabpanel"
+                initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0.01 }
+                    : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
+                }
+              >
+                <motion.div
+                  className="ent-partner-mobile-media"
+                  initial={reducedMotion ? false : { scale: 1.03 }}
+                  animate={{ scale: 1 }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0.01 }
+                      : { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
+                  }
+                >
+                  <img
+                    src={activeCategory.image}
+                    srcSet={activeCategory.imageSrcSet}
+                    sizes="(max-width: 959px) 92vw, 480px"
+                    alt={activeCategory.imageAlt}
+                    width={1200}
+                    height={800}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                  />
+                </motion.div>
+                <div className="ent-partner-mobile-body">
+                  <div className="ent-hacc-expanded-top">
+                    <span className="ent-hacc-num-badge is-active mono-text">{activeCategory.number}</span>
+                    <span className="ent-hacc-help-label">How we can help</span>
+                  </div>
+                  <h3>{activeCategory.title}</h3>
+                  <p>{activeCategory.description}</p>
+                  <ul className="ent-hacc-tags">
+                    {activeCategory.focusTags.map((tag, tagIdx) => (
+                      <motion.li
+                        key={tag}
+                        initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={
+                          reducedMotion
+                            ? { duration: 0.01 }
+                            : { duration: 0.2, delay: 0.04 + tagIdx * 0.025, ease: [0.2, 0, 0, 1] }
+                        }
+                      >
+                        {tag}
+                      </motion.li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    className="ent-pill-primary"
+                    onClick={() => onExplorePartner(activeCategory.title)}
+                  >
+                    <span>Explore How We Help</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </motion.article>
+            </AnimatePresence>
           </div>
         )}
     </div>
