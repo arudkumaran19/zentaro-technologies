@@ -29,8 +29,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'SaaS platforms',
       'Technical architecture',
     ],
-    image: '/images/art/insight-software.webp',
-    imageAlt: 'Foundational architectural blocks with cobalt structural seams representing MVP and product engineering',
+    image: '/images/partners/partner-startups.webp',
+    imageAlt: 'Sunlit minimalist founder studio desk with laptop wireframe, sketch notebooks, and brass pencil',
   },
   {
     number: '02',
@@ -45,8 +45,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Digital platforms',
       'Cloud adoption',
     ],
-    image: '/images/art/insight-partner-evaluation.webp',
-    imageAlt: 'Precision glass prisms connected by brass and cobalt nodes representing integrated SME systems',
+    image: '/images/partners/partner-smb.webp',
+    imageAlt: 'Calm contemporary boutique office workspace with oak tables, slate-blue chairs, and clean desktop display',
   },
   {
     number: '03',
@@ -61,8 +61,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Data & analytics',
       'Operational systems',
     ],
-    image: '/images/art/insight-data.webp',
-    imageAlt: 'Layered glass planes with cobalt data contours representing scalable automation and infrastructure',
+    image: '/images/partners/partner-midmarket.webp',
+    imageAlt: 'Light-filled modern engineering floor with aligned dual-monitor workstations and navy acoustic panels',
   },
   {
     number: '04',
@@ -77,8 +77,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Data governance',
       'Security hardening',
     ],
-    image: '/images/art/insight-connected-ops.webp',
-    imageAlt: 'Modernised enterprise operations and connected software systems architecture',
+    image: '/images/partners/partner-established.webp',
+    imageAlt: 'Classic pale limestone atrium seamlessly connected by a modern glass-and-steel architectural corridor',
   },
   {
     number: '05',
@@ -93,8 +93,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Cybersecurity',
       'Collaborative delivery',
     ],
-    image: '/images/art/insight-privacy-governance.webp',
-    imageAlt: 'Concentric frosted cobalt glass and stone architecture representing enterprise platforms and security',
+    image: '/images/partners/partner-enterprise.webp',
+    imageAlt: 'Executive architecture briefing room with travertine stone wall, oak table, and city skyline windows',
   },
   {
     number: '06',
@@ -109,8 +109,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'Architecture advisory',
       'Change enablement',
     ],
-    image: '/images/art/insight-modular-growth.webp',
-    imageAlt: 'Modular process modernisation and cross-platform system integration engineering',
+    image: '/images/partners/partner-transformation.webp',
+    imageAlt: 'Modern systems integration studio with glass architectural flow board and travertine stone console',
   },
   {
     number: '07',
@@ -125,8 +125,8 @@ const PARTNER_CATEGORIES: PartnerCategory[] = [
       'API & platform integration',
       'Shared standards',
     ],
-    image: '/images/art/insight-integrated-partner.webp',
-    imageAlt: 'Complementary engineering teams collaborating on API and platform integration',
+    image: '/images/partners/partner-external.webp',
+    imageAlt: 'Twin-bay engineering collaboration studio with facing dark-slate workbenches joined by an oak central table',
   },
 ]
 
