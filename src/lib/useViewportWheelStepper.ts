@@ -42,7 +42,7 @@ export function useViewportWheelStepper({
     if (!el || disabled || total <= 1 || typeof window === 'undefined') return
 
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+      if (e.ctrlKey || e.metaKey || e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
 
       const vh = window.innerHeight
       const deltaPx = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * vh : e.deltaY
@@ -64,6 +64,14 @@ export function useViewportWheelStepper({
         : rect.top <= navTop + 32 && rect.bottom >= vh - 32
 
       if (!isFramed) {
+        const reversedDuringSnap = lastDirRef.current !== 0 && lastDirRef.current !== dir
+        if (reversedDuringSnap) {
+          settlingUntilRef.current = 0
+          lockUntilRef.current = 0
+          deltaAccRef.current = 0
+          lastDirRef.current = dir
+          return
+        }
         // Still settling from an entry snap — absorb momentum so we don't overshoot
         if (now < settlingUntilRef.current) {
           e.preventDefault()
@@ -81,6 +89,7 @@ export function useViewportWheelStepper({
             ? navTop + (availableH - rect.height) / 2
             : Math.max(40, navTop - (rect.height - availableH) / 2)
           const targetScrollY = Math.max(0, window.scrollY + rect.top - idealTop)
+          lastDirRef.current = dir
           settlingUntilRef.current = now + 460
           lockUntilRef.current = now + 460
           deltaAccRef.current = 0
