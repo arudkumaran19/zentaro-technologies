@@ -30,6 +30,7 @@ export default function AuthorPage() {
   const [error, setError] = useState('')
 
   const isDirectory = !slug
+  const isLeadershipDirectory = isDirectory && isLeadershipRoute
 
   useEffect(() => {
     scrollToTop(true)
@@ -81,21 +82,76 @@ export default function AuthorPage() {
     return links
   }, [author])
 
+  const displayedAuthors = useMemo(() => {
+    const sorted = [...authors].sort((a, b) => {
+      const aLeader = Boolean(a.is_leadership) || isLeadershipSlugOrName(a.slug)
+      const bLeader = Boolean(b.is_leadership) || isLeadershipSlugOrName(b.slug)
+      if (aLeader !== bLeader) return aLeader ? -1 : 1
+      return 0
+    })
+    if (isLeadershipDirectory) {
+      const leaders = sorted.filter((a) => Boolean(a.is_leadership) || isLeadershipSlugOrName(a.slug))
+      return leaders.length > 0 ? leaders : sorted
+    }
+    return sorted
+  }, [authors, isLeadershipDirectory])
+
   const seoMeta = useMemo(() => {
     if (isDirectory) {
-      const title = 'Authors & Engineering Leadership | Zentaro Technologies'
-      const description =
-        'Verified leadership and engineering authors contributing technical guides, AI architecture notes, and security perspectives at Zentaro Technologies.'
+      const dirPath = isLeadershipDirectory ? '/leadership' : '/authors'
+      const title = isLeadershipDirectory
+        ? 'Leadership & Founding Team | Zentaro Technologies'
+        : 'Authors & Engineering Leadership | Zentaro Technologies'
+      const description = isLeadershipDirectory
+        ? 'Meet the founder-led executive and engineering leadership team guiding Zentaro Technologies across AI, software engineering, and cybersecurity.'
+        : 'Verified leadership and engineering authors contributing technical guides, AI architecture notes, and security perspectives at Zentaro Technologies.'
+      const root = (siteConfig.siteUrl || siteConfig.canonicalOrigin).replace(/\/+$/, '')
+      const dirUrl = `${root}${localizePath(dirPath)}`
+      const collectionJsonLd = {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        '@id': `${dirUrl}#webpage`,
+        url: dirUrl,
+        name: title,
+        description,
+        inLanguage: locale,
+        isPartOf: { '@id': `${root}/#website` },
+        ...(displayedAuthors.length > 0
+          ? {
+              mainEntity: {
+                '@type': 'ItemList',
+                itemListElement: displayedAuthors.map((a, index) => {
+                  const isLeader = Boolean(a.is_leadership) || isLeadershipSlugOrName(a.slug)
+                  const profileUrl = `${root}${getAuthorBasePath(a.slug, isLeader)}`
+                  return {
+                    '@type': 'ListItem',
+                    position: index + 1,
+                    item: {
+                      '@type': 'Person',
+                      '@id': `${profileUrl}#person`,
+                      name: a.name,
+                      ...(a.designation ? { jobTitle: a.designation } : {}),
+                      url: profileUrl,
+                      ...(a.avatar_url ? { image: `${root}${a.avatar_url}` } : {}),
+                      worksFor: { '@id': `${root}/#organization` },
+                    },
+                  }
+                }),
+              },
+            }
+          : {}),
+      }
       return {
         title,
         description,
-        canonicalPath: '/authors',
+        canonicalPath: dirPath,
         noindex: false,
         jsonLd: [
-          buildWebPageJsonLd({ title, description, path: localizePath('/authors'), inLanguage: locale }),
+          buildWebPageJsonLd({ title, description, path: localizePath(dirPath), inLanguage: locale }),
+          collectionJsonLd,
           buildBreadcrumbJsonLd([
             { name: siteConfig.companyName, path: localizePath('/') },
-            { name: 'Authors', path: localizePath('/authors') },
+            { name: isLeadershipDirectory ? 'Leadership' : 'Authors', path: localizePath(dirPath) },
           ]),
         ],
       }
@@ -144,7 +200,7 @@ export default function AuthorPage() {
       noindex: Boolean(error),
       jsonLd: undefined,
     }
-  }, [isDirectory, isLeadershipRoute, author, slug, error, localizePath, locale, expertiseList, externalLinks])
+  }, [isDirectory, isLeadershipDirectory, isLeadershipRoute, displayedAuthors, author, slug, error, localizePath, locale, expertiseList, externalLinks])
 
   useSeoMeta(seoMeta)
 
@@ -167,31 +223,59 @@ export default function AuthorPage() {
         <section className="insights-hero surface-navy has-atmosphere">
           <SectionAtmosphere variant="navy-grid" />
           <div className="ent-container">
-            <Link className="article-back-link on-dark" to={localizePath(isDirectory ? '/insights' : '/authors')}>
+            <Link
+              className="article-back-link on-dark"
+              to={localizePath(isDirectory ? '/insights' : isLeadershipRoute ? '/leadership' : '/authors')}
+            >
               <ArrowLeft size={15} aria-hidden="true" />{' '}
-              {isDirectory ? ui.articlePage.allInsights : 'All Authors & Leadership'}
+              {isDirectory
+                ? ui.articlePage.allInsights
+                : isLeadershipRoute
+                  ? 'All Leadership & Founding Team'
+                  : 'All Authors & Leadership'}
             </Link>
 
-            {loading && <p className="insights-hero-lead">Loading verified contributor profile...</p>}
+            {loading && (
+              <p className="insights-hero-lead">
+                {isLeadershipRoute ? 'Loading verified leadership profile...' : 'Loading verified contributor profile...'}
+              </p>
+            )}
 
             {!loading && error && (
               <div className="gsap-reveal-head">
-                <h1>Author Profile Not Found</h1>
+                <h1>{isLeadershipRoute ? 'Leadership Profile Not Found' : 'Author Profile Not Found'}</h1>
                 <p className="insights-hero-lead">{error}</p>
-                <Link className="ent-pill-primary" to={localizePath('/authors')}>
-                  Browse All Authors <ArrowRight size={15} aria-hidden="true" />
+                <Link className="ent-pill-primary" to={localizePath(isLeadershipRoute ? '/leadership' : '/authors')}>
+                  {isLeadershipRoute ? 'Browse Leadership Team' : 'Browse All Authors'}{' '}
+                  <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               </div>
             )}
 
             {!loading && isDirectory && !error && (
               <div className="gsap-reveal-head">
-                <span className="mono-badge">VERIFIED LEADERSHIP & ENGINEERING CONTRIBUTORS</span>
-                <h1>Authors &amp; Editorial Contributors</h1>
+                <span className="mono-badge">
+                  {isLeadershipDirectory
+                    ? 'ZENTARO TECHNOLOGIES · FOUNDING LEADERSHIP'
+                    : 'VERIFIED LEADERSHIP & ENGINEERING CONTRIBUTORS'}
+                </span>
+                <h1>{isLeadershipDirectory ? 'Leadership & Founding Team' : 'Authors & Editorial Contributors'}</h1>
                 <p className="insights-hero-lead">
-                  Every article published on Zentaro Insights is authored by identified co-founders or engineering team
-                  members with transparent credentials, engineering background, and topical focus.
+                  {isLeadershipDirectory
+                    ? 'Meet the founder-led executive and engineering team guiding Zentaro Technologies across business strategy, applied AI, software architecture, and information security.'
+                    : 'Every article published on Zentaro Insights is authored by identified co-founders or engineering team members with transparent credentials, engineering background, and topical focus.'}
                 </p>
+                <div className="author-hero-links">
+                  <Link
+                    className="ent-pill-outline"
+                    to={localizePath(isLeadershipDirectory ? '/authors' : '/leadership')}
+                  >
+                    {isLeadershipDirectory ? 'All Authors & Contributors' : 'View Founding Leadership'}
+                  </Link>
+                  <Link className="ent-pill-primary" to={`${localizePath('/')}#contact`}>
+                    Discuss an Engineering Initiative <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
             )}
 
@@ -246,7 +330,7 @@ export default function AuthorPage() {
             <div className="ent-container">
               {isDirectory ? (
                 <div className="author-directory-grid gsap-reveal-group">
-                  {authors.map((a) => {
+                  {displayedAuthors.map((a) => {
                     const li = a.linkedin_url || findAuthorProfileUrl(a.name)
                     const skills = a.expertise
                       ? a.expertise
@@ -296,7 +380,14 @@ export default function AuthorPage() {
                           </span>
                           <div className="author-directory-actions">
                             {li && (
-                              <a href={li} target="_blank" rel="noopener noreferrer" aria-label={`${a.name} LinkedIn`}>
+                              <a
+                                className="author-directory-linkedin"
+                                href={li}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`${a.name} LinkedIn`}
+                                title={`${a.name} on LinkedIn`}
+                              >
                                 <Linkedin size={15} aria-hidden="true" />
                               </a>
                             )}
