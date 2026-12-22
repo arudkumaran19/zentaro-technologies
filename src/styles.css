@@ -8837,6 +8837,7 @@ blockquote {
   height: 112px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center 20%;
   border: 2px solid rgba(114, 146, 255, 0.45);
   background: var(--color-midnight-elevated);
 }
@@ -8871,18 +8872,18 @@ blockquote {
 
 .author-directory-card {
   padding: var(--space-card-pad);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border-light-strong);
-  background: var(--color-surface-elevated);
+  border-radius: 12px;
+  border: 1px solid rgba(200, 206, 216, 0.85);
+  background: rgba(255, 255, 255, 0.86);
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
 .author-directory-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--color-cobalt);
+  border-color: rgba(52, 87, 213, 0.42);
+  background: #ffffff;
 }
 
 .author-directory-top {
@@ -8952,7 +8953,27 @@ blockquote {
 .author-directory-actions {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.author-directory-linkedin {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(52, 87, 213, 0.06);
+  border: 1px solid rgba(52, 87, 213, 0.18);
+  color: var(--color-cobalt);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.author-directory-linkedin:hover,
+.author-directory-linkedin:focus-visible {
+  background: rgba(52, 87, 213, 0.12);
+  border-color: rgba(52, 87, 213, 0.34);
+  color: var(--color-cobalt-deep);
 }
 
 .author-credentials-grid {
@@ -8964,9 +8985,9 @@ blockquote {
 
 .author-cred-card {
   padding: 20px 22px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border-light-strong);
-  background: var(--color-surface-elevated);
+  border-radius: 4px;
+  border: 1px solid rgba(200, 206, 216, 0.85);
+  background: transparent;
 }
 
 .author-cred-card h2 {
@@ -9043,6 +9064,16 @@ blockquote {
   .author-directory-grid,
   .author-credentials-grid {
     grid-template-columns: 1fr;
+  }
+
+  .author-hero-profile {
+    text-align: center;
+    justify-items: center;
+    gap: 16px;
+  }
+
+  .author-hero-links {
+    justify-content: center;
   }
 }
 
@@ -14757,8 +14788,6 @@ blockquote {
 .service-catalog-card,
 .service-discipline-card,
 .service-connected-card,
-.author-directory-card,
-.author-cred-card,
 .careers-opening-card,
 .careers-area-card,
 .careers-collab-card,
@@ -14843,8 +14872,6 @@ blockquote {
   .service-catalog-card,
   .service-discipline-card,
   .service-connected-card,
-  .author-directory-card,
-  .author-cred-card,
   .careers-opening-card,
   .careers-area-card,
   .careers-collab-card,
