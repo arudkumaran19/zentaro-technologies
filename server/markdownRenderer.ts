@@ -56,7 +56,9 @@ export function htmlToStructuredMarkdown(html: string): string {
 
 function getPublishedAuthors() {
   return db
-    .prepare('SELECT id, name, slug, designation, biography, expertise, linkedin_url, website_url FROM authors ORDER BY id ASC')
+    .prepare(
+      'SELECT id, name, slug, designation, biography, expertise, linkedin_url, website_url, is_leadership FROM authors ORDER BY id ASC',
+    )
     .all() as Array<{
     id: number
     name: string
@@ -66,6 +68,7 @@ function getPublishedAuthors() {
     expertise: string
     linkedin_url: string
     website_url: string
+    is_leadership: number
   }>
 }
 
@@ -160,7 +163,7 @@ export function renderMarkdownForRoute(
       '## Verified Leadership & Authors',
       ...authors.map(
         (a) =>
-          `- [${a.name}](${baseUrl}${localePrefix}/authors/${encodeURIComponent(a.slug)}): ${a.designation}${a.expertise ? ` (Expertise: ${a.expertise})` : ''}`,
+          `- [${a.name}](${baseUrl}${localePrefix}/${a.is_leadership ? 'leadership' : 'authors'}/${encodeURIComponent(a.slug)}): ${a.designation}${a.expertise ? ` (Expertise: ${a.expertise})` : ''}`,
       ),
       '',
       '## Recent Insights & Engineering Guides',
@@ -336,22 +339,30 @@ export function renderMarkdownForRoute(
     }
   }
 
-  if (basePath === '/authors') {
-    const canonicalUrl = `${baseUrl}${localePrefix}/authors`
+  if (basePath === '/authors' || basePath === '/leadership') {
+    const isLeadershipDir = basePath === '/leadership'
+    const canonicalUrl = `${baseUrl}${localePrefix}${isLeadershipDir ? '/leadership' : '/authors'}`
+    const filtered = isLeadershipDir
+      ? authors.filter((a) => Boolean(a.is_leadership))
+      : authors
+    const list = filtered.length > 0 ? filtered : authors
     const md = [
-      `# Verified Authors & Leadership | ${COMPANY_KNOWLEDGE.name}`,
+      `# ${isLeadershipDir ? 'Leadership & Founding Team' : 'Verified Authors & Leadership'} | ${COMPANY_KNOWLEDGE.name}`,
       '',
       `> Canonical URL: ${canonicalUrl}`,
       '',
-      ...authors.flatMap((a) => [
-        `## [${a.name}](${baseUrl}${localePrefix}/authors/${encodeURIComponent(a.slug)})`,
-        `- **Role:** ${a.designation}`,
-        ...(a.expertise ? [`- **Expertise:** ${a.expertise}`] : []),
-        ...(a.linkedin_url ? [`- **LinkedIn:** ${a.linkedin_url}`] : []),
-        '',
-        a.biography,
-        '',
-      ]),
+      ...list.flatMap((a) => {
+        const segment = a.is_leadership ? 'leadership' : 'authors'
+        return [
+          `## [${a.name}](${baseUrl}${localePrefix}/${segment}/${encodeURIComponent(a.slug)})`,
+          `- **Role:** ${a.designation}`,
+          ...(a.expertise ? [`- **Expertise:** ${a.expertise}`] : []),
+          ...(a.linkedin_url ? [`- **LinkedIn:** ${a.linkedin_url}`] : []),
+          '',
+          a.biography,
+          '',
+        ]
+      }),
     ].join('\n')
     return { status: 200, canonicalUrl, markdown: md, tokenEstimate: estimateMarkdownTokens(md) }
   }
@@ -363,7 +374,8 @@ export function renderMarkdownForRoute(
     )
     const author = authors.find((a) => a.slug === slug)
     if (author) {
-      const canonicalUrl = `${baseUrl}${localePrefix}/${isLeadershipPath ? 'leadership' : 'authors'}/${encodeURIComponent(author.slug)}`
+      const profileSegment = author.is_leadership ? 'leadership' : 'authors'
+      const canonicalUrl = `${baseUrl}${localePrefix}/${profileSegment}/${encodeURIComponent(author.slug)}`
       const nowIso = new Date().toISOString()
       const authorArticles = db
         .prepare(
