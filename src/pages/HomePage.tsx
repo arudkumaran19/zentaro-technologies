@@ -62,10 +62,42 @@ type LeadershipPerson = {
  * Builds the custom SVG bay-cutout card path using a true concentric circular
  * arc around the upper-right portrait with smooth tangential entry/exit curves.
  */
-function buildZentaroCardPath(w: number, h: number, compact: boolean): string {
+function buildZentaroCardPath(w: number, h: number, compact: boolean, centerNotch = false): string {
   const safeW = Math.max(w, 260)
   const safeH = Math.max(h, 240)
-  const r = compact ? 14 : 18
+  const r = compact ? 16 : 18
+
+  if (centerNotch) {
+    const avatarR = 44
+    const cx = +(safeW / 2).toFixed(2)
+    const cy = 0
+    const rc = avatarR + 10
+    const startRad = (170 * Math.PI) / 180
+    const endRad = (10 * Math.PI) / 180
+    const ax1 = +(cx + rc * Math.cos(startRad)).toFixed(2)
+    const ay1 = +(cy + rc * Math.sin(startRad)).toFixed(2)
+    const ax2 = +(cx + rc * Math.cos(endRad)).toFixed(2)
+    const ay2 = +(cy + rc * Math.sin(endRad)).toFixed(2)
+    const bayLeft = Math.max(r + 12, +(ax1 - 22).toFixed(2))
+    const bayRight = Math.min(safeW - r - 12, +(ax2 + 22).toFixed(2))
+
+    return [
+      `M 0,${r}`,
+      `Q 0,0 ${r},0`,
+      `L ${bayLeft},0`,
+      `C ${+(bayLeft + 14).toFixed(2)},0 ${+(ax1 - 2).toFixed(2)},2 ${ax1},${ay1}`,
+      `A ${rc},${rc} 0 0,0 ${ax2},${ay2}`,
+      `C ${+(ax2 + 2).toFixed(2)},2 ${+(bayRight - 14).toFixed(2)},0 ${bayRight},0`,
+      `L ${safeW - r},0`,
+      `Q ${safeW},0 ${safeW},${r}`,
+      `L ${safeW},${safeH - r}`,
+      `Q ${safeW},${safeH} ${safeW - r},${safeH}`,
+      `L ${r},${safeH}`,
+      `Q 0,${safeH} 0,${safeH - r}`,
+      'Z',
+    ].join(' ')
+  }
+
   const rightInset = compact ? 16 : 20
   const avatarR = compact ? 43 : 52
   const avatarTop = compact ? -24 : -28
@@ -113,10 +145,11 @@ function LeadershipCard({
   linkedinAria: string
 }) {
   const cardRef = useRef<HTMLElement>(null)
-  const [cardSize, setCardSize] = useState<{ w: number; h: number; compact: boolean }>({
+  const [cardSize, setCardSize] = useState<{ w: number; h: number; compact: boolean; centerNotch: boolean }>({
     w: 384,
     h: 360,
     compact: false,
+    centerNotch: false,
   })
 
   useEffect(() => {
@@ -128,9 +161,13 @@ function LeadershipCard({
       const w = Math.round(rect.width)
       const h = Math.round(rect.height)
       if (w > 0 && h > 0) {
-        const compact = typeof window !== 'undefined' && window.innerWidth <= 430
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
+        const compact = vw <= 430
+        const centerNotch = vw <= 767
         setCardSize((prev) =>
-          prev.w === w && prev.h === h && prev.compact === compact ? prev : { w, h, compact },
+          prev.w === w && prev.h === h && prev.compact === compact && prev.centerNotch === centerNotch
+            ? prev
+            : { w, h, compact, centerNotch },
         )
       }
     }
@@ -152,7 +189,7 @@ function LeadershipCard({
       >
         <path
           className="ent-leader-svg-path"
-          d={buildZentaroCardPath(cardSize.w, cardSize.h, cardSize.compact)}
+          d={buildZentaroCardPath(cardSize.w, cardSize.h, cardSize.compact, cardSize.centerNotch)}
         />
       </svg>
 
@@ -197,8 +234,10 @@ function LeadershipCard({
               rel="noreferrer"
               aria-label={`${person.name} ${linkedinAria}`}
             >
-              <Linkedin size={14} aria-hidden="true" /> LinkedIn{' '}
-              <ArrowUpRight size={13} aria-hidden="true" />
+              <Linkedin size={16} aria-hidden="true" />
+              <span className="ent-leader-linkedin-label">
+                {' '}LinkedIn <ArrowUpRight size={13} aria-hidden="true" />
+              </span>
             </a>
           </div>
         )}
@@ -866,7 +905,6 @@ export default function HomePage({
                   }
                   return <p>{raw}</p>
                 })()}
-                <span className="ent-philosophy-label">OUR PHILOSOPHY</span>
               </blockquote>
 
               <div className="ent-identity-banner gsap-reveal-group" id="vision-mission">
@@ -914,43 +952,6 @@ export default function HomePage({
                     </article>
                   ))}
                 </div>
-              </div>
-
-              <div className="ent-diff-band gsap-reveal-group">
-                <div className="ent-diff-head">
-                  <div>
-                    <span className="ent-box-tag mono-text">{ui.principlesSection.diffTag}</span>
-                    <h3>{ui.principlesSection.diffTitle}</h3>
-                  </div>
-                  <a
-                    className="ent-pill-outline-dark"
-                    href="#approach"
-                    onClick={(event) => {
-                      event.preventDefault()
-                      scrollToSection('#approach', reducedMotion)
-                    }}
-                  >
-                    <span>{ui.approachSection.heading}</span>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </a>
-                </div>
-                <ul className="ent-diff-grid gsap-reveal-list">
-                  {ui.principlesSection.diffPoints.map((point, idx) => {
-                    const sepIdx = point.indexOf(':')
-                    const hasLabel = sepIdx > 0 && sepIdx < 48
-                    const label = hasLabel ? point.slice(0, sepIdx).trim() : `Principle 0${idx + 1}`
-                    const body = hasLabel ? point.slice(sepIdx + 1).trim() : point
-                    return (
-                      <li key={point} className="ent-diff-item">
-                        <span className="ent-diff-num mono-text">0{idx + 1}</span>
-                        <div>
-                          <h4>{label}</h4>
-                          <p>{body}</p>
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
               </div>
             </div>
           </section>
@@ -1163,7 +1164,6 @@ export default function HomePage({
                   <div className="ent-faq-rule" aria-hidden="true" />
                   <span className="mono-text ent-faq-kicker">{ui.contactSection.faqKicker}</span>
                   <h2 id="faq-section-heading">{ui.nav.mega.company.faq}</h2>
-                  <p>{ui.contactSection.faqSubtitle || ui.contactSection.intro}</p>
                 </div>
 
                 <div className="ent-faq-intro-actions">
@@ -1182,8 +1182,11 @@ export default function HomePage({
               </div>
 
               <div className="ent-faq-frame gsap-reveal-group" aria-label={ui.contactSection.faqKicker}>
-                <div className="ent-faq-accordion">
-                  {faqs.map((faq, idx) => {
+                {(() => {
+                  const mid = Math.ceil(faqs.length / 2)
+                  const leftFaqs = faqs.slice(0, mid)
+                  const rightFaqs = faqs.slice(mid)
+                  const renderFaqItem = (faq: (typeof faqs)[number], idx: number) => {
                     const isFaqOpen = openFaqs.has(idx)
                     const faqTriggerId = `faq-trigger-${idx}`
                     const faqPanelId = `faq-panel-${idx}`
@@ -1234,8 +1237,18 @@ export default function HomePage({
                         </AnimatePresence>
                       </div>
                     )
-                  })}
-                </div>
+                  }
+                  return (
+                    <div className="ent-faq-columns">
+                      <div className="ent-faq-col">
+                        {leftFaqs.map((faq, i) => renderFaqItem(faq, i))}
+                      </div>
+                      <div className="ent-faq-col">
+                        {rightFaqs.map((faq, i) => renderFaqItem(faq, mid + i))}
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
             </div>
           </section>
